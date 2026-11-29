@@ -229,7 +229,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div data-ios-mobile-header className="flex min-w-0 items-center gap-3 lg:hidden">
             <MobileMenu pathname={pathname} isAdmin={isAdmin} signOut={signOut} />
             <Brand href="/dashboard" className="ios-mobile-brand" />
-            <IosMobileHeaderActions pathname={pathname} />
+            {!focusedDetail ? <IosMobileHeaderActions pathname={pathname} /> : null}
           </div>
           <div className="hidden lg:block">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Plaivra</p>
