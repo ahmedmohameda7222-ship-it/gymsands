@@ -215,7 +215,7 @@ export function WorkoutPlanBuilder({ onSaved }: { loadActivePlan?: boolean; onSa
 
   return (
     <div className="space-y-6" dir={dir} data-train-builder>
-      <ol data-ios-train-builder-steps className="mx-auto grid min-h-14 w-full max-w-4xl grid-cols-3 overflow-hidden rounded-2xl border border-border/80 bg-card" aria-label={tr("builderProgress")}>
+      <ol className="mx-auto grid min-h-14 w-full max-w-4xl grid-cols-3 overflow-hidden rounded-2xl border border-border/80 bg-card" data-ios-train-builder-steps aria-label={tr("builderProgress")}>
         {[tr("planDetailsStep"), tr("trainingDaysStep"), tr("reviewStep")].map((label, index) => {
           const number = index + 1;
           const active = step === number;

@@ -263,7 +263,22 @@ async function inspect(page, profile, route, zoom = 1) {
     const surfaces = [...document.querySelectorAll("[data-detail-surface-platform]")];
     return surfaces.length > 0 && surfaces.every((node) => node.getAttribute("data-detail-surface-platform") === expectedPlatform);
   }, profile.platform, { timeout: 5_000 });
+  try {
   await page.waitForFunction(() => [...document.images].every((image) => image.complete && image.naturalWidth > 0), null, { timeout: 10_000 });
+  } catch (error) {
+    // Diagnostic only. Do not ignore hidden, lazy, missing or broken images.
+    const notReady = await page.evaluate(() => [...document.images]
+      .filter((image) => !image.complete || image.naturalWidth === 0)
+      .map((image) => ({
+        source: (image.currentSrc || image.getAttribute("src") || "").split("?")[0],
+        alt: image.alt,
+        complete: image.complete,
+        naturalWidth: image.naturalWidth,
+        loading: image.loading,
+        visible: image.getClientRects().length > 0,
+      })));
+    throw new Error(`Image readiness failed: ${JSON.stringify(notReady)}; ${error instanceof Error ? error.message : String(error)}`);
+  }
   if (zoom !== 1) await page.evaluate((value) => { document.documentElement.style.zoom = String(value); }, zoom);
   await page.keyboard.press("Tab");
   return page.evaluate(({ expectedDir, expectedReduced }) => {
