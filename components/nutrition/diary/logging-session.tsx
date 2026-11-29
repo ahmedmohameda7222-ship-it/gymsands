@@ -1,5 +1,7 @@
 "use client";
 
+import { NutritionModalSurface } from "@/components/nutrition/nutrition-modal-surface";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 
@@ -398,8 +400,7 @@ export function LoggingSession({ date, meal, savedMeals, plannedOccurrence = nul
   const barcodePreviewCalories = barcodeSelectedChoice?.nutrition?.calories ?? barcodeFood?.calories ?? null;
 
   return (
-    <div dir={dir} className="fixed inset-0 z-50 bg-black/45 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label={dialogLabel}>
-      <div className="mx-auto flex max-h-[calc(100vh-1.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-xl sm:max-h-[calc(100vh-3rem)]">
+    <NutritionModalSurface dir={dir} label={dialogLabel} onClose={onClose} kind="logger" outerClassName="fixed inset-0 z-50 bg-black/45 p-3 sm:p-6" panelClassName="mx-auto flex max-h-[calc(100vh-1.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-xl sm:max-h-[calc(100vh-3rem)]">
         <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3"><div><h2 className="font-semibold">{plannedOccurrence ? text.logWithChanges : text.addFood} · {localizedMeal}</h2><p className="text-xs text-muted-foreground">{plannedOccurrence ? text.plannedDescription : text.plateDescription}</p></div><button type="button" onClick={onClose} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-muted" aria-label={text.closeLogger}><X className="h-5 w-5" /></button></header>
         <nav className="flex gap-1 overflow-x-auto border-b border-border px-3 py-2" aria-label={text.tools}>{modes.map((item) => <button key={item.value} type="button" aria-pressed={mode === item.value} onClick={() => setMode(item.value)} className="min-h-11 shrink-0 rounded-xl px-3 text-sm font-medium aria-pressed:bg-foreground aria-pressed:text-background">{item.label}</button>)}</nav>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
@@ -464,7 +465,6 @@ export function LoggingSession({ date, meal, savedMeals, plannedOccurrence = nul
           {feedback ? <p className="mt-4 text-sm text-muted-foreground" aria-live="polite">{feedback}</p> : null}
           <PlateDock plate={plate} pending={submitState === "submitting"} onQuantityChange={updateQuantity} onRemove={removePlateItem} onSubmit={() => void submitPlate()} />
         </div>
-      </div>
-    </div>
+    </NutritionModalSurface>
   );
 }

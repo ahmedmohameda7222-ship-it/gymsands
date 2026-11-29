@@ -611,3 +611,53 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Legacy nutrition overlays use a portal-backed modal boundary on iOS.
+   The original domain components still own every draft and mutation. */
+@media (max-width: 1023px) {
+  html[data-plaivra-presentation="ios"] [data-ios-nutrition-modal] {
+    position: fixed;
+    inset: 0;
+    z-index: 110;
+    outline: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-nutrition-modal] > [data-ios-nutrition-panel] {
+    max-height: calc(100dvh - max(12px, env(safe-area-inset-top)));
+    overscroll-behavior: contain;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    background: var(--surface);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-nutrition-modal] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),textarea,select) {
+    font-size: max(16px, 1rem);
+    max-width: 100%;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-nutrition-modal] :is(header h2,header p) {
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-nutrition-modal="logger"] {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: max(12px, env(safe-area-inset-top)) 0 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-nutrition-modal="logger"] > [data-ios-nutrition-panel] {
+    border-radius: var(--ios-hero-radius) var(--ios-hero-radius) 0 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-nutrition-modal="sheet"] > [data-ios-nutrition-panel] {
+    overflow-y: auto;
+  }
+  @media (max-width: 639px) {
+    html[data-plaivra-presentation="ios"] [data-ios-nutrition-modal="drawer"] {
+      align-items: flex-end;
+      justify-content: center;
+    }
+    html[data-plaivra-presentation="ios"] [data-ios-nutrition-modal="drawer"] > [data-ios-nutrition-panel] {
+      height: calc(100dvh - max(12px, env(safe-area-inset-top)));
+      max-width: 100%;
+      border-radius: var(--ios-hero-radius) var(--ios-hero-radius) 0 0;
+      border-inline: 0;
+    }
+  }
+}

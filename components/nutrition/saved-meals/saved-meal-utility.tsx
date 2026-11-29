@@ -1,5 +1,7 @@
 "use client";
 
+import { NutritionModalSurface } from "@/components/nutrition/nutrition-modal-surface";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Plus, Search, Trash2, X } from "lucide-react";
 
@@ -435,8 +437,7 @@ export function SavedMealUtility({ open, onClose }: { open: boolean; onClose: ()
   const selectionMode = mode === "add-food" || mode === "add-recipe";
 
   return (
-    <div dir={dir} className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 sm:items-center" role="dialog" aria-modal="true" aria-label={text.manage}>
-      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-background p-4 shadow-xl sm:rounded-3xl sm:p-6">
+    <NutritionModalSurface dir={dir} label={text.manage} onClose={onClose} outerClassName="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 sm:items-center" panelClassName="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-background p-4 shadow-xl sm:rounded-3xl sm:p-6">
         <header className="flex min-h-11 items-center justify-between gap-3 border-b border-border pb-3">
           <div className="flex min-w-0 items-center gap-2">
             {mode !== "browse" ? <button type="button" onClick={() => { setMode("browse"); setDetail(null); setError(""); }} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-muted" aria-label={text.back}><ArrowLeft className="h-4 w-4 rtl:rotate-180" /></button> : null}
@@ -494,7 +495,6 @@ export function SavedMealUtility({ open, onClose }: { open: boolean; onClose: ()
         </section> : null}
 
         {mode === "deleted" ? <div className="mt-4"><RecentlyDeletedSavedMeals items={deletedRows} onRestore={(id) => void lifecycle(id, "restore")} onDeleteNow={(id) => void lifecycle(id, "purge")} busyId={busyId} /></div> : null}
-      </div>
-    </div>
+    </NutritionModalSurface>
   );
 }
