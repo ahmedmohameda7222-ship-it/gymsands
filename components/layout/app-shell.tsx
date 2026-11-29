@@ -159,7 +159,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (pathname === "/onboarding") {
     return (
       <div className="premium-page-bg min-h-dvh text-foreground">
-        <main id="main-content" className="mx-auto min-h-dvh w-full max-w-5xl overflow-x-clip px-4 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-5 sm:px-6 sm:py-8">
+        <main id="main-content" data-ios-route={pathname} className="mx-auto min-h-dvh w-full max-w-5xl overflow-x-clip px-4 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-5 sm:px-6 sm:py-8">
           {children}
         </main>
       </div>
@@ -237,7 +237,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <main id="main-content" className="pb-[var(--app-bottom-reserved-space)] lg:ml-72 lg:pb-[var(--desktop-app-bottom-reserved-space)]">
+      <main id="main-content" data-ios-route={pathname} className="pb-[var(--app-bottom-reserved-space)] lg:ml-72 lg:pb-[var(--desktop-app-bottom-reserved-space)]">
         <motion.div
           key={detailSubtreeAnimationKey(pathname)}
           initial={settings.reduceAnimations ? false : { opacity: 0, y: 8 }}

@@ -3,6 +3,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
 import "./globals.css";
 import "./ios-liquid-glass.css";
+import "./ios-domain-surfaces.css";
 import { iosPresentationBootstrapScript } from "@/lib/platform/ios-presentation";
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { SuccessFeedbackProvider } from "@/components/feedback/success-feedback";

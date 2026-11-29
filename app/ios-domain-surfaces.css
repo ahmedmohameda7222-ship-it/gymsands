@@ -1,0 +1,288 @@
+/* iOS mobile web domain presentation. Route hints are visual only.
+   Existing services, translations, status indicators and actions remain authoritative. */
+@media (max-width: 1023px) {
+  /* 07 — Exercise library and detail: search first, readable content,
+     independent focus chrome for canonical exercise detail. */
+  html[data-plaivra-presentation="ios"] [data-ios-route="/workouts"] .space-y-5 > .rounded-2xl:first-child {
+    border: 0;
+    background: transparent;
+    padding: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/workouts"] input[type="search"],
+  html[data-plaivra-presentation="ios"] [data-ios-route="/workouts"] input[data-ios-field] {
+    border-radius: 14px;
+    background: var(--surface);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/workouts"] [data-ios-content-card] {
+    box-shadow: none;
+    background: var(--surface);
+    backdrop-filter: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/workouts"] [data-ios-content-card] h3 {
+    font-size: 1.125rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-exercise-detail-topbar] {
+    margin-inline: 8px;
+    padding: 8px;
+    border-radius: 22px;
+    border: 1px solid var(--ios-glass-edge);
+    background: var(--ios-glass-fallback);
+    box-shadow: var(--ios-glass-shadow);
+  }
+  html[data-plaivra-presentation="ios"] [data-detail-surface] {
+    border-radius: var(--ios-card-radius);
+    box-shadow: none;
+    background: var(--surface);
+  }
+  html[data-plaivra-presentation="ios"] [data-exercise-detail-hero] {
+    gap: 16px;
+  }
+  html[data-plaivra-presentation="ios"] [data-exercise-detail-hero] h1 {
+    font-size: clamp(1.75rem, 7.5vw, 2.25rem);
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  /* 08 — History: date headings remain in chronological DOM order;
+     entries read as inset grouped lists rather than decorative glass cards. */
+  html[data-plaivra-presentation="ios"] [data-workout-history-timeline] section > div:last-child {
+    background: var(--surface);
+    border-radius: var(--ios-card-radius);
+    padding-inline: 14px;
+  }
+  html[data-plaivra-presentation="ios"] [data-workout-history-timeline] [data-workout-history-row]:last-child {
+    border-bottom: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-workout-history-timeline] section > div:first-child {
+    padding-inline: 4px;
+  }
+  html[data-plaivra-presentation="ios"] [data-session-history-page] [data-session-history-summary] {
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+  }
+  html[data-plaivra-presentation="ios"] [data-muscle-load-overview] [data-ios-content-card] {
+    background: var(--surface);
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  /* 09 — Diary: actual intake as focal point; water and meal groups
+     remain separate from plan intent. */
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories"] > div > main,
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories/food-hub"] > div > main,
+  html[data-plaivra-presentation="ios"] [data-ios-route^="/my-meal-plan"] > div > main,
+  html[data-plaivra-presentation="ios"] [data-ios-route^="/my-recipes"] > div > :is(main,article) {
+    padding-inline: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories"] [aria-labelledby="actual-heading"] {
+    border: 0;
+    border-radius: var(--ios-hero-radius);
+    background: var(--surface);
+    padding: 18px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories"] #actual-heading {
+    font-size: 2rem;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories"] [aria-labelledby="actual-heading"] .grid > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    border-inline-start: 3px solid var(--ios-macro-accent, hsl(var(--primary)));
+    padding-inline-start: 8px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories"] [aria-labelledby="actual-heading"] .grid > div:nth-child(2) { --ios-macro-accent: #d29b4b; }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories"] [aria-labelledby="actual-heading"] .grid > div:nth-child(3) { --ios-macro-accent: #8c82ac; }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories"] :is([aria-labelledby="water-heading"],[aria-labelledby="planned-heading"]) {
+    margin-block-start: 14px;
+    padding: 16px;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--ios-card-radius);
+    background: var(--surface);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories"] main > section.py-2 > div {
+    margin-block-start: 12px;
+    padding: 14px 16px;
+    border: 0;
+    border-radius: var(--ios-card-radius);
+    background: var(--surface);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories"] main input[type="date"] {
+    min-width: 0;
+    flex: 1 1 0;
+    font-size: 16px;
+    background: var(--surface);
+    border-radius: 14px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories"] aside.sticky {
+    border-radius: var(--ios-card-radius);
+    background: var(--ios-glass-fallback);
+    box-shadow: var(--ios-glass-shadow);
+  }
+
+  /* 10 — Food library: keep search, results, detail and serving choice real. */
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories/food-hub"] main > section[aria-live="polite"] {
+    background: var(--surface);
+    border-radius: var(--ios-card-radius);
+    padding-inline: 8px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories/food-hub"] main > header {
+    border-bottom: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories/food-hub"] main input {
+    font-size: 16px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route^="/calories"] aside[role="dialog"] {
+    max-width: 100%;
+    padding-inline: 18px;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+    background: var(--surface);
+  }
+
+  /* 11 — Planning and shopping: one compact week, actual meal slots,
+     independent grocery and derived-needs groups. */
+  html[data-plaivra-presentation="ios"] [data-ios-route="/my-meal-plan"] .grid:has(> button[aria-current="date"]) {
+    gap: 0;
+    padding: 0;
+    overflow-x: auto;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/my-meal-plan"] .grid:has(> button[aria-current="date"]) > button {
+    border: 0;
+    border-radius: 18px;
+    min-height: 56px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/my-meal-plan"] main > section[dir] {
+    margin-block: 12px;
+    border: 0;
+    border-radius: var(--ios-card-radius);
+    background: var(--surface);
+    padding: 14px 16px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/my-meal-plan"] main > section[dir] article + article {
+    border-top: 1px solid hsl(var(--border));
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/my-meal-plan/shopping"] main > section {
+    padding: 16px;
+    margin-block: 12px;
+    border: 0;
+    border-radius: var(--ios-card-radius);
+    background: var(--surface);
+  }
+
+  /* 12 — Recipes and cooking: one content surface per task,
+     not a second invented recipe or timer model. */
+  html[data-plaivra-presentation="ios"] [data-ios-route="/my-recipes"] a[href^="/my-recipes/"] {
+    border-radius: 18px;
+    background: var(--surface);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route^="/my-recipes/"] :is(article,main) > section[aria-labelledby] {
+    background: var(--surface);
+    border: 0;
+    border-radius: var(--ios-card-radius);
+    padding: 16px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route$="/cook"] [aria-labelledby="now-heading"] {
+    border: 1px solid hsl(var(--primary) / .35);
+    border-radius: var(--ios-hero-radius);
+    padding: 20px;
+    background: var(--surface);
+  }
+
+  /* 13–14 — Wellness, hydration, progress and records use real metrics.
+     Opaque readable surfaces keep charts, logs and photos legible. */
+  html[data-plaivra-presentation="ios"] :is(
+    [data-ios-route="/wellness"],[data-ios-route="/habits"],[data-ios-route="/hydration"],
+    [data-ios-route="/sleep-recovery"],[data-ios-route="/supplements"],[data-ios-route="/daily-fit-tasks"],
+    [data-ios-route="/progress"],[data-ios-route^="/personal-records"]
+  ) :is([data-ios-content-card],.glass-card,.glass-card-strong) {
+    background: var(--surface);
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/wellness"] [data-ios-content-card] h2,
+  html[data-plaivra-presentation="ios"] [data-ios-route^="/personal-records"] #latest-achievement {
+    letter-spacing: -.025em;
+    font-variant-numeric: tabular-nums;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route^="/personal-records"] main header {
+    flex-wrap: wrap;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route^="/personal-records"] #your-records + div {
+    background: var(--surface);
+    border-radius: var(--ios-card-radius);
+    box-shadow: none;
+  }
+
+  /* 15 — Settings: inset list groups with native row rhythm.
+     Preserve explicit status text, safety disclosures and existing switches. */
+  html[data-plaivra-presentation="ios"] [data-ios-route="/settings"] section > .space-y-3 {
+    background: var(--surface);
+    border-radius: var(--ios-card-radius);
+    padding-inline: 12px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route^="/settings"] .solid-row {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    min-height: var(--ios-row-height);
+    padding-inline: 4px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route^="/settings"] .solid-row + .solid-row {
+    margin-block-start: 0;
+    border-block-start: 1px solid hsl(var(--border));
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/settings"] section > div > h2 {
+    padding-inline: 4px;
+    letter-spacing: .06em;
+  }
+
+  /* 16 — Authentication and onboarding: original forms, focus,
+     validation and recovery actions; larger readable input text. */
+  html[data-plaivra-presentation="ios"] [data-ios-auth] [data-ios-content-card] {
+    background: var(--surface);
+    border-radius: var(--ios-hero-radius);
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-auth],[data-ios-route="/onboarding"]) :is(input:not([type="checkbox"]):not([type="radio"]),textarea,select) {
+    font-size: 16px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/onboarding"] [data-ios-content-card] {
+    background: var(--surface);
+    border-radius: var(--ios-card-radius);
+    backdrop-filter: none;
+  }
+
+  /* 17–18 — Shared plain form controls and typography on all remaining
+     signed-in routes, without changing their role or access boundaries. */
+  html[data-plaivra-presentation="ios"] [data-ios-route] :is(main,article) > header h1 {
+    font-size: clamp(1.75rem, 7vw, 2.125rem);
+    line-height: 1.15;
+    letter-spacing: -.035em;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),textarea,select) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route] :is(button,a):focus-visible {
+    outline-offset: 3px;
+  }
+  @supports (color: color-mix(in srgb, white 50%, transparent)) and ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    html[data-plaivra-presentation="ios"] [data-exercise-detail-topbar] {
+      background: linear-gradient(155deg,var(--ios-glass-highlight),transparent 58%),var(--ios-glass-tint);
+      -webkit-backdrop-filter: var(--ios-glass-filter);
+      backdrop-filter: var(--ios-glass-filter);
+    }
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    html[data-plaivra-presentation="ios"] [data-exercise-detail-topbar] {
+      background: var(--ios-glass-fallback);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+}
