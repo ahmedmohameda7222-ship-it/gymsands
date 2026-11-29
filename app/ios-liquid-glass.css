@@ -158,3 +158,77 @@
     html[data-plaivra-presentation="ios"] [data-ios-chat-label] { display: none; }
   }
 }
+
+/* Shared iOS controls. Retain semantic colors and existing action handlers. */
+@media (max-width: 1023px) {
+  html[data-plaivra-presentation="ios"] [data-ios-button-size] {
+    border-radius: var(--ios-glass-radius);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-button-size="default"],
+  html[data-plaivra-presentation="ios"] [data-ios-button-size="lg"] {
+    height: auto;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-button-size="lg"] {
+    min-height: var(--ios-primary-height);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-button-size="icon"] {
+    min-width: var(--ios-touch-target);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-button-variant="default"] {
+    box-shadow: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-content-card] {
+    border-radius: var(--ios-card-radius);
+    box-shadow: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-field]:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]) {
+    font-size: max(16px, 1rem);
+    min-height: 48px;
+    border-radius: 16px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-segment] {
+    border-radius: var(--ios-glass-radius);
+    background: hsl(var(--muted));
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-segment-option] {
+    min-width: 0;
+    min-height: var(--ios-touch-target);
+    border-radius: var(--ios-glass-radius);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-segment-option][data-state="active"] {
+    background: var(--surface);
+    color: hsl(var(--foreground));
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-page-heading] > div:first-child > h1 {
+    font-size: 2.125rem;
+    line-height: 1.13;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-dialog="glass"] {
+    background: var(--surface);
+  }
+  @supports (color: color-mix(in srgb, white 50%, transparent)) and ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    html[data-plaivra-presentation="ios"] [data-ios-dialog="glass"] {
+      background: color-mix(in srgb, var(--surface) 91%, transparent);
+      -webkit-backdrop-filter: var(--ios-glass-filter);
+      backdrop-filter: var(--ios-glass-filter);
+    }
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    html[data-plaivra-presentation="ios"] [data-ios-dialog="glass"] {
+      background: var(--surface);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+}

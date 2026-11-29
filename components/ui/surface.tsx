@@ -16,5 +16,5 @@ export function Surface({
 }: React.HTMLAttributes<HTMLDivElement> & {
   variant?: SurfaceVariant;
 }) {
-  return <div className={cn(surfaceVariants[variant], className)} {...props} />;
+  return <div data-ios-content-card className={cn(surfaceVariants[variant], className)} {...props} />;
 }

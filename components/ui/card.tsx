@@ -22,7 +22,7 @@ export function Card({
   variant?: CardVariant;
   interactive?: boolean;
 }) {
-  return <div className={cn(cardBase(variant, interactive), "text-card-foreground", className)} {...props} />;
+  return <div data-ios-content-card className={cn(cardBase(variant, interactive), "text-card-foreground", className)} {...props} />;
 }
 
 export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
