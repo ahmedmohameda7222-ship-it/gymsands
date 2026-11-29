@@ -290,6 +290,10 @@ export async function installNutritionV1ApiFixtures(context, item) {
       await fulfillJson(route, { ok: true, revision: 4 }, 200, `nutrition-${item.name}`);
       return;
     }
+    if (pathname === "/api/nutrition/v1/saved-meals" && method === "GET") {
+      await fulfillJson(route, { savedMeals: [] }, 200, `nutrition-${item.name}`);
+      return;
+    }
     if (pathname === "/api/nutrition/v1/recipes" && method === "GET" && url.searchParams.get("deleted") === "true") {
       await fulfillJson(route, { recipes: [{ id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", name: item.language === "ar" ? "شوربة عدس" : "Deleted lentil soup", cover_path: null, deleted_at: "2026-08-20T08:00:00.000Z", purge_after: "2026-09-19T08:00:00.000Z" }] }, 200, `nutrition-${item.name}`);
       return;
