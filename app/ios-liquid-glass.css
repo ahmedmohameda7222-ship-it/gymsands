@@ -65,3 +65,96 @@
     }
   }
 }
+
+/* Mobile chrome: keep the original web shell available outside the iOS scope. */
+@media (max-width: 1023px) {
+  html[data-plaivra-presentation="ios"] [data-legacy-mobile-nav] { display: none; }
+  html[data-plaivra-presentation="ios"] [data-ios-mobile-nav] {
+    display: grid;
+    gap: 3px;
+    padding: 4px;
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-mobile-nav] a {
+    min-width: 0;
+    min-height: var(--ios-touch-target);
+    padding: 4px 2px;
+    gap: 3px;
+    font-size: 0.6875rem;
+    line-height: 1.15;
+    text-align: center;
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-mobile-nav] a span {
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-app-header] {
+    border: 0;
+    box-shadow: none;
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-mobile-header] {
+    width: 100%;
+    gap: 8px;
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-mobile-header] .ios-mobile-brand {
+    order: 0;
+    min-width: 0;
+    font-size: 0.9375rem;
+    margin-inline-end: auto;
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-mobile-header] .ios-mobile-brand > span:first-child {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    box-shadow: none;
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-mobile-actions] {
+    display: flex;
+    align-items: center;
+    order: 1;
+    flex-shrink: 0;
+  }
+
+  html[data-plaivra-presentation="ios"] .ios-header-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--ios-touch-target);
+    min-height: var(--ios-touch-target);
+    gap: 5px;
+    padding-inline: 8px;
+    border-radius: var(--ios-glass-radius);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  html[data-plaivra-presentation="ios"] .ios-header-action:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
+  html[data-plaivra-presentation="ios"] [data-mobile-menu-trigger] {
+    order: 2;
+    width: var(--ios-touch-target);
+    height: var(--ios-touch-target);
+    min-width: var(--ios-touch-target);
+    flex-shrink: 0;
+    padding: 0;
+    border-radius: var(--ios-glass-radius);
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-profile-icon] { display: block; }
+  html[data-plaivra-presentation="ios"] [data-ios-legacy-menu-icon] { display: none; }
+  html[data-plaivra-presentation="ios"].large-text [data-ios-chat-label] { display: none; }
+
+  @media (max-width: 355px) {
+    html[data-plaivra-presentation="ios"] [data-ios-chat-label] { display: none; }
+  }
+}

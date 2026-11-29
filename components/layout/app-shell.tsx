@@ -31,7 +31,7 @@ import { useTranslation } from "@/lib/i18n/use-translation";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { useUserSettings } from "@/lib/settings/user-settings-context";
 import { ActiveWorkoutIndicator } from "@/components/workouts/active-workout-indicator";
-import { MobileFloatingNav } from "@/components/layout/mobile-floating-nav";
+import { IosMobileHeaderActions, MobileFloatingNav } from "@/components/layout/mobile-floating-nav";
 import { getTrainNavigationTarget } from "@/lib/navigation/mobile-nav";
 import { rememberPreviousActiveWorkoutRoute } from "@/lib/active-workout";
 import { useActiveWorkoutTranslation } from "@/lib/i18n/active-workout";
@@ -224,11 +224,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </aside>
-      <header className={cn("glass-shell sticky top-0 z-30 border-x-0 border-t-0 lg:ml-72", focusedDetail && "hidden lg:block")}>
+      <header data-ios-app-header className={cn("glass-shell sticky top-0 z-30 border-x-0 border-t-0 lg:ml-72", focusedDetail && "hidden lg:block")}>
         <div className="flex h-16 items-center justify-between px-4 sm:px-6 lg:h-[72px] lg:px-8">
-          <div className="flex min-w-0 items-center gap-3 lg:hidden">
+          <div data-ios-mobile-header className="flex min-w-0 items-center gap-3 lg:hidden">
             <MobileMenu pathname={pathname} isAdmin={isAdmin} signOut={signOut} />
-            <Brand href="/dashboard" />
+            <Brand href="/dashboard" className="ios-mobile-brand" />
+            <IosMobileHeaderActions pathname={pathname} />
           </div>
           <div className="hidden lg:block">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Plaivra</p>
@@ -265,7 +266,7 @@ function MobileMenu({ pathname, isAdmin, signOut }: { pathname: string; isAdmin:
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="icon" className="h-12 w-12" aria-label={t("nav.more")}><Menu className="h-5 w-5" /></Button>
+        <Button data-mobile-menu-trigger variant="outline" size="icon" className="h-12 w-12" aria-label={t("nav.more")}><Menu data-ios-legacy-menu-icon className="h-5 w-5" /><UserRound data-ios-profile-icon className="hidden h-5 w-5" /></Button>
       </DialogTrigger>
       <DialogContent
         variant="glass"
