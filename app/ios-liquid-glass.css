@@ -235,7 +235,7 @@
 
 /* Task 04: Today. Scoped to the actual iOS mobile presentation, not shared data. */
 @media (max-width: 1023px) {
-  html[data-plaivra-presentation="ios"] [data-ios-today-layout="ios"] {
+  html[data-plaivra-presentation="ios"] {
     --ios-training-art-light: color-mix(in srgb, var(--surface) 85%, hsl(var(--primary)));
     --ios-training-art-middle: color-mix(in srgb, var(--primary-soft) 64%, hsl(var(--primary)));
     --ios-training-art-dark: hsl(var(--primary));
@@ -426,7 +426,7 @@
       align-items: center;
       gap: 8px;
     }
-    html[data-plaivra-presentation="ios"]:not(.large-text) [data-ios-today-art] {
+    html[data-plaivra-presentation="ios"]:not(.large-text) [data-ios-training-art] {
       display: block;
       width: 100%;
       color: hsl(var(--primary));
@@ -458,5 +458,173 @@
   }
   html[data-plaivra-presentation="ios"].large-text [data-ios-today-metric-grid] {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Task 05: Train, plan review and plan editing. Existing schedule and execution state are authoritative. */
+@media (max-width: 1023px) {
+  html[data-plaivra-presentation="ios"] [data-train-today-card][data-ios-train-has-workout="true"] {
+    background: var(--primary-soft);
+    border-color: transparent;
+    border-radius: var(--ios-hero-radius);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-train-hero-title] {
+    font-size: 1.65rem;
+    line-height: 1.14;
+    font-weight: 700;
+    letter-spacing: -.035em;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-train-hero-actions] {
+    min-height: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-train-hero-actions] :is(button, a) {
+    min-height: var(--ios-primary-height);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-train-exercise-preview] > li {
+    border: 0;
+    background: transparent;
+    padding: 3px 0;
+    min-height: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-train-exercise-preview] .truncate,
+  html[data-plaivra-presentation="ios"] [data-active-plan-row] .truncate,
+  html[data-plaivra-presentation="ios"] [data-compact-plan-row] .truncate,
+  html[data-plaivra-presentation="ios"] [data-plan-selected-day] .truncate {
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-train-week-selector] {
+    grid-template-columns: repeat(7, minmax(44px, 1fr));
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    gap: 2px;
+    padding: 3px 2px 6px;
+    overflow-x: auto;
+  }
+  html[data-plaivra-presentation="ios"] [data-train-week-selector] [role="tab"] {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 64px;
+    padding: 7px 2px;
+    border-radius: var(--ios-glass-radius);
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-train-week-selector] [aria-selected="true"] {
+    color: hsl(var(--primary-foreground));
+    background: hsl(var(--primary));
+  }
+  html[data-plaivra-presentation="ios"] [data-train-week-selector] [aria-selected="true"] :is([data-ios-week-date] p, [data-ios-week-status], [data-ios-week-status] svg) {
+    color: inherit;
+  }
+  html[data-plaivra-presentation="ios"] [data-train-week-selector] [aria-selected="true"] [data-ios-week-status] > span:not([data-ios-week-status-label]) {
+    background: currentColor;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-week-date] {
+    display: block;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-week-date] p {
+    font-size: .75rem;
+    font-weight: 500;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-week-date] p + p {
+    font-size: 1.0625rem;
+    font-weight: 700;
+  }
+  /* Preserve all accessible tab names, including workout title, state and date. */
+  html[data-plaivra-presentation="ios"] [data-train-week-selector] :is([data-ios-week-indicators], [data-ios-week-title], [data-ios-week-status-label]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-week-status] {
+    margin-top: 5px;
+  }
+  html[data-plaivra-presentation="ios"] [data-train-week-selector] [role="tab"]:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: -2px;
+  }
+  html[data-plaivra-presentation="ios"] [data-selected-day-preview] {
+    border-radius: var(--ios-card-radius);
+    border-color: transparent;
+    padding: 18px;
+  }
+  html[data-plaivra-presentation="ios"] [data-selected-day-preview] a {
+    min-height: var(--ios-primary-height);
+    background: var(--primary-soft);
+    color: hsl(var(--foreground));
+    border-color: transparent;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-train-overview] :is(#this-week-heading, #active-plan-heading, #other-plans-heading),
+  html[data-plaivra-presentation="ios"] [data-ios-train-detail] #plan-week-heading {
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -.025em;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-train-destinations] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    background: var(--surface);
+    border-radius: var(--ios-card-radius);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-train-destination] {
+    border: 0;
+    background: transparent;
+    min-height: var(--ios-row-height);
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-train-destination] + [data-ios-train-destination] {
+    border-block-start: 1px solid hsl(var(--border));
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-plan-selected-day] > div > :first-child {
+    background: var(--primary-soft);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-train-builder-steps] {
+    border-radius: 18px;
+    height: auto;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-train-builder-steps] li {
+    min-width: 0;
+    padding: 10px 6px;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-train-builder-steps] .line-clamp-2 {
+    display: block;
+    overflow: visible;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-train-builder], [data-train-editor]) textarea {
+    font-size: max(16px, 1rem);
+    border-radius: 16px;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-builder-day-tabs], [data-editor-day-tabs]) button .truncate {
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+  @media (min-width: 390px) {
+    html[data-plaivra-presentation="ios"]:not(.large-text) [data-ios-train-hero-intro]:has([data-ios-training-art]) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 100px;
+      align-items: center;
+      gap: 8px;
+    }
+  }
+  html[data-plaivra-presentation="ios"].large-text [data-train-week-selector] {
+    grid-template-columns: repeat(7, minmax(64px, 1fr));
   }
 }

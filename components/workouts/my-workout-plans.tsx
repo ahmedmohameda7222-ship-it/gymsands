@@ -32,6 +32,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { CardGridSkeleton, ErrorState } from "@/components/ui/state-views";
 import { useToast } from "@/components/ui/toaster";
 import { OpenAiActionContent, TrainPageContainer } from "@/components/workouts/train-ui";
+import { TrainingHeroArt } from "@/components/workouts/training-hero-art";
 import { TrainWeekSelector, type TrainWeekItem } from "@/components/workouts/train-week-selector";
 import { activeWorkoutEvent } from "@/lib/active-workout";
 import { todayIso } from "@/lib/date-utils";
@@ -440,7 +441,7 @@ export function MyWorkoutPlans() {
   const showTodayCard = Boolean(visibleOpenSession) || (visiblePlansState === "loaded" && Boolean(activePlan));
 
   return (
-    <TrainPageContainer className="space-y-8" dir={dir}>
+    <TrainPageContainer className="space-y-8" dir={dir} data-ios-train-overview>
       <PageHeading
         title={tr("myWorkout")}
         description={tr("overviewDescription")}
@@ -567,7 +568,7 @@ export function MyWorkoutPlans() {
       ) : null}
 
       {visiblePlansState === "loaded" ? (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div data-ios-train-destinations className="grid gap-3 md:grid-cols-2">
           <DestinationCard href="/workouts" icon={BookOpen} title={tr("exerciseLibrary")} description={tr("exerciseLibraryDescription")} />
           <DestinationCard href="/workout-history" icon={History} title={tr("workoutHistory")} description={tr("workoutHistoryDescription")} />
         </div>
@@ -630,16 +631,18 @@ function TodayCard({
   });
 
   return (
-    <Card className="overflow-hidden border-primary/25 bg-primary/[0.045]" data-train-today-card>
+    <Card className="overflow-hidden border-primary/25 bg-primary/[0.045]" data-train-today-card data-ios-train-has-workout={Boolean(day) || active ? "true" : undefined}>
       <CardContent className="p-4 sm:p-5">
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(190px,240px)] lg:items-stretch">
           <div className="min-w-0">
+            <div data-ios-train-hero-intro>
+            <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">{tr("today")}</p>
               <span className="text-xs font-medium text-muted-foreground">{new Date(`${today}T12:00:00`).toLocaleDateString(locale, { weekday: "long", month: "short", day: "numeric" })}</span>
               {active ? <Badge>{tr("inProgress")}</Badge> : resolution.state === "completed" ? <Badge variant="secondary">{tr("completed")}</Badge> : resolution.state === "skipped" ? <Badge variant="outline">{tr("skippedToday")}</Badge> : null}
             </div>
-            <h2 className="mt-2 text-2xl font-semibold tracking-[-0.025em]">{title}</h2>
+            <h2 data-ios-train-hero-title className="mt-2 text-2xl font-semibold tracking-[-0.025em]">{title}</h2>
             {subtitle ? <p className="mt-1 text-sm font-medium text-muted-foreground">{subtitle}</p> : null}
             {day ? (
               <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
@@ -648,8 +651,11 @@ function TodayCard({
               </div>
             ) : null}
 
+            </div>
+            {day || active ? <TrainingHeroArt /> : null}
+            </div>
             {day && preview.length ? (
-              <ul className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label={tr("selectedExercises")}>
+              <ul data-ios-train-exercise-preview className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label={tr("selectedExercises")}>
                 {preview.map((exercise, index) => (
                   <li key={exercise.plan_exercise_id ?? exercise.id} className="flex min-w-0 items-center gap-3 rounded-xl border border-border/60 bg-background/70 p-2.5">
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">{index + 1}</span>
@@ -661,7 +667,7 @@ function TodayCard({
             ) : null}
           </div>
 
-          <div className="flex min-h-28 flex-col justify-center lg:ps-4">
+          <div data-ios-train-hero-actions className="flex min-h-28 flex-col justify-center lg:ps-4">
             {statusState === "loading" && !showActiveAction ? <Button disabled className="min-h-12 w-full">{tr("checkingStatus")}</Button> : null}
             {statusState !== "loading" && statusError && !showActiveAction ? (
               <><p className="mb-3 text-sm leading-5 text-muted-foreground">{statusError}</p><Button variant="outline" className="min-h-12 w-full" onClick={() => void onRetryStatus()}><RefreshCcw className="h-4 w-4" /> {tr("retryStatus")}</Button></>
@@ -810,7 +816,7 @@ function PlanMenu({ plan, busy, active, onActivate, onDuplicate, onArchive, onDe
 
 function DestinationCard({ href, icon: Icon, title, description }: { href: string; icon: typeof History; title: string; description: string }) {
   return (
-    <Link href={href} className="group rounded-[18px] border border-border/70 bg-card p-3.5 transition-colors hover:border-primary/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <Link href={href} data-ios-train-destination className="group rounded-[18px] border border-border/70 bg-card p-3.5 transition-colors hover:border-primary/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <div className="flex items-center gap-3">
         <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Icon className="h-5 w-5" /></div>
         <div className="min-w-0 flex-1"><p className="font-semibold">{title}</p><p className="mt-1 text-sm text-muted-foreground">{description}</p></div>
