@@ -232,3 +232,231 @@
     }
   }
 }
+
+/* Task 04: Today. Scoped to the actual iOS mobile presentation, not shared data. */
+@media (max-width: 1023px) {
+  html[data-plaivra-presentation="ios"] [data-ios-today-layout="ios"] {
+    --ios-training-art-light: color-mix(in srgb, var(--surface) 85%, hsl(var(--primary)));
+    --ios-training-art-middle: color-mix(in srgb, var(--primary-soft) 64%, hsl(var(--primary)));
+    --ios-training-art-dark: hsl(var(--primary));
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-title] {
+    margin-block-end: 20px;
+    min-width: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-title] h1 {
+    font-size: 2.25rem;
+    line-height: 1.12;
+    letter-spacing: -.045em;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-title] p {
+    color: hsl(var(--muted-foreground));
+    font-size: .9375rem;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-title] [data-ios-today-date] {
+    margin-block-end: 4px;
+    font-size: .8125rem;
+    font-weight: 600;
+    letter-spacing: .045em;
+    text-transform: uppercase;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-title] h1 + p {
+    margin-block-start: 5px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-sections] {
+    display: flex;
+    flex-direction: column;
+    gap: 25px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-sections] > * {
+    margin-block: 0;
+    min-width: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-plan] > h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-plan] > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 25px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-workout] {
+    border-radius: var(--ios-hero-radius);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-workout][data-workout-state="scheduled"],
+  html[data-plaivra-presentation="ios"] [data-ios-today-workout][data-workout-state="active"],
+  html[data-plaivra-presentation="ios"] [data-ios-today-workout][data-workout-state="completed"] {
+    background: var(--primary-soft);
+    border-color: transparent;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-workout] h3 {
+    color: hsl(var(--foreground));
+    font-size: .8125rem;
+    line-height: 1.35;
+    font-weight: 650;
+    text-transform: uppercase;
+    letter-spacing: .025em;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-workout-name] {
+    color: hsl(var(--foreground));
+    font-size: 1.65rem;
+    line-height: 1.14;
+    font-weight: 700;
+    letter-spacing: -.035em;
+    overflow-wrap: anywhere;
+    margin-block-end: 6px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-workout-preview] {
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-workout-action] {
+    width: 100%;
+    min-height: var(--ios-primary-height);
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    border-color: transparent;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-meals] {
+    background: transparent;
+    border: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-meals] > :first-child {
+    padding: 0 0 12px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-meals] > :first-child h3,
+  html[data-plaivra-presentation="ios"] #today-progress,
+  html[data-plaivra-presentation="ios"] #wellness-today {
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -.025em;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-meals] > :last-child {
+    background: var(--surface);
+    border-radius: var(--ios-card-radius);
+    padding: 16px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-secondary] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: var(--ios-row-height);
+    border-block-start: 1px solid hsl(var(--border));
+    padding-block-start: 12px;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-actions] {
+    gap: 7px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-metric-grid] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-metric="calories"],
+  html[data-plaivra-presentation="ios"] [data-ios-today-metric="water"] {
+    grid-column: 1 / -1;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-metric="fat"] {
+    grid-column: 1 / -1;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-metric-content] {
+    min-height: 0;
+    padding: 16px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-metric-content] > div:first-child {
+    min-width: 0;
+    align-items: flex-start;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-metric-content] > div:first-child span {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: .875rem;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-metric-content] > div:first-child svg {
+    flex-shrink: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-metric-value] {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.03em;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-metric="calories"] [data-ios-metric-value] {
+    font-size: 1.75rem;
+    line-height: 1.15;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-metric-detail] {
+    min-height: 0;
+    overflow-wrap: anywhere;
+    margin-block-end: 12px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-wellness-grid] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-wellness-group] {
+    border: 0;
+    border-block-end: 1px solid hsl(var(--border));
+    padding: 14px 0;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-wellness-group]:first-child {
+    padding-block-start: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-wellness-group]:last-child {
+    border-block-end: 0;
+    padding-block-end: 0;
+  }
+
+  @media (min-width: 390px) {
+    html[data-plaivra-presentation="ios"]:not(.large-text) [data-ios-workout-intro] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 100px;
+      align-items: center;
+      gap: 8px;
+    }
+    html[data-plaivra-presentation="ios"]:not(.large-text) [data-ios-today-art] {
+      display: block;
+      width: 100%;
+      color: hsl(var(--primary));
+    }
+    html[data-plaivra-presentation="ios"]:not(.large-text) [data-ios-today-metric-grid] {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    html[data-plaivra-presentation="ios"]:not(.large-text) [data-ios-today-metric="fat"] {
+      grid-column: auto;
+    }
+    html[data-plaivra-presentation="ios"]:not(.large-text) [data-ios-today-metric="calories"] [data-ios-metric-content]:has([data-ios-energy-ring]) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 88px;
+      column-gap: 12px;
+      align-items: center;
+    }
+    html[data-plaivra-presentation="ios"]:not(.large-text) [data-ios-today-metric="calories"] [data-ios-metric-content]:has([data-ios-energy-ring]) > :not([data-ios-energy-ring]) {
+      grid-column: 1;
+    }
+    html[data-plaivra-presentation="ios"]:not(.large-text) [data-ios-today-metric="calories"] [data-ios-metric-content]:has([data-ios-energy-ring]) .ios-metric-bar {
+      display: none;
+    }
+    html[data-plaivra-presentation="ios"]:not(.large-text) [data-ios-energy-ring] {
+      display: block;
+      grid-column: 2;
+      grid-row: 1 / 4;
+      width: 88px;
+    }
+  }
+  html[data-plaivra-presentation="ios"].large-text [data-ios-today-metric-grid] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -49,6 +49,24 @@ export async function runIosMobileShellQa({ browser, createContext, baseUrl, evi
           assert.ok(box && box.width >= 44 && box.height >= 44, "iOS header hit target below 44px");
         }
       }
+      // Wait for the real mock-auth Today projection and assert DOM reading order.
+      await page.locator(`[data-ios-today-layout="${scene.ios ? "ios" : "legacy"}"]`).waitFor();
+      await page.locator('[aria-labelledby="today-progress"][data-nutrition-loaded="true"]').waitFor();
+      const planFirst = await page.evaluate(() => {
+        const plan = document.querySelector('[aria-labelledby="today-plan"]');
+        const progress = document.querySelector('[aria-labelledby="today-progress"]');
+        return Boolean(plan && progress && (plan.compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING));
+      });
+      assert.equal(planFirst, scene.ios, "Today reading order must match the platform");
+      if (scene.ios) {
+        const hero = page.locator("[data-ios-today-workout]");
+        assert.equal(await hero.getAttribute("data-workout-state"), "scheduled");
+        assert.ok((await hero.locator("[data-ios-workout-name]").innerText()).trim().length > 0);
+        const start = hero.locator("[data-ios-workout-action]");
+        assert.ok((await start.getAttribute("href"))?.startsWith("/workouts/session/day/"));
+        const box = await start.boundingBox();
+        assert.ok(box && box.height >= 52, "Today primary action below 52px");
+      }
       await page.screenshot({ path: path.join(evidenceDir, `${scene.id}-dashboard.png`) });
       if (scene.actions) {
         const quick = actions.locator("button").first();

@@ -364,6 +364,43 @@ afterEach(async () => {
 });
 
 describe("Today projection request authority", () => {
+  it("uses the iOS plan-first reading order without reloading the projection", async () => {
+    const rootElement = document.documentElement;
+    const previous = rootElement.dataset.plaivraPresentation;
+    const media = {
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    };
+    vi.stubGlobal("matchMedia", () => media);
+    rootElement.dataset.plaivraPresentation = "ios";
+    try {
+      await renderDashboard();
+      const plan = container?.querySelector('[aria-labelledby="today-plan"]');
+      const progress = container?.querySelector("[data-progress]");
+      expect(plan).toBeTruthy();
+      expect(progress).toBeTruthy();
+      expect(plan!.compareDocumentPosition(progress!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(mocks.getProjection).toHaveBeenCalledOnce();
+      expect(button("Done")).toBeDefined();
+      await renderDashboard();
+      expect(mocks.getProjection).toHaveBeenCalledOnce();
+    } finally {
+      if (previous === undefined) delete rootElement.dataset.plaivraPresentation;
+      else rootElement.dataset.plaivraPresentation = previous;
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("retains progress-first order on the legacy web layout", async () => {
+    await renderDashboard();
+    const plan = container?.querySelector('[aria-labelledby="today-plan"]');
+    const progress = container?.querySelector("[data-progress]");
+    expect(plan).toBeTruthy();
+    expect(progress).toBeTruthy();
+    expect(progress!.compareDocumentPosition(plan!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("performs one initial request and zero for rerender, token refresh, prompt publication, and shopping expansion", async () => {
     await renderDashboard();
     expect(mocks.getProjection).toHaveBeenCalledOnce();
