@@ -77,6 +77,52 @@ async function checkNutritionModal(page, trigger) {
   await page.waitForFunction(selector => document.activeElement?.matches(selector), trigger);
 }
 
+// Browser root font scaling is not iOS Dynamic Type or device certification.
+async function assertScaledHeader(page, evidenceDir, name) {
+  const initial = await page.evaluate(() => ({
+    value: document.documentElement.style.getPropertyValue("font-size"),
+    priority: document.documentElement.style.getPropertyPriority("font-size"),
+    size: parseFloat(getComputedStyle(document.documentElement).fontSize)
+  }));
+  try {
+    await page.evaluate(size => document.documentElement.style.setProperty("font-size", size * 2 + "px", "important"), initial.size);
+    await page.evaluate(async () => { await document.fonts.ready; await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
+    const observation = await page.evaluate(() => {
+      const header = document.querySelector("[data-ios-mobile-header]");
+      const controls = [...header.querySelectorAll("a,button")].filter(element => element.getBoundingClientRect().width > 0);
+      const rects = controls.map(element => {
+        const r = element.getBoundingClientRect();
+        return { label: element.getAttribute("aria-label") || element.textContent.trim(), left:r.left, right:r.right, top:r.top, bottom:r.bottom, width:r.width, height:r.height };
+      });
+      const overlaps = rects.flatMap((a,i) => rects.slice(i+1).filter(b => Math.min(a.right,b.right)-Math.max(a.left,b.left) > 1 && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top) > 1).map(b => [a.label,b.label]));
+      return { rootFont: parseFloat(getComputedStyle(document.documentElement).fontSize), viewport: innerWidth, bodyWidth: document.body.scrollWidth, rects, overlaps };
+    });
+    assert.equal(observation.rootFont, initial.size * 2, "200% root text applied");
+    assert.ok(observation.bodyWidth <= observation.viewport + 1, "scaled header page overflow");
+    assert.equal(observation.rects.length, 4, "scaled header must keep all four controls");
+    for (const rect of observation.rects) assert.ok(rect.width >= 44 && rect.height >= 44 && rect.left >= -.5 && rect.right <= observation.viewport + .5, "scaled header hit area " + JSON.stringify(rect));
+    assert.deepEqual(observation.overlaps, [], "scaled header controls overlap");
+    await captureSettledRoute(page, evidenceDir, name + "-root-text-200", { top: true });
+    await writeFile(path.join(evidenceDir, name + "-root-text-200-geometry.json"), JSON.stringify({ ...observation, scaleKind: "synthetic-root-font", head:process.env.QA_HEAD_SHA || process.env.GITHUB_SHA || null }, null, 2));
+  } finally {
+    await page.evaluate(({value,priority}) => {
+      if (value) document.documentElement.style.setProperty("font-size", value, priority);
+      else document.documentElement.style.removeProperty("font-size");
+    }, initial);
+  }
+}
+
+async function checkRecipeCreationMenu(page) {
+  const trigger = page.locator("[data-ios-recipe-actions] button[aria-haspopup=menu]");
+  await trigger.click();
+  const menu = page.getByRole("menu");
+  await menu.waitFor();
+  assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), ["Create manually", "Create with ChatGPT", "Import with ChatGPT"]);
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "hidden" });
+  await page.waitForFunction(() => document.activeElement?.matches("[data-ios-recipe-actions] button[aria-haspopup=menu]"));
+}
+
 async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
   const routes = ["/calories", "/my-meal-plan", "/calories/food-hub", "/my-recipes", "/settings", "/wellness"];
   for (const route of routes) {
@@ -116,16 +162,6 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
     if (route === "/my-recipes") {
       await page.locator("[data-ios-recipe-search] input").waitFor();
       await assertDomOrder(page, "[data-ios-recipe-search] input", "[data-ios-recipe-actions] button", scene.ios, "recipe search reading order");
-      if (scene.ios && scene.actions) {
-        const trigger = page.locator("[data-ios-recipe-actions] button[aria-haspopup=menu]");
-        await trigger.click();
-        const menu = page.getByRole("menu");
-        await menu.waitFor();
-        assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), ["Create manually", "Create with ChatGPT", "Import with ChatGPT"]);
-        await page.keyboard.press("Escape");
-        await menu.waitFor({ state: "hidden" });
-        await page.waitForFunction(() => document.activeElement?.matches("[data-ios-recipe-actions] button[aria-haspopup=menu]"));
-      }
     }
     if (route === "/settings" && scene.ios) {
       await page.locator("[data-ios-profile-avatar]").waitFor();
@@ -144,6 +180,11 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), true, route + " horizontal overflow");
     const name = scene.id + "-domain-" + route.slice(1).replaceAll("/", "-");
     await captureSettledRoute(page, evidenceDir, name, { top: true });
+    if (scene.ios && route === "/calories/food-hub") await assertScaledHeader(page, evidenceDir, name);
+    if (scene.ios && scene.actions && route === "/my-recipes") {
+      await checkRecipeCreationMenu(page);
+      await captureSettledRoute(page, evidenceDir, name + "-after-menu");
+    }
     for (const [index, trigger] of modalTriggers.entries()) {
       await checkNutritionModal(page, trigger);
       await captureSettledRoute(page, evidenceDir, name + "-after-modal-" + index);
@@ -214,6 +255,7 @@ export async function runIosMobileShellQa({ browser, createContext, baseUrl, evi
         assert.ok(box && box.height >= 52, "Today primary action below 52px");
       }
       await captureSettledRoute(page, evidenceDir, `${scene.id}-dashboard`, { top: true });
+      if (scene.ios) await assertScaledHeader(page, evidenceDir, `${scene.id}-dashboard`);
       if (scene.actions) {
         const quick = actions.locator("button").first();
         await quick.click();
