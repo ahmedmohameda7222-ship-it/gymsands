@@ -628,3 +628,108 @@
     grid-template-columns: repeat(7, minmax(64px, 1fr));
   }
 }
+
+/* Task 06 — retain the real execution-first session, not the preview's simulated multi-set editor. */
+@media (max-width: 1023px) {
+  html[data-plaivra-presentation="ios"] [data-workout-session-close],
+  html[data-plaivra-presentation="ios"] [data-aw-menu-trigger] {
+    border-radius: var(--ios-glass-radius);
+    background: var(--surface);
+    color: hsl(var(--foreground));
+  }
+  html[data-plaivra-presentation="ios"] [data-aw5-session-title] {
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: -.025em;
+    display: block;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-aw5-header] {
+    padding-block: 12px;
+  }
+  html[data-plaivra-presentation="ios"] [data-aw5-header] [role="progressbar"] {
+    height: 6px;
+  }
+  html[data-plaivra-presentation="ios"] [data-aw5-exercise-title] {
+    letter-spacing: -.035em;
+    font-weight: 700;
+  }
+  html[data-plaivra-presentation="ios"] [data-aw10-exercise-details-trigger] bdi {
+    display: block;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-aw5-primary-editor] {
+    background: var(--surface);
+    border-radius: var(--ios-card-radius);
+    margin-block-start: 14px;
+    padding: 18px 14px;
+  }
+  html[data-plaivra-presentation="ios"] [data-aw5-primary-editor] input:not([aria-invalid="true"]) {
+    border-color: transparent;
+    background: hsl(var(--muted));
+  }
+  html[data-plaivra-presentation="ios"] [data-aw5-primary-editor] input {
+    min-height: 60px;
+    font-size: 1.5rem;
+    font-weight: 600;
+  }
+  html[data-plaivra-presentation="ios"] [data-aw5-set-path] {
+    overflow-x: auto;
+    padding: 4px;
+    scroll-padding-inline: 4px;
+  }
+  html[data-plaivra-presentation="ios"] [data-aw5-set-path] > li {
+    min-width: 56px;
+  }
+  html[data-plaivra-presentation="ios"] [data-aw5-set-path] > li:last-child {
+    min-width: 44px;
+  }
+  html[data-plaivra-presentation="ios"] [data-aw5-set-path] button:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: -3px;
+  }
+  html[data-plaivra-presentation="ios"] [data-aw5-sticky-actions] {
+    inset-inline: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
+    bottom: calc(env(safe-area-inset-bottom) + 8px);
+    min-height: 0;
+    padding: 8px;
+    border: 1px solid var(--ios-glass-edge);
+    border-radius: var(--ios-glass-radius);
+    background: var(--ios-glass-fallback);
+    box-shadow: var(--ios-glass-shadow);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-active-workout-minimized-bar] {
+    background: var(--ios-glass-fallback);
+    border-radius: 22px;
+    border-color: var(--ios-glass-edge);
+    box-shadow: var(--ios-glass-shadow);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-aw-exercise-navigator] {
+    border-start-start-radius: var(--ios-hero-radius);
+    border-start-end-radius: var(--ios-hero-radius);
+  }
+  html[data-plaivra-presentation="ios"] [data-aw-exercise-navigator] li button {
+    overflow-wrap: anywhere;
+  }
+  @supports (color: color-mix(in srgb, white 50%, transparent)) and ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    html[data-plaivra-presentation="ios"] :is([data-aw5-sticky-actions], [data-active-workout-minimized-bar]) {
+      background: linear-gradient(155deg, var(--ios-glass-highlight), transparent 58%), var(--ios-glass-tint);
+      -webkit-backdrop-filter: var(--ios-glass-filter);
+      backdrop-filter: var(--ios-glass-filter);
+    }
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    html[data-plaivra-presentation="ios"] :is([data-aw5-sticky-actions], [data-active-workout-minimized-bar]) {
+      background: var(--ios-glass-fallback);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+}
+
