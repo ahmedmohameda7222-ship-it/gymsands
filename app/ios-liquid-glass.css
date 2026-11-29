@@ -1,0 +1,67 @@
+/* Plaivra iOS mobile web foundation. Existing theme values remain authoritative. */
+@media (max-width: 1023px) {
+  html[data-plaivra-presentation="ios"] {
+    --ios-font: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    --ios-gutter: 20px;
+    --ios-touch-target: 44px;
+    --ios-primary-height: 52px;
+    --ios-row-height: 58px;
+    --ios-card-radius: 23px;
+    --ios-hero-radius: 28px;
+    --ios-glass-radius: 999px;
+    --ios-glass-fallback: var(--surface);
+    --ios-glass-tint: color-mix(in srgb, var(--surface) 56%, transparent);
+    --ios-glass-edge: rgba(255, 255, 255, 0.92);
+    --ios-glass-highlight: rgba(255, 255, 255, 0.43);
+    --ios-glass-shadow: 0 5px 16px rgba(34, 41, 30, 0.09), 0 1px 3px rgba(34, 41, 30, 0.04);
+    --ios-glass-filter: blur(19px) saturate(175%);
+  }
+
+  html.dark[data-plaivra-presentation="ios"] {
+    --ios-glass-tint: color-mix(in srgb, var(--surface-elevated) 52%, transparent);
+    --ios-glass-edge: rgba(255, 255, 255, 0.22);
+    --ios-glass-highlight: rgba(255, 255, 255, 0.09);
+    --ios-glass-shadow: 0 5px 20px rgba(0, 0, 0, 0.38), 0 1px 2px rgba(0, 0, 0, 0.25);
+  }
+
+  html[data-plaivra-presentation="ios"] body {
+    font-family: var(--ios-font);
+  }
+
+  /* Material is opt-in. Do not apply blur to content cards or data tables. */
+  html[data-plaivra-presentation="ios"] .ios-glass-material,
+  html[data-plaivra-presentation="ios"] [data-mobile-floating-nav] > nav {
+    background: var(--ios-glass-fallback);
+    border: 1px solid var(--ios-glass-edge);
+    border-radius: var(--ios-glass-radius);
+    box-shadow: var(--ios-glass-shadow);
+  }
+
+  @supports (color: color-mix(in srgb, white 50%, transparent)) and ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    html[data-plaivra-presentation="ios"] .ios-glass-material,
+    html[data-plaivra-presentation="ios"] [data-mobile-floating-nav] > nav {
+      background: linear-gradient(155deg, var(--ios-glass-highlight), transparent 58%), var(--ios-glass-tint);
+      -webkit-backdrop-filter: var(--ios-glass-filter);
+      backdrop-filter: var(--ios-glass-filter);
+    }
+  }
+
+  html[data-plaivra-presentation="ios"] [data-mobile-floating-nav] [aria-current="page"] {
+    background: var(--primary-soft);
+    border-radius: var(--ios-glass-radius);
+  }
+
+  @media (max-width: 355px) {
+    html[data-plaivra-presentation="ios"] { --ios-gutter: 16px; }
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    html[data-plaivra-presentation="ios"] .ios-glass-material,
+    html[data-plaivra-presentation="ios"] [data-mobile-floating-nav] > nav {
+      background: var(--ios-glass-fallback);
+      border-color: var(--color-border);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+}
