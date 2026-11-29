@@ -293,6 +293,28 @@ export async function runIosMobileShellQa({ browser, createContext, baseUrl, evi
       // Keep navigation fixtures intact; only the additional nutrition domain checks need this API contract.
       await installNutritionV1ApiFixtures(context, { name: "ios-shell-domain-hierarchy", language: "en", route: "/calories/food-hub" });
       await checkDomainHierarchy(page, scene, baseUrl, evidenceDir);
+      const welcome = await page.goto(`${baseUrl}/welcome`, { waitUntil: "networkidle", timeout: 30_000 });
+      assert.equal(welcome?.status(), 200);
+      const welcomeLayout = page.locator(`[data-ios-welcome-layout="${scene.ios ? "ios" : "legacy"}"]`);
+      await welcomeLayout.waitFor();
+      const continueSetup = welcomeLayout.getByRole("button", { name: "Continue setup", exact: true });
+      await continueSetup.waitFor();
+      await page.waitForFunction(() => {
+        const button = document.querySelector("[data-ios-welcome-intro] button");
+        return button && !button.disabled && document.fonts.status === "loaded";
+      });
+      const introFirst = await welcomeLayout.evaluate(element => {
+        const intro = element.querySelector("[data-ios-welcome-intro]");
+        const example = element.querySelector("[data-ios-welcome-example]");
+        return Boolean(intro && example && (intro.compareDocumentPosition(example) & Node.DOCUMENT_POSITION_FOLLOWING));
+      });
+      assert.equal(introFirst, scene.ios, "Welcome reading order must match the platform");
+      if (scene.ios) {
+        const box = await continueSetup.boundingBox();
+        assert.ok(box && box.width >= 44 && box.height >= 52 && box.y >= 0 && box.y + box.height <= scene.viewport.height,
+          "Welcome primary action must be fully visible without scrolling");
+      }
+      await captureSettledRoute(page, evidenceDir, `${scene.id}-welcome`, { top: true });
       assert.equal(errors.length, 0, "uncaught page errors");
       observations.push({ id: scene.id, platform: "web-browser-emulation", passed: true });
     } catch (error) {

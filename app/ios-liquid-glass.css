@@ -761,3 +761,69 @@
     }
   }
 }
+
+/* Public Welcome: preserve the existing sign-in/onboarding authority and keep
+   secondary explanation below the primary action on compact iOS only. */
+@media (max-width: 1023px) {
+  html[data-plaivra-presentation="ios"] [data-ios-welcome-layout="ios"] {
+    align-items: flex-start;
+    padding-block-start: max(80px, calc(env(safe-area-inset-top, 0px) + 72px));
+    padding-block-end: max(24px, env(safe-area-inset-bottom, 0px));
+    padding-inline: var(--ios-gutter);
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-welcome-content] {
+    text-align: start;
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-welcome-brand] {
+    margin-inline: 0;
+    flex-direction: row;
+    gap: 12px;
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-welcome-brand] > span:first-child {
+    width: 56px;
+    height: 56px;
+    border-radius: 18px;
+    box-shadow: none;
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-welcome-intro] > p:first-child {
+    margin-block-start: 24px;
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-welcome-intro] h1 {
+    font-size: 2rem;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-welcome-intro] > p:nth-of-type(2) {
+    margin-block-start: 12px;
+    line-height: 1.45;
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-welcome-intro] > button {
+    margin-block-start: 20px;
+    min-height: var(--ios-primary-height);
+    max-width: none;
+    border-radius: var(--ios-glass-radius);
+    white-space: normal;
+    height: auto;
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-welcome-example],
+  html[data-plaivra-presentation="ios"] [data-ios-welcome-features] > div {
+    background: var(--surface);
+    border: 0;
+    border-radius: var(--ios-card-radius);
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-welcome-example] {
+    margin-block-start: 24px;
+  }
+}
