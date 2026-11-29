@@ -232,29 +232,8 @@ async function fulfillJson(route, body, status = 200, fixture = "nutrition-v1") 
   await route.fulfill({ status, contentType: "application/json", headers: { "x-plaivra-qa-fixture": fixture }, body: JSON.stringify(body) });
 }
 
-async function createContext(browser, item) {
-  const browserLocale = item.language === "ar" ? "ar-EG" : item.language === "de" ? "de-DE" : "en-GB";
-  const context = await browser.newContext({ viewport: { width: item.viewport.width, height: item.viewport.height }, reducedMotion: "reduce", colorScheme: "light", locale: browserLocale });
-  const mealPlanQueue = mealPlanOfflineQueueFixture(item);
-  await context.addInitScript(({ direction, language, largeText, offline, recipeId, cooking, mealPlanQueue, mockAuthUserId, mealPlanWeekStart }) => {
-    try { localStorage.setItem("plaivra.language.v1", language); } catch { /* origin may not be available yet */ }
-    const applyDocumentPreferences = () => {
-      if (!document.documentElement) return false;
-      document.documentElement.dir = direction;
-      document.documentElement.lang = language;
-      if (largeText) document.documentElement.style.fontSize = "125%";
-      return true;
-    };
-    if (!applyDocumentPreferences()) document.addEventListener("DOMContentLoaded", applyDocumentPreferences, { once: true });
-    if (offline) Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
-    if (mealPlanQueue) {
-      try { localStorage.setItem(`plaivra:nutrition-v1:meal-plan:queue:${mockAuthUserId}:${mealPlanWeekStart}`, JSON.stringify(mealPlanQueue)); } catch { /* origin not available yet */ }
-    }
-    if (cooking) {
-      try { localStorage.setItem(`plaivra:nutrition:cooking:${mockAuthUserId}:${recipeId}:active`, JSON.stringify(cooking)); } catch { /* origin not available yet */ }
-    }
-  }, { direction: item.direction, language: item.language, largeText: item.largeText, offline: item.offline, recipeId: RECIPE_ID, cooking: item.route.includes("/cook") ? cookingFixture(item) : null, mealPlanQueue, mockAuthUserId: MOCK_AUTH_USER_ID, mealPlanWeekStart: MEAL_PLAN_QA_WEEK_START });
-
+// Reuse the canonical nutrition API fixtures for cross-domain browser QA.
+export async function installNutritionV1ApiFixtures(context, item) {
   await context.route("**/api/billing/entitlements", (route) => fulfillJson(route, { entitlements: [] }, 200, "empty-entitlements-v1"));
   await context.route("**/api/food/open-food-facts**", async (route) => {
     if (item.name === "food-library-mobile-barcode-fallback") {
@@ -337,6 +316,32 @@ async function createContext(browser, item) {
     }
     await fulfillJson(route, { ok: true }, 200, `nutrition-${item.name}`);
   });
+}
+
+async function createContext(browser, item) {
+  const browserLocale = item.language === "ar" ? "ar-EG" : item.language === "de" ? "de-DE" : "en-GB";
+  const context = await browser.newContext({ viewport: { width: item.viewport.width, height: item.viewport.height }, reducedMotion: "reduce", colorScheme: "light", locale: browserLocale });
+  const mealPlanQueue = mealPlanOfflineQueueFixture(item);
+  await context.addInitScript(({ direction, language, largeText, offline, recipeId, cooking, mealPlanQueue, mockAuthUserId, mealPlanWeekStart }) => {
+    try { localStorage.setItem("plaivra.language.v1", language); } catch { /* origin may not be available yet */ }
+    const applyDocumentPreferences = () => {
+      if (!document.documentElement) return false;
+      document.documentElement.dir = direction;
+      document.documentElement.lang = language;
+      if (largeText) document.documentElement.style.fontSize = "125%";
+      return true;
+    };
+    if (!applyDocumentPreferences()) document.addEventListener("DOMContentLoaded", applyDocumentPreferences, { once: true });
+    if (offline) Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
+    if (mealPlanQueue) {
+      try { localStorage.setItem(`plaivra:nutrition-v1:meal-plan:queue:${mockAuthUserId}:${mealPlanWeekStart}`, JSON.stringify(mealPlanQueue)); } catch { /* origin not available yet */ }
+    }
+    if (cooking) {
+      try { localStorage.setItem(`plaivra:nutrition:cooking:${mockAuthUserId}:${recipeId}:active`, JSON.stringify(cooking)); } catch { /* origin not available yet */ }
+    }
+  }, { direction: item.direction, language: item.language, largeText: item.largeText, offline: item.offline, recipeId: RECIPE_ID, cooking: item.route.includes("/cook") ? cookingFixture(item) : null, mealPlanQueue, mockAuthUserId: MOCK_AUTH_USER_ID, mealPlanWeekStart: MEAL_PLAN_QA_WEEK_START });
+
+  await installNutritionV1ApiFixtures(context, item);
   await context.route(/^https:\/\/[^/]+\.supabase\.co\//, async (route) => {
     const method = route.request().method();
     let body = [];

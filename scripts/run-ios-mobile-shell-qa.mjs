@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import { installNutritionV1ApiFixtures } from "./run-nutrition-v1-qa.mjs";
 
 const IOS_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
 const ANDROID_UA = "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36";
@@ -174,6 +175,8 @@ export async function runIosMobileShellQa({ browser, createContext, baseUrl, evi
           await page.screenshot({ path: path.join(evidenceDir, `${scene.id}-${destination.split("/").filter(Boolean).join("-")}.png`) });
         }
       }
+      // Keep navigation fixtures intact; only the additional nutrition domain checks need this API contract.
+      await installNutritionV1ApiFixtures(context, { name: "ios-shell-domain-hierarchy", language: "en", route: "/calories/food-hub" });
       await checkDomainHierarchy(page, scene, baseUrl, evidenceDir);
       assert.equal(errors.length, 0, "uncaught page errors");
       observations.push({ id: scene.id, platform: "web-browser-emulation", passed: true });
