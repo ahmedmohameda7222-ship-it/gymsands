@@ -315,6 +315,72 @@ export async function runIosMobileShellQa({ browser, createContext, baseUrl, evi
           "Welcome primary action must be fully visible without scrolling");
       }
       await captureSettledRoute(page, evidenceDir, `${scene.id}-welcome`, { top: true });
+      // The public entry must keep both real account destinations reachable
+      // before extended explanation on compact iOS; legacy DOM order stays intact.
+      const landing = await page.goto(baseUrl, { waitUntil: "networkidle", timeout: 30_000 });
+      assert.equal(landing?.status(), 200);
+      assert.equal(new URL(page.url()).pathname, "/");
+      const hero = page.locator("main > section").first();
+      await hero.locator("h1").waitFor();
+      await page.waitForFunction(() => document.fonts.status === "loaded");
+      const registration = hero.locator('a[href="/register"]');
+      const signIn = hero.locator('a[href="/login"]');
+      const explanation = hero.getByText("Connect Plaivra -> choose limited permissions -> ask ChatGPT -> track the tool-confirmed result.", { exact: true });
+      const confirmation = hero.getByText("Manual execution and correction controls stay available. Consequential or destructive actions still require explicit confirmation.", { exact: true });
+      assert.equal(await registration.count(), 1);
+      assert.equal(await signIn.count(), 1);
+      assert.ok(await explanation.isVisible() && await confirmation.isVisible(), "public permission and confirmation copy must remain available");
+      // The presentation hook switches DOM order after hydration; measure only
+      // the settled platform layout, and fail if it never arrives.
+      await page.waitForFunction(expected => {
+        const element = document.querySelector("main > section");
+        const action = element?.querySelector('a[href="/login"]');
+        const details = [...(element?.querySelectorAll("p") || [])].find(p => p.textContent.startsWith("Connect Plaivra ->"));
+        return Boolean(action && details) && Boolean(action.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING) === expected;
+      }, scene.ios, { timeout: 10000 });
+      const actionsFirst = await hero.evaluate(element => {
+        const action = element.querySelector('a[href="/login"]');
+        const details = [...element.querySelectorAll("p")].find(p => p.textContent.startsWith("Connect Plaivra ->"));
+        return Boolean(action && details && (action.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING));
+      });
+      assert.equal(actionsFirst, scene.ios, "Landing reading order must match the platform");
+      const landingBoxes = [await registration.boundingBox(), await signIn.boundingBox()];
+      if (scene.ios) {
+        assert.ok(landingBoxes.every(box => box && box.width >= 44 && box.height >= 52 && box.y >= 0 && box.y + box.height <= scene.viewport.height),
+          "Landing account entry actions must be fully visible without scrolling");
+      }
+      if (scene.ios) {
+        const header = page.locator("header").first();
+        assert.equal(await header.getByRole("link", { name: "Create account", exact: true }).count(), 1);
+        for (const scale of [100, 200]) {
+          await page.evaluate(scale => { document.documentElement.style.fontSize = scale + "%"; }, scale);
+          const controls = await header.evaluate(element => {
+            const lines = node => {
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              return new Set([...range.getClientRects()].filter(rect => rect.width > 1 && rect.height > 1).map(rect => Math.round(rect.top))).size;
+            };
+            return [...element.querySelectorAll("a,button")].filter(node => node.getBoundingClientRect().width > 0).map(node => {
+              const rect = node.getBoundingClientRect();
+              const label = node.querySelector("[data-ios-public-register-label]") || node;
+              const icon = node.querySelector("[data-ios-public-register-icon]");
+              return { width: rect.width, height: rect.height, left: rect.left, right: rect.right,
+                lines: lines(label), iconVisible: Boolean(icon && icon.getBoundingClientRect().width > 0),
+                language: Boolean(node.closest('[role="group"]')), register: node.getAttribute("href") === "/register" };
+            });
+          });
+          assert.ok(controls.every(control => control.width >= 44 && control.height >= 44 && control.left >= 0 && control.right <= scene.viewport.width + 1), "public header hit targets must fit");
+          if (scale === 100) {
+            assert.ok(controls.filter(control => control.language || control.register).every(control => control.lines === 1 || control.iconVisible), "public header labels must not break into fragments");
+          }
+        }
+        await page.evaluate(() => { document.documentElement.style.removeProperty("font-size"); });
+      }
+      await page.screenshot({ path: path.join(evidenceDir, `${scene.id}-landing.png`) });
+      await writeFile(path.join(evidenceDir, `${scene.id}-landing.json`), JSON.stringify({
+        route: "/", viewport: [scene.viewport.width, scene.viewport.height], actionsFirst, landingBoxes,
+        head: process.env.QA_HEAD_SHA || process.env.GITHUB_SHA || null
+      }, null, 2));
       assert.equal(errors.length, 0, "uncaught page errors");
       observations.push({ id: scene.id, platform: "web-browser-emulation", passed: true });
     } catch (error) {

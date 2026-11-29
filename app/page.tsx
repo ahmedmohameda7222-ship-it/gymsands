@@ -18,6 +18,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { useTranslation } from "@/lib/i18n/use-translation";
 import { getPublicCopy } from "@/lib/i18n/public-copy";
+import { useIosMobilePresentation } from "@/lib/platform/use-ios-mobile-presentation";
 
 const englishFeatures = [
   { icon: LockKeyhole, title: "Connect with limited access", text: "Choose the Plaivra areas ChatGPT may read or change, then narrow or revoke access whenever you want." },
@@ -56,6 +57,7 @@ const trustLinks = [
 export default function LandingPage() {
   const { language } = useTranslation();
   const copy = getPublicCopy(language);
+  const iosMobile = useIosMobilePresentation();
   const isArabic = language === "ar";
   const features = isArabic ? arabicFeatures : englishFeatures;
   const chips = isArabic
@@ -131,6 +133,23 @@ export default function LandingPage() {
     ctaText: "Create an account, complete essential setup, connect Plaivra to ChatGPT, and choose permissions for your first task."
   };
 
+  const flowExplanation = (
+    <div key="flowExplanation" className="mt-6 grid gap-2 border-l-2 border-primary/40 pl-4 text-sm leading-6 text-muted-foreground">
+      <p className="font-semibold text-foreground">{text.flow}</p>
+      <p>{text.confirmation}</p>
+    </div>
+  );
+  const entryActions = (
+    <div key="entryActions" className="mt-7 flex flex-col gap-3 sm:flex-row">
+      <Button asChild size="lg">
+        <Link href="/register">{copy.createAccount}</Link>
+      </Button>
+      <Button asChild variant="outline" size="lg" className="border-primary/60 bg-[color-mix(in_srgb,var(--surface)_55%,transparent)] text-foreground hover:bg-[color-mix(in_srgb,var(--surface)_75%,transparent)]">
+        <Link href="/login">{copy.login}</Link>
+      </Button>
+    </div>
+  );
+
   return (
     <div className="premium-page-bg min-h-screen text-foreground">
       <PublicNav />
@@ -144,18 +163,7 @@ export default function LandingPage() {
               </p>
               <h1 className="mt-5 text-5xl font-bold tracking-normal sm:text-7xl">Plaivra</h1>
               <p className="mt-5 max-w-2xl text-lg leading-8 text-muted-foreground">{copy.landingBody}</p>
-              <div className="mt-6 grid gap-2 border-l-2 border-primary/40 pl-4 text-sm leading-6 text-muted-foreground">
-                <p className="font-semibold text-foreground">{text.flow}</p>
-                <p>{text.confirmation}</p>
-              </div>
-              <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-                <Button asChild size="lg">
-                  <Link href="/register">{copy.createAccount}</Link>
-                </Button>
-                <Button asChild variant="outline" size="lg" className="border-primary/60 bg-[color-mix(in_srgb,var(--surface)_55%,transparent)] text-foreground hover:bg-[color-mix(in_srgb,var(--surface)_75%,transparent)]">
-                  <Link href="/login">{copy.login}</Link>
-                </Button>
-              </div>
+              {iosMobile ? [entryActions, flowExplanation] : [flowExplanation, entryActions]}
               <div className="mt-8 flex flex-wrap gap-2">
                 {chips.map((item) => (
                   <span key={item} className="glass-chip min-h-10 px-3 py-2 text-sm">

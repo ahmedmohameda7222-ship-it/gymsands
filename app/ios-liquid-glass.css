@@ -827,3 +827,64 @@
     margin-block-start: 24px;
   }
 }
+
+/* Keep public entry controls readable at compact widths and large text.
+   The icon-only account link retains its localized accessible name and URL. */
+@media (max-width: 639px) {
+  html[data-plaivra-presentation="ios"] [data-ios-public-nav-row] {
+    container: ios-public-nav / inline-size;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-public-nav-row] > a {
+    flex-shrink: 0;
+    max-width: 100%;
+    min-width: var(--ios-touch-target);
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-public-nav-row] > a > span:first-child {
+    flex-shrink: 0;
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-public-nav-actions] {
+    flex-wrap: wrap;
+    flex: 0 1 auto;
+    max-width: 100%;
+    margin-inline-start: auto;
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-public-nav-actions] [role="group"] {
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-public-nav-actions] [role="group"] button {
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding-inline: 8px;
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-public-register] {
+    flex-shrink: 0;
+    min-width: var(--ios-touch-target);
+  }
+
+  @container ios-public-nav (max-width: 24rem) {
+    html[data-plaivra-presentation="ios"] [data-ios-public-nav-actions] [role="group"] > svg,
+    html[data-plaivra-presentation="ios"] [data-ios-public-register-label] {
+      display: none;
+    }
+
+    html[data-plaivra-presentation="ios"] [data-ios-public-register-icon] {
+      display: block;
+    }
+
+    html[data-plaivra-presentation="ios"] [data-ios-public-register] {
+      width: 48px;
+      height: 48px;
+      padding: 0;
+    }
+  }
+}
