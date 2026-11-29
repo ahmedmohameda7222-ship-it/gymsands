@@ -8,6 +8,7 @@ import { useIosMobilePresentation } from "@/lib/platform/use-ios-mobile-presenta
 import {
   BarChart3,
   ChefHat,
+  ChevronLeft,
   CheckSquare,
   ClipboardList,
   Dumbbell,
@@ -186,6 +187,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const focusedDetail = isCanonicalExerciseDetailRoute(pathname);
+  // Explicit canonical destinations, not inferred browser history.
+  const iosParent = iosMobile && ["/calories/food-hub", "/my-meal-plan", "/my-recipes"].includes(pathname)
+    ? { href: "/calories", label: t("nav.eat") }
+    : iosMobile && ["/hydration", "/habits", "/sleep-recovery", "/supplements", "/daily-fit-tasks"].includes(pathname)
+      ? { href: "/wellness", label: t("nav.wellness") }
+      : null;
 
   return (
     <div className="premium-page-bg min-h-screen text-foreground" data-app-shell data-focused-exercise-detail={focusedDetail ? "true" : undefined} style={focusedDetail ? focusedDetailBottomLayout : appShellBottomLayout}>
@@ -232,7 +239,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="flex h-16 items-center justify-between px-4 sm:px-6 lg:h-[72px] lg:px-8">
           <div data-ios-mobile-header className="flex min-w-0 items-center gap-3 lg:hidden">
             <MobileMenu pathname={pathname} isAdmin={isAdmin} signOut={signOut} />
-            <Brand href="/dashboard" className="ios-mobile-brand" />
+            {iosParent ? <Link data-ios-parent-link href={iosParent.href} className="ios-mobile-brand ios-glass-material"><ChevronLeft className="h-5 w-5 shrink-0" aria-hidden="true" /><span>{iosParent.label}</span></Link> : <Brand href="/dashboard" className="ios-mobile-brand" />}
             {!focusedDetail ? <IosMobileHeaderActions pathname={pathname} /> : null}
           </div>
           <div className="hidden lg:block">

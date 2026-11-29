@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Filter, Plus, Search, Sparkles } from "lucide-react";
 import { useIosMobilePresentation } from "@/lib/platform/use-ios-mobile-presentation";
+import { ActionMenu, ActionMenuItem } from "@/components/ui/action-menu";
 
 import { recipeApi } from "@/components/nutrition/recipes/recipe-api";
 import { RecipeRow } from "@/components/nutrition/recipes/recipe-row";
@@ -110,7 +111,15 @@ export function RecipeHome() {
         <button type="button" onClick={() => setFiltersOpen((value) => !value)} aria-expanded={filtersOpen} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium hover:bg-muted"><Filter className="h-4 w-4" />{nt("filters")}</button>
       </div>
 
-      {iosMobile ? creationActions : null}
+      {iosMobile ? (
+        <div data-ios-recipe-actions>
+          <ActionMenu label={nt("newRecipe")} icon={<Plus className="h-4 w-4" />} triggerVariant="default" triggerClassName="w-full min-h-[52px]">
+            <ActionMenuItem onSelect={() => void create("manual")}><Plus className="h-4 w-4" />{nt("createManually")}</ActionMenuItem>
+            <ActionMenuItem onSelect={() => void create("create")}><Sparkles className="h-4 w-4" />{nt("createWithChatGpt")}</ActionMenuItem>
+            <ActionMenuItem onSelect={() => void create("import")}><Sparkles className="h-4 w-4" />{nt("importWithChatGpt")}</ActionMenuItem>
+          </ActionMenu>
+        </div>
+      ) : null}
 
       {filtersOpen ? (
         <section className="rounded-2xl border border-border/70 p-4" aria-label={nt("filters")}>

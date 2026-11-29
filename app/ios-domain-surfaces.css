@@ -681,3 +681,27 @@
   html[data-plaivra-presentation="ios"] [data-ios-setup-progress] > :first-child { padding:14px; }
   html[data-plaivra-presentation="ios"] [data-ios-setup-progress] details { margin-block-start:6px; }
 }
+
+/* Compact search/browse hierarchy and canonical secondary destinations. */
+@media (max-width: 1023px) {
+  html[data-plaivra-presentation="ios"] [data-ios-food-browse-grid] { gap:8px; }
+  html[data-plaivra-presentation="ios"] [data-ios-food-browse-options] {
+    flex-wrap:nowrap; overflow-x:auto; gap:4px; padding-block:2px; min-width:0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-food-browse-grid] > div { min-width:0; }
+  html[data-plaivra-presentation="ios"] [data-ios-food-browse-options] button {
+    flex:0 0 auto; max-width:100%; min-height:44px; padding-inline:10px;
+    background:var(--surface); border-radius:var(--ios-glass-radius);
+    overflow-wrap:anywhere; text-align:start;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-actions] > button[aria-haspopup="menu"] { min-height:52px; }
+  html[data-plaivra-presentation="ios"] [data-ios-parent-link] {
+    display:inline-flex; align-items:center; justify-content:center;
+    gap:4px; min-width:44px; min-height:44px; max-width:100%;
+    padding:6px 12px; color:hsl(var(--foreground)); overflow-wrap:anywhere;
+  }
+  html[data-plaivra-presentation="ios"][dir="rtl"] [data-ios-parent-link] svg { transform:rotate(180deg); }
+  @media (min-width:390px) {
+    html[data-plaivra-presentation="ios"]:not(.large-text) [data-ios-food-browse-grid] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  }
+}

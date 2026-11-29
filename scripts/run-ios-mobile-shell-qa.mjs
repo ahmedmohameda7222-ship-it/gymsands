@@ -86,6 +86,10 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
     await page.locator("[data-app-shell]").waitFor();
     const root = "[data-ios-route]";
     const title = root + " h1";
+    const parentLink = page.locator("[data-ios-parent-link]");
+    const expectedParent = scene.ios && ["/my-meal-plan", "/calories/food-hub", "/my-recipes"].includes(route);
+    assert.equal(await parentLink.isVisible(), expectedParent, "contextual parent visibility");
+    if (expectedParent) assert.equal(await parentLink.getAttribute("href"), "/calories");
     const modalTriggers = [];
     if (route === "/calories" || route === "/my-meal-plan") {
       const manager = "[data-ios-saved-meals-utility] > button";
@@ -112,6 +116,16 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
     if (route === "/my-recipes") {
       await page.locator("[data-ios-recipe-search] input").waitFor();
       await assertDomOrder(page, "[data-ios-recipe-search] input", "[data-ios-recipe-actions] button", scene.ios, "recipe search reading order");
+      if (scene.ios && scene.actions) {
+        const trigger = page.locator("[data-ios-recipe-actions] button[aria-haspopup=menu]");
+        await trigger.click();
+        const menu = page.getByRole("menu");
+        await menu.waitFor();
+        assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), ["Create manually", "Create with ChatGPT", "Import with ChatGPT"]);
+        await page.keyboard.press("Escape");
+        await menu.waitFor({ state: "hidden" });
+        await page.waitForFunction(() => document.activeElement?.matches("[data-ios-recipe-actions] button[aria-haspopup=menu]"));
+      }
     }
     if (route === "/settings" && scene.ios) {
       await page.locator("[data-ios-profile-avatar]").waitFor();
