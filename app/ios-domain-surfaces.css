@@ -370,3 +370,244 @@
     html[data-plaivra-presentation="ios"] [data-ios-diary-remaining]:has([data-ios-diary-ring]) > div { width: 62px; }
   }
 }
+
+/* Second visual pass — approved iOS V2 hierarchy, real existing actions.
+   Use explicit presentation hooks rather than generic utility-class guesses. */
+@media (max-width: 1023px) {
+  html[data-plaivra-presentation="ios"] [data-ios-saved-meals-utility] {
+    padding: 14px 0 0;
+    justify-content: stretch;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-saved-meals-utility] > button {
+    background: var(--surface);
+    border-radius: var(--ios-card-radius);
+    width: 100%;
+    min-height: var(--ios-row-height);
+    padding: 12px 16px;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-header] {
+    border: 0;
+    padding-block-end: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-header] > div:first-child {
+    align-items: flex-start;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-header] h1 {
+    font-size: 2.125rem;
+    font-weight: 700;
+    line-height: 1.13;
+    letter-spacing: -.04em;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-add] {
+    min-height: var(--ios-primary-height);
+    border-radius: var(--ios-glass-radius);
+    color: hsl(var(--primary-foreground));
+    background: hsl(var(--primary));
+    justify-content: center;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-destinations] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-destinations] a {
+    padding: 8px 6px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"].large-text [data-ios-diary-destinations] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-date] {
+    flex-wrap: wrap;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-date] > button {
+    flex-shrink: 0;
+    background: var(--surface);
+    border-radius: var(--ios-glass-radius);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-date] input {
+    font-size: max(16px, 1rem);
+    text-align: center;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-date][dir="rtl"] svg,
+  html[data-plaivra-presentation="ios"][dir="rtl"] [data-ios-diary-date] svg {
+    transform: rotate(180deg);
+  }
+
+  /* Library search is the first task. Actual create, scan, filters and
+     external ChatGPT actions retain their original handlers and meaning. */
+  html[data-plaivra-presentation="ios"] [data-ios-library-title] h1,
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-home] header h1 {
+    font-size: 2.125rem;
+    line-height: 1.13;
+    font-weight: 700;
+    letter-spacing: -.04em;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-library-search] {
+    align-items: stretch;
+    flex-wrap: wrap;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-library-search] label {
+    min-width: 0;
+    background: var(--surface);
+    border-radius: 16px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-library-search] input,
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-search] input {
+    min-width: 0;
+    font-size: max(16px, 1rem);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-library-search] label:focus-within {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-library-actions],
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-actions] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-block-start: 10px;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-library-actions], [data-ios-recipe-actions]) button {
+    flex: 1 1 130px;
+    justify-content: center;
+    border-radius: var(--ios-glass-radius);
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-library-actions] button:last-child {
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    border-color: transparent;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-home] {
+    padding-inline: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-home] > header {
+    border: 0;
+    padding-block-end: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-search] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-search] label {
+    grid-column: 1 / -1;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-search] button {
+    justify-content: center;
+    border-radius: var(--ios-glass-radius);
+    background: var(--surface);
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-search] button[aria-pressed="true"] {
+    background: var(--primary-soft);
+    color: hsl(var(--foreground));
+  }
+  html[data-plaivra-presentation="ios"].large-text [data-ios-recipe-search] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Settings: keep setup, privacy, permissions, descriptions and recovery
+     visible. Inset grouped rows, compact profile identity, logical direction. */
+  html[data-plaivra-presentation="ios"] [data-ios-profile-card] {
+    background: var(--surface);
+    border-color: transparent;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-profile-avatar] {
+    border-radius: 50%;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-profile-card] .truncate {
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-profile-name] {
+    font-size: 1.25rem;
+    line-height: 1.25;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-profile-actions] {
+    gap: 8px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-profile-actions] a {
+    min-height: 44px;
+    border-color: transparent;
+    background: var(--primary-soft);
+    color: hsl(var(--foreground));
+  }
+  html[data-plaivra-presentation="ios"].large-text [data-ios-profile-actions] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-settings-group] {
+    background: var(--surface);
+    border-radius: var(--ios-card-radius);
+    padding-inline: 12px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-settings-row] {
+    gap: 12px;
+    min-height: 64px;
+    padding: 12px 2px;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-settings-icon] {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--primary-soft);
+  }
+  html[data-plaivra-presentation="ios"][dir="rtl"] [data-ios-settings-chevron] {
+    transform: rotate(180deg);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-settings-section] h2 {
+    font-size: .8125rem;
+    letter-spacing: .06em;
+  }
+
+  /* Wellness: one calm group; status and warning semantics remain in text. */
+  html[data-plaivra-presentation="ios"] [data-ios-wellness-group] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-inline: 14px;
+    background: var(--surface);
+    border-radius: var(--ios-card-radius);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-wellness-row] {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    padding: 12px 0;
+    min-height: 76px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-wellness-row] + [data-ios-wellness-row] {
+    border-block-start: 1px solid hsl(var(--border));
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-wellness-icon] {
+    background: var(--primary-soft);
+    border: 0;
+    border-radius: 14px;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-wellness-row] .truncate {
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-wellness-row] > div:last-child > div:first-child {
+    flex-wrap: wrap;
+    align-items: baseline;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-wellness-row] [data-ios-wellness-icon] + div {
+    overflow-wrap: anywhere;
+  }
+}

@@ -86,12 +86,12 @@ function SetupCompleteCard() {
 
 function SettingsGroup({ title, description, cards }: SetupGroup) {
   return (
-    <section className="space-y-2">
+    <section data-ios-settings-section className="space-y-2">
       <div>
         <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">{title}</h2>
         <p className="mt-1 text-sm leading-5 text-muted-foreground">{description}</p>
       </div>
-      <div className="space-y-3">
+      <div data-ios-settings-group className="space-y-3">
         {cards.map((card) => <SettingsHubCard key={card.href} {...card} />)}
       </div>
     </section>
@@ -188,7 +188,7 @@ export default function SettingsPage() {
     <>
       <PageHeading title={t("settings.title")} description={t("settings.description")} />
       <ProfileSummaryCard onboarding={onboarding} />
-      <div className="mt-4">
+      <div data-ios-settings-setup className="mt-4">
         {isLoading || authLoading ? <SetupLoadingCard /> : setupLoadError ? <SetupDegradedCard message={setupLoadError} onRetry={() => setReloadKey((current) => current + 1)} /> : completedCount < setupChecklist.length ? <SetupProgressCard checklist={setupChecklist} nextItem={nextSetupItem} completedCount={completedCount} totalCount={setupChecklist.length} /> : <SetupCompleteCard />}
       </div>
       <div className="mt-5 space-y-5">{groups.map((group) => <SettingsGroup key={group.title} {...group} />)}</div>

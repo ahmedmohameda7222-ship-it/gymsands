@@ -20,9 +20,10 @@ export function SettingsHubCard({ icon: Icon, title, description, href, badge }:
   return (
     <Link
       href={href}
+      data-ios-settings-row
       className="solid-row group flex min-h-[72px] items-center gap-4 p-4 transition-colors hover:border-primary/40 hover:bg-muted/45"
     >
-      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+      <span data-ios-settings-icon className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
         <Icon className="h-5 w-5" />
       </span>
       <span className="min-w-0 flex-1">
@@ -32,7 +33,7 @@ export function SettingsHubCard({ icon: Icon, title, description, href, badge }:
         </span>
         <span className="mt-0.5 block text-sm leading-5 text-muted-foreground">{description}</span>
       </span>
-      <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" />
+      <ChevronRight data-ios-settings-chevron aria-hidden="true" className="h-5 w-5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" />
     </Link>
   );
 }

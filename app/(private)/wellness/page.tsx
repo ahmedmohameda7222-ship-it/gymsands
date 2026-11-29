@@ -33,8 +33,8 @@ function LauncherCard({ href, icon: Icon, label, status, detail, progress, accen
   const accentBg = highlighted ? "bg-primary/10" : accent === "success" ? "bg-primary/5" : accent === "warning" ? "bg-warning/10" : "bg-white/35 dark:bg-white/5";
   const statusColor = accent === "success" ? "text-primary" : accent === "warning" || highlighted ? "text-warning" : "text-muted-foreground";
   return (
-    <Link href={href} className={`group flex min-h-[76px] items-center gap-3 rounded-[var(--radius-lg)] border ${accentBorder} ${accentBg} p-3 shadow-soft backdrop-blur-md transition-colors hover:border-primary/50 sm:p-4`}>
-      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-white/50 bg-white/40 shadow-soft backdrop-blur-md dark:border-white/10 dark:bg-white/10"><Icon className="h-5 w-5 text-primary" /></div>
+    <Link href={href} data-ios-wellness-row data-ios-wellness-accent={accent} data-ios-wellness-highlighted={highlighted || undefined} className={`group flex min-h-[76px] items-center gap-3 rounded-[var(--radius-lg)] border ${accentBorder} ${accentBg} p-3 shadow-soft backdrop-blur-md transition-colors hover:border-primary/50 sm:p-4`}>
+      <div data-ios-wellness-icon className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-white/50 bg-white/40 shadow-soft backdrop-blur-md dark:border-white/10 dark:bg-white/10"><Icon className="h-5 w-5 text-primary" /></div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2"><p className="font-semibold text-foreground">{label}</p><p className={`shrink-0 text-xs font-semibold ${statusColor}`}>{highlighted ? "Next" : status}</p></div>
         <p className="mt-0.5 truncate text-sm text-muted-foreground">{detail}</p>
@@ -150,7 +150,7 @@ export default function WellnessPage() {
               {loadError ? <div className="flex gap-2 rounded-xl border border-warning/30 bg-warning/5 p-3 text-sm text-muted-foreground"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning" /><div><p className="font-semibold text-foreground">Some wellness data could not load.</p><p>{loadError}</p><Button type="button" variant="outline" onClick={() => setReloadKey((current) => current + 1)} className="mt-3 min-h-12 w-full sm:w-auto"><RefreshCcw className="h-4 w-4" /> Retry summary</Button></div></div> : null}
             </CardContent>
           </Card>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div data-ios-wellness-group className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <LauncherCard href="/hydration" icon={Droplets} label="Hydration" status={waterStatus} detail={waterDetail} progress={waterTarget ? waterProgress : undefined} accent={waterAccent} highlighted={nextAction.kind === "hydration"} />
             <LauncherCard href="/habits" icon={Repeat} label="Habits" status={habitsStatus} detail={habitsDetail} progress={habits.length ? habitsProgress : undefined} accent={habitsAccent} highlighted={nextAction.kind === "habits"} />
             <LauncherCard href="/sleep-recovery" icon={Moon} label="Sleep & Recovery" status={sleepStatus} detail={sleepDetail} accent={sleepAccent} highlighted={nextAction.kind === "sleep"} />
