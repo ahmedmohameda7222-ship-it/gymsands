@@ -286,3 +286,87 @@
     }
   }
 }
+
+/* Diary refinement — visual indicators only; textual source values remain visible. */
+@media (max-width: 1023px) {
+  html[data-plaivra-presentation="ios"] [data-ios-diary-destinations] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-block-start: 16px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-destinations] a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    border-radius: 999px;
+    padding: 8px 12px;
+    background: var(--surface);
+    font-size: .8125rem;
+    font-weight: 600;
+    gap: 4px;
+  }
+  html[data-plaivra-presentation="ios"] [dir="rtl"] [data-ios-diary-destinations] svg {
+    transform: rotate(180deg);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-remaining]:has([data-ios-diary-ring]) {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 108px;
+    height: 108px;
+    text-align: center;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-ring] {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-remaining]:has([data-ios-diary-ring]) > div {
+    width: 76px;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-remaining]:has([data-ios-diary-ring]) p:last-child {
+    font-size: .875rem;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-bar] {
+    display: block;
+    height: 5px;
+    margin-block-start: 8px;
+    border-radius: 999px;
+    background: hsl(var(--border));
+    overflow: hidden;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-bar] > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--ios-macro-accent, hsl(var(--primary)));
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories"] [aria-labelledby="actual-heading"] .grid > div {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories"] [aria-labelledby="water-heading"] [data-ios-diary-bar] {
+    margin-block-start: 14px;
+    height: 7px;
+  }
+  html[data-plaivra-presentation="ios"].large-text [data-ios-diary-ring] {
+    display: none;
+  }
+  html[data-plaivra-presentation="ios"].large-text [data-ios-diary-remaining]:has([data-ios-diary-ring]) {
+    width: auto;
+    height: auto;
+  }
+  @media (max-width: 360px) {
+    html[data-plaivra-presentation="ios"] [data-ios-diary-remaining]:has([data-ios-diary-ring]) { width: 88px; height: 88px; }
+    html[data-plaivra-presentation="ios"] [data-ios-diary-remaining]:has([data-ios-diary-ring]) > div { width: 62px; }
+  }
+}

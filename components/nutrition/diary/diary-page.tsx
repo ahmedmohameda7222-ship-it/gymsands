@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { useAuth } from "@/components/auth/auth-provider";
@@ -53,6 +54,16 @@ function headers(token?: string | null, json = false) {
 
 function nutritionValue(value: number | null, unit: string, unavailable: string) {
   return value === null ? unavailable : `${Math.round(value * 10) / 10}${unit}`;
+}
+
+function knownProgress(value: number | null, goal: number | null) {
+  if (value === null || goal === null || !Number.isFinite(value) || !Number.isFinite(goal) || value < 0 || goal <= 0) return null;
+  return Math.min(100, value / goal * 100);
+}
+
+function IosDiaryBar({ value, goal }: { value: number | null; goal: number | null }) {
+  const progress = knownProgress(value, goal);
+  return progress === null ? null : <span data-ios-diary-bar className="hidden" aria-hidden="true"><span style={{ width: `${progress}%` }} /></span>;
 }
 
 function mealLogs(logs: DiaryActualLog[], meal: string) {
@@ -173,6 +184,7 @@ export function DiaryPage() {
     }
   }
 
+  const energyProgress = knownProgress(actual.caloriesKcal, target.caloriesKcal);
   const unavailable = nt("notAvailable");
   const kcal = (value: number | null) => nutritionValue(value, " kcal", unavailable);
   const grams = (value: number | null) => nutritionValue(value, "g", unavailable);
@@ -181,6 +193,11 @@ export function DiaryPage() {
     <main dir={dir} className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6">
       <header className="border-b border-border/70 pb-5">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold tracking-tight">{nt("diary")}</h1><p className="mt-1 text-sm text-muted-foreground">{copy.description}</p></div><button type="button" onClick={() => setLoggingMeal("Snack")} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-foreground px-4 text-sm font-semibold text-background"><Plus className="h-4 w-4" />{et("addFood")}</button></div>
+        <nav data-ios-diary-destinations className="hidden" aria-label={nt("nutrition")}>
+          <Link href="/my-meal-plan">{nt("mealPlan")} <ChevronRight className="h-4 w-4" aria-hidden="true" /></Link>
+          <Link href="/calories/food-hub">{nt("foodLibrary")} <ChevronRight className="h-4 w-4" aria-hidden="true" /></Link>
+          <Link href="/my-recipes">{nt("myRecipes")} <ChevronRight className="h-4 w-4" aria-hidden="true" /></Link>
+        </nav>
         <div className="mt-4 flex items-center gap-2"><button type="button" onClick={() => selectDate(shiftDate(date, -1))} className="inline-flex min-h-[45px] min-w-[45px] items-center justify-center rounded-xl border border-border" aria-label={et("previousDay")}><ChevronLeft className="h-4 w-4" /></button><input type="date" value={date} onChange={(event) => event.target.value && selectDate(event.target.value)} className="min-h-[45px] rounded-xl border border-border bg-background px-3 text-sm" /><button type="button" onClick={() => selectDate(shiftDate(date, 1))} className="inline-flex min-h-[45px] min-w-[45px] items-center justify-center rounded-xl border border-border" aria-label={et("nextDay")}><ChevronRight className="h-4 w-4" /></button>{date !== today ? <button type="button" onClick={() => selectDate(today)} className="min-h-11 rounded-xl px-3 text-sm font-medium hover:bg-muted">{nt("today")}</button> : null}</div>
       </header>
 
@@ -189,12 +206,15 @@ export function DiaryPage() {
 
       {projection ? <>
         <section className="mt-5 border-b border-border pb-5" aria-labelledby="actual-heading">
-          <div className="flex items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{copy.actual}</p><h2 id="actual-heading" className="mt-1 text-2xl font-semibold">{kcal(actual.caloriesKcal)}</h2><p className="text-sm text-muted-foreground">{copy.ofTarget.replace("{target}", kcal(target.caloriesKcal))}</p></div><div className="text-end"><p className="text-xs text-muted-foreground">{et("remaining")}</p><p className="text-lg font-semibold">{kcal(remaining.caloriesKcal)}</p></div></div>
-          <div className="mt-4 grid grid-cols-3 gap-3 text-sm"><div><p className="text-muted-foreground">{et("protein")}</p><p className="font-medium">{grams(actual.proteinG)} / {grams(target.proteinG)}</p></div><div><p className="text-muted-foreground">{et("carbs")}</p><p className="font-medium">{grams(actual.carbsG)} / {grams(target.carbsG)}</p></div><div><p className="text-muted-foreground">{et("fat")}</p><p className="font-medium">{grams(actual.fatG)} / {grams(target.fatG)}</p></div></div>
+          <div className="flex items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{copy.actual}</p><h2 id="actual-heading" className="mt-1 text-2xl font-semibold">{kcal(actual.caloriesKcal)}</h2><p className="text-sm text-muted-foreground">{copy.ofTarget.replace("{target}", kcal(target.caloriesKcal))}</p></div><div className="text-end" data-ios-diary-remaining>
+              {energyProgress !== null ? <svg data-ios-diary-ring className="hidden" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="hsl(var(--border))" strokeWidth="9" /><circle cx="50" cy="50" r="44" fill="none" stroke="hsl(var(--primary))" strokeWidth="9" strokeLinecap="round" pathLength="100" strokeDasharray={`${energyProgress} 100`} transform="rotate(-90 50 50)" /></svg> : null}
+              <div><p className="text-xs text-muted-foreground">{et("remaining")}</p><p className="text-lg font-semibold">{kcal(remaining.caloriesKcal)}</p></div>
+            </div></div>
+          <div className="mt-4 grid grid-cols-3 gap-3 text-sm"><div><p className="text-muted-foreground">{et("protein")}</p><p className="font-medium">{grams(actual.proteinG)} / {grams(target.proteinG)}</p><IosDiaryBar value={actual.proteinG} goal={target.proteinG} /></div><div><p className="text-muted-foreground">{et("carbs")}</p><p className="font-medium">{grams(actual.carbsG)} / {grams(target.carbsG)}</p><IosDiaryBar value={actual.carbsG} goal={target.carbsG} /></div><div><p className="text-muted-foreground">{et("fat")}</p><p className="font-medium">{grams(actual.fatG)} / {grams(target.fatG)}</p><IosDiaryBar value={actual.fatG} goal={target.fatG} /></div></div>
           {actualDomain?.status === "unavailable" ? <p className="mt-3 text-sm text-destructive">{copy.actualUnavailable}</p> : null}
         </section>
 
-        <section className="border-b border-border py-5" aria-labelledby="water-heading"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="water-heading" className="font-semibold">{et("water")}</h2><p className="text-sm text-muted-foreground">{hydration ? `${hydration.totalMl} ml` : unavailable}{targetWater === null ? "" : ` / ${targetWater} ml`}</p></div><div className="flex gap-2"><button type="button" disabled={waterPending} onClick={() => void addWater(250)} className="min-h-11 rounded-xl border border-border px-3 text-sm font-medium">+250 ml</button><button type="button" disabled={waterPending} onClick={() => void addWater(500)} className="min-h-11 rounded-xl border border-border px-3 text-sm font-medium">+500 ml</button></div></div></section>
+        <section className="border-b border-border py-5" aria-labelledby="water-heading"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="water-heading" className="font-semibold">{et("water")}</h2><p className="text-sm text-muted-foreground">{hydration ? `${hydration.totalMl} ml` : unavailable}{targetWater === null ? "" : ` / ${targetWater} ml`}</p></div><div className="flex gap-2"><button type="button" disabled={waterPending} onClick={() => void addWater(250)} className="min-h-11 rounded-xl border border-border px-3 text-sm font-medium">+250 ml</button><button type="button" disabled={waterPending} onClick={() => void addWater(500)} className="min-h-11 rounded-xl border border-border px-3 text-sm font-medium">+500 ml</button></div></div><IosDiaryBar value={hydration?.totalMl ?? null} goal={targetWater} /></section>
 
         {planned.length ? <section className="border-b border-border py-5" aria-labelledby="planned-heading"><h2 id="planned-heading" className="font-semibold">{copy.planned}</h2><p className="mt-1 text-sm text-muted-foreground">{copy.plannedDescription}</p><div className="mt-3 divide-y divide-border">{planned.map((item) => <div key={item.id} className="flex min-h-14 items-center gap-3 py-2"><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium"><bdi dir="auto">{item.name}</bdi></p><p className="text-xs text-muted-foreground">{mealLabel(item.mealType)} · {item.status.replace("_", " ")}</p></div>{item.status === "planned" ? <button type="button" disabled={planPending === item.id} onClick={() => void markEaten(item.id)} className="min-h-11 rounded-xl border border-border px-3 text-sm font-medium">{et("markEaten")}</button> : null}</div>)}</div></section> : null}
 
