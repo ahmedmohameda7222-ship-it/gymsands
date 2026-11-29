@@ -5,6 +5,92 @@ import path from "node:path";
 const IOS_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
 const ANDROID_UA = "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36";
 
+async function assertDomOrder(page, first, second, expected, message) {
+  const observation = await page.evaluate(({ first, second }) => {
+    const a = document.querySelector(first);
+    const b = document.querySelector(second);
+    return { present: Boolean(a && b), before: Boolean(a && b && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)) };
+  }, { first, second });
+  assert.equal(observation.present, true, message + " — missing element");
+  assert.equal(observation.before, expected, message);
+}
+
+async function checkNutritionModal(page, trigger) {
+  const modal = page.locator("[data-ios-nutrition-modal]");
+  await page.locator(trigger).click();
+  await modal.waitFor({ state: "visible" });
+  await page.waitForFunction(() => Boolean(document.activeElement?.closest("[data-ios-nutrition-modal]")));
+  assert.ok(await modal.getAttribute("aria-label"), "nutrition modal needs a name");
+  assert.equal(await page.evaluate(() => {
+    const dialog = document.querySelector("[data-ios-nutrition-modal]");
+    const nav = document.querySelector("[data-ios-mobile-nav]");
+    const r = nav?.getBoundingClientRect();
+    const hit = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return Boolean(dialog && hit && dialog.contains(hit));
+  }), true, "navigation must not intercept modal touches");
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => Boolean(document.activeElement?.closest("[data-ios-nutrition-modal]"))), true, "focus escaped the modal");
+  }
+  await page.keyboard.press("Escape");
+  await modal.waitFor({ state: "hidden" });
+  await page.waitForFunction(selector => document.activeElement?.matches(selector), trigger);
+}
+
+async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
+  const routes = ["/calories", "/my-meal-plan", "/calories/food-hub", "/my-recipes", "/settings", "/wellness"];
+  for (const route of routes) {
+    const response = await page.goto(baseUrl + route, { waitUntil: "networkidle", timeout: 30_000 });
+    assert.equal(response?.status(), 200);
+    assert.equal(new URL(page.url()).pathname, route);
+    await page.locator("[data-app-shell]").waitFor();
+    const root = "[data-ios-route]";
+    const title = root + " h1";
+    if (route === "/calories" || route === "/my-meal-plan") {
+      const manager = "[data-ios-saved-meals-utility] > button";
+      await page.locator(manager).waitFor();
+      assert.equal(await page.locator(manager).count(), 1, "saved meals must have one launcher");
+      await assertDomOrder(page, title, manager, scene.ios, "saved-meal utility reading order");
+      if (route === "/calories" && scene.ios) {
+        await page.locator("#actual-heading").waitFor();
+        await assertDomOrder(page, "#actual-heading", manager, true, "energy must precede utility");
+        const box = await page.locator("[data-ios-diary-add]").boundingBox();
+        assert.ok(box && box.height >= 52, "diary primary action below 52px");
+        if (scene.actions) await checkNutritionModal(page, "[data-ios-diary-add]");
+      }
+      if (scene.actions) await checkNutritionModal(page, manager);
+    }
+    if (route === "/calories/food-hub") {
+      await page.locator("[data-ios-library-search] input").waitFor();
+      await assertDomOrder(page, "[data-ios-library-search] input", "[data-ios-library-actions] button", scene.ios, "food library search reading order");
+      if (scene.actions) {
+        await checkNutritionModal(page, "[data-ios-library-actions] button:last-child");
+        await checkNutritionModal(page, "[data-ios-library-actions] button:first-child");
+      }
+    }
+    if (route === "/my-recipes") {
+      await page.locator("[data-ios-recipe-search] input").waitFor();
+      await assertDomOrder(page, "[data-ios-recipe-search] input", "[data-ios-recipe-actions] button", scene.ios, "recipe search reading order");
+    }
+    if (route === "/settings" && scene.ios) {
+      await page.locator("[data-ios-profile-avatar]").waitFor();
+      const profile = await page.evaluate(() => {
+        const avatar = document.querySelector("[data-ios-profile-avatar]");
+        const name = document.querySelector("[data-ios-profile-name]");
+        return { radius: getComputedStyle(avatar).borderTopLeftRadius, nameWrap: getComputedStyle(name).whiteSpace };
+      });
+      assert.equal(profile.radius, "50%", "profile avatar should be circular");
+      assert.equal(profile.nameWrap, "normal", "profile name must not truncate");
+    }
+    if (route === "/wellness" && scene.ios) {
+      await page.locator("[data-ios-wellness-group]").waitFor();
+      assert.equal(await page.locator("[data-ios-wellness-group] [data-ios-wellness-row]").count(), 5);
+    }
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), true, route + " horizontal overflow");
+    await page.screenshot({ path: path.join(evidenceDir, scene.id + "-domain-" + route.slice(1).replaceAll("/", "-") + ".png") });
+  }
+}
+
 // Browser emulation on the actual Next.js target; not real-device Safari certification.
 export async function runIosMobileShellQa({ browser, createContext, baseUrl, evidenceDir }) {
   const cases = [
@@ -88,6 +174,7 @@ export async function runIosMobileShellQa({ browser, createContext, baseUrl, evi
           await page.screenshot({ path: path.join(evidenceDir, `${scene.id}-${destination.split("/").filter(Boolean).join("-")}.png`) });
         }
       }
+      await checkDomainHierarchy(page, scene, baseUrl, evidenceDir);
       assert.equal(errors.length, 0, "uncaught page errors");
       observations.push({ id: scene.id, platform: "web-browser-emulation", passed: true });
     } catch (error) {
