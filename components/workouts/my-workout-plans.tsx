@@ -33,6 +33,7 @@ import { CardGridSkeleton, ErrorState } from "@/components/ui/state-views";
 import { useToast } from "@/components/ui/toaster";
 import { OpenAiActionContent, TrainPageContainer } from "@/components/workouts/train-ui";
 import { TrainingHeroArt } from "@/components/workouts/training-hero-art";
+import { useIosMobilePresentation } from "@/lib/platform/use-ios-mobile-presentation";
 import { TrainWeekSelector, type TrainWeekItem } from "@/components/workouts/train-week-selector";
 import { activeWorkoutEvent } from "@/lib/active-workout";
 import { todayIso } from "@/lib/date-utils";
@@ -117,6 +118,7 @@ function nextScheduledDay(days: CalendarDay[], today: typeof englishWeekdays[num
 }
 
 export function MyWorkoutPlans() {
+  const iosMobile = useIosMobilePresentation();
   const router = useRouter();
   const { user } = useAuth();
   const userId = user?.id ?? null;
@@ -439,14 +441,9 @@ export function MyWorkoutPlans() {
   }
 
   const showTodayCard = Boolean(visibleOpenSession) || (visiblePlansState === "loaded" && Boolean(activePlan));
-
-  return (
-    <TrainPageContainer className="space-y-8" dir={dir} data-ios-train-overview>
-      <PageHeading
-        title={tr("myWorkout")}
-        description={tr("overviewDescription")}
-        action={visiblePlansState === "loaded" && !availablePlans.length ? undefined : (
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+  const executionFirst = iosMobile && showTodayCard && Boolean(todayActionHref) && (todayResolution.state === "scheduled" || todayResolution.state === "active");
+  const planActions = visiblePlansState === "loaded" && !availablePlans.length ? undefined : (
+          <div data-ios-train-secondary-actions className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
             <ActionMenu label={tr("createPlan")} visibleLabel={tr("createPlan")} icon={<Plus className="h-4 w-4" />} triggerVariant="default" triggerClassName="min-h-[52px] w-full sm:min-h-12 sm:w-auto">
               <ActionMenuItem onSelect={() => openTrainPrompts("create-workout-plan")}><OpenAiActionContent>{tr("createWithChatGpt")}</OpenAiActionContent></ActionMenuItem>
               <ActionMenuItem onSelect={() => router.push("/my-workout/plans/builder")}>{tr("createManually")}</ActionMenuItem>
@@ -455,7 +452,14 @@ export function MyWorkoutPlans() {
               <OpenAiActionContent>{tr("askChatGpt")}</OpenAiActionContent>
             </Button>
           </div>
-        )}
+        );
+
+  return (
+    <TrainPageContainer className="space-y-8" dir={dir} data-ios-train-overview>
+      <PageHeading
+        title={tr("myWorkout")}
+        description={tr("overviewDescription")}
+        action={executionFirst ? undefined : planActions}
       />
 
       {visiblePlansState === "loading" ? <CardGridSkeleton count={3} rows={3} /> : null}
@@ -482,6 +486,8 @@ export function MyWorkoutPlans() {
           onRetryStatus={loadTodayStatus}
         />
       ) : null}
+
+      {executionFirst ? planActions : null}
 
       {visiblePlansState === "loaded" && !availablePlans.length ? (
         <Card className="border-primary/25 bg-primary/5">
@@ -603,6 +609,7 @@ function TodayCard({
   statusError: string | null;
   onRetryStatus: () => Promise<void>;
 }) {
+  const iosMobile = useIosMobilePresentation();
   const { language, locale, tr } = useTrainTranslation();
   const preview = day?.exercises.slice(0, 3) ?? [];
   const remaining = Math.max(0, (day?.exercises.length ?? 0) - preview.length);
@@ -630,6 +637,19 @@ function TodayCard({
     statusError
   });
 
+  const exercisePreview = day && preview.length ? (
+              <ul data-ios-train-exercise-preview className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label={tr("selectedExercises")}>
+                {preview.map((exercise, index) => (
+                  <li key={exercise.plan_exercise_id ?? exercise.id} className="flex min-w-0 items-center gap-3 rounded-xl border border-border/60 bg-background/70 p-2.5">
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">{index + 1}</span>
+                    <span className="min-w-0"><span className="block truncate text-sm font-semibold">{exercise.name}</span><span className="block text-xs text-muted-foreground">{exercise.sets ?? 3} × {exercise.reps ?? "8–12"}{exercise.target_muscle ? ` · ${formatExerciseDisplayValue(exercise.target_muscle, language, "muscle")}` : ""}</span></span>
+                  </li>
+                ))}
+                {remaining ? <li className="flex min-h-12 items-center rounded-xl border border-dashed border-border/70 px-3 text-sm font-medium text-muted-foreground">{tr("moreExercises", { count: remaining })}</li> : null}
+              </ul>
+            ) : null;
+  const actionBeforePreview = iosMobile && showWorkoutAction && (resolution.state === "scheduled" || resolution.state === "active");
+
   return (
     <Card className="overflow-hidden border-primary/25 bg-primary/[0.045]" data-train-today-card data-ios-train-has-workout={Boolean(day) || active ? "true" : undefined}>
       <CardContent className="p-4 sm:p-5">
@@ -654,17 +674,7 @@ function TodayCard({
             </div>
             {day || active ? <TrainingHeroArt /> : null}
             </div>
-            {day && preview.length ? (
-              <ul data-ios-train-exercise-preview className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label={tr("selectedExercises")}>
-                {preview.map((exercise, index) => (
-                  <li key={exercise.plan_exercise_id ?? exercise.id} className="flex min-w-0 items-center gap-3 rounded-xl border border-border/60 bg-background/70 p-2.5">
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">{index + 1}</span>
-                    <span className="min-w-0"><span className="block truncate text-sm font-semibold">{exercise.name}</span><span className="block text-xs text-muted-foreground">{exercise.sets ?? 3} × {exercise.reps ?? "8–12"}{exercise.target_muscle ? ` · ${formatExerciseDisplayValue(exercise.target_muscle, language, "muscle")}` : ""}</span></span>
-                  </li>
-                ))}
-                {remaining ? <li className="flex min-h-12 items-center rounded-xl border border-dashed border-border/70 px-3 text-sm font-medium text-muted-foreground">{tr("moreExercises", { count: remaining })}</li> : null}
-              </ul>
-            ) : null}
+            {!actionBeforePreview ? exercisePreview : null}
           </div>
 
           <div data-ios-train-hero-actions className="flex min-h-28 flex-col justify-center lg:ps-4">
@@ -683,6 +693,7 @@ function TodayCard({
             ) : null}
             {statusState !== "loading" && !statusError && !actionHref && !showRestDayPlanAction ? <div className="text-center"><Dumbbell className="mx-auto h-5 w-5 text-muted-foreground" /><p className="mt-2 text-sm font-semibold">{tr("restDay")}</p></div> : null}
           </div>
+          {actionBeforePreview ? exercisePreview : null}
         </div>
       </CardContent>
     </Card>

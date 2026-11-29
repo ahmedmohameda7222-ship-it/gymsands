@@ -1,10 +1,49 @@
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { installNutritionV1ApiFixtures } from "./run-nutrition-v1-qa.mjs";
 
 const IOS_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
 const ANDROID_UA = "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36";
+
+// Measure route readiness rather than sleeping before screenshots.
+async function captureSettledRoute(page, evidenceDir, name, { top = false } = {}) {
+  if (top) await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await page.waitForFunction(async () => {
+    const main = document.querySelector("#main-content");
+    const content = main?.querySelector("[data-ios-route-content]") ?? main?.firstElementChild;
+    const heading = main?.querySelector("h1");
+    if (!content || !heading || document.fonts.status !== "loaded") return false;
+    const ready = () => {
+      const r = heading.getBoundingClientRect();
+      let opacity = 1;
+      for (let e = heading; e; e = e.parentElement) opacity *= Number(getComputedStyle(e).opacity);
+      return opacity >= .999 && r.width > 0 && r.height > 0 ? [r.x, r.y, r.width, r.height, content.scrollHeight] : null;
+    };
+    const first = ready();
+    if (!first) return false;
+    for (let i = 0; i < 3; i++) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      const next = ready();
+      if (!next || next.some((v, j) => Math.abs(v - first[j]) > .5)) return false;
+    }
+    return true;
+  }, null, { timeout: 10000 });
+  const metadata = await page.evaluate(() => ({
+    route: location.pathname, viewport: [innerWidth, innerHeight], dpr: devicePixelRatio,
+    scroll: [scrollX, scrollY], language: document.documentElement.lang,
+    direction: document.documentElement.dir, theme: document.documentElement.dataset.theme,
+    reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+    activeElement: document.activeElement?.tagName,
+    fontSize: getComputedStyle(document.documentElement).fontSize
+  }));
+  if (top) assert.equal(metadata.scroll[1], 0, "initial viewport must be at page top");
+  await page.screenshot({ path: path.join(evidenceDir, name + ".png") });
+  await writeFile(path.join(evidenceDir, name + ".json"), JSON.stringify({
+    ...metadata, ready: true, captureKind: top ? "initial-top" : "interaction",
+    fixture: "deterministic-rendered-qa", head: process.env.QA_HEAD_SHA || process.env.GITHUB_SHA || null
+  }, null, 2));
+}
 
 async function assertDomOrder(page, first, second, expected, message) {
   const observation = await page.evaluate(({ first, second }) => {
@@ -47,6 +86,7 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
     await page.locator("[data-app-shell]").waitFor();
     const root = "[data-ios-route]";
     const title = root + " h1";
+    const modalTriggers = [];
     if (route === "/calories" || route === "/my-meal-plan") {
       const manager = "[data-ios-saved-meals-utility] > button";
       await page.locator(manager).waitFor();
@@ -57,16 +97,16 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
         await assertDomOrder(page, "#actual-heading", manager, true, "energy must precede utility");
         const box = await page.locator("[data-ios-diary-add]").boundingBox();
         assert.ok(box && box.height >= 52, "diary primary action below 52px");
-        if (scene.actions) await checkNutritionModal(page, "[data-ios-diary-add]");
+        if (scene.actions) modalTriggers.push("[data-ios-diary-add]");
       }
-      if (scene.actions) await checkNutritionModal(page, manager);
+      if (scene.actions) modalTriggers.push(manager);
     }
     if (route === "/calories/food-hub") {
       await page.locator("[data-ios-library-search] input").waitFor();
       await assertDomOrder(page, "[data-ios-library-search] input", "[data-ios-library-actions] button", scene.ios, "food library search reading order");
       if (scene.actions) {
-        await checkNutritionModal(page, "[data-ios-library-actions] button:last-child");
-        await checkNutritionModal(page, "[data-ios-library-actions] button:first-child");
+        modalTriggers.push("[data-ios-library-actions] button:last-child");
+        modalTriggers.push("[data-ios-library-actions] button:first-child");
       }
     }
     if (route === "/my-recipes") {
@@ -88,7 +128,12 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
       assert.equal(await page.locator("[data-ios-wellness-group] [data-ios-wellness-row]").count(), 5);
     }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), true, route + " horizontal overflow");
-    await page.screenshot({ path: path.join(evidenceDir, scene.id + "-domain-" + route.slice(1).replaceAll("/", "-") + ".png") });
+    const name = scene.id + "-domain-" + route.slice(1).replaceAll("/", "-");
+    await captureSettledRoute(page, evidenceDir, name, { top: true });
+    for (const [index, trigger] of modalTriggers.entries()) {
+      await checkNutritionModal(page, trigger);
+      await captureSettledRoute(page, evidenceDir, name + "-after-modal-" + index);
+    }
   }
 }
 
@@ -154,7 +199,7 @@ export async function runIosMobileShellQa({ browser, createContext, baseUrl, evi
         const box = await start.boundingBox();
         assert.ok(box && box.height >= 52, "Today primary action below 52px");
       }
-      await page.screenshot({ path: path.join(evidenceDir, `${scene.id}-dashboard.png`) });
+      await captureSettledRoute(page, evidenceDir, `${scene.id}-dashboard`, { top: true });
       if (scene.actions) {
         const quick = actions.locator("button").first();
         await quick.click();
@@ -172,7 +217,21 @@ export async function runIosMobileShellQa({ browser, createContext, baseUrl, evi
             iosNav.locator(`a[href="${destination}"]`).click()
           ]);
           await iosNav.locator(`a[href="${destination}"][aria-current="page"]`).waitFor({ state: "visible" });
-          await page.screenshot({ path: path.join(evidenceDir, `${scene.id}-${destination.split("/").filter(Boolean).join("-")}.png`) });
+          if (destination === "/my-workout/plans") await page.locator("[data-train-today-card]").waitFor();
+          if (destination === "/progress") await page.locator("[data-ios-progress-tabs]").waitFor();
+          if (destination === "/calories") await page.locator("#actual-heading").waitFor();
+          if (destination === "/dashboard") await page.locator('[aria-labelledby="today-progress"][data-nutrition-loaded="true"]').waitFor();
+          if (destination === "/my-workout/plans") await assertDomOrder(page, "[data-train-today-card]", "[data-ios-train-secondary-actions]", true, "training execution before creation");
+          if (destination === "/progress") {
+            const tabs = await page.locator("[data-ios-progress-tabs] [role=tab]").evaluateAll(elements => elements.map(element => {
+              const range = document.createRange();
+              range.selectNodeContents(element);
+              const lines = new Set([...range.getClientRects()].filter(r => r.width && r.height).map(r => Math.round(r.top)));
+              return { lines: lines.size, width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height };
+            }));
+            assert.ok(tabs.every(tab => tab.lines === 1 && tab.width >= 44 && tab.height >= 44), "progress tab words and hit targets");
+          }
+          await captureSettledRoute(page, evidenceDir, `${scene.id}-nav-${destination.split("/").filter(Boolean).join("-")}`, { top: true });
         }
       }
       // Keep navigation fixtures intact; only the additional nutrition domain checks need this API contract.

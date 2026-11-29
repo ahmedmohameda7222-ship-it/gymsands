@@ -36,7 +36,7 @@ function LauncherCard({ href, icon: Icon, label, status, detail, progress, accen
     <Link href={href} data-ios-wellness-row data-ios-wellness-accent={accent} data-ios-wellness-highlighted={highlighted || undefined} className={`group flex min-h-[76px] items-center gap-3 rounded-[var(--radius-lg)] border ${accentBorder} ${accentBg} p-3 shadow-soft backdrop-blur-md transition-colors hover:border-primary/50 sm:p-4`}>
       <div data-ios-wellness-icon className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-white/50 bg-white/40 shadow-soft backdrop-blur-md dark:border-white/10 dark:bg-white/10"><Icon className="h-5 w-5 text-primary" /></div>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-2"><p className="font-semibold text-foreground">{label}</p><p className={`shrink-0 text-xs font-semibold ${statusColor}`}>{highlighted ? "Next" : status}</p></div>
+        <div className="flex items-center justify-between gap-2"><p className="font-semibold text-foreground">{label}</p><p className={`shrink-0 text-xs font-semibold ${statusColor}`}>{highlighted ? <><span>Next</span><span data-ios-wellness-current-status className="hidden"> · {status}</span></> : status}</p></div>
         <p className="mt-0.5 truncate text-sm text-muted-foreground">{detail}</p>
         {typeof progress === "number" ? <Progress value={progress} className="mt-2 h-1.5" /> : null}
       </div>
@@ -140,13 +140,13 @@ export default function WellnessPage() {
       <PageHeading title="Wellness" description="Daily status and calm entry points for habits, water, supplements, sleep, recovery, and tasks." />
       {isLoading ? <CardGridSkeleton count={3} rows={3} /> : (
         <div className="space-y-4">
-          <Card variant="glassStrong" className="border-primary/20">
+          <Card data-ios-wellness-summary variant="glassStrong" className="border-primary/20">
             <CardContent className="space-y-4 p-4 sm:p-5">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div><p className="text-sm font-semibold text-muted-foreground">Today status</p><h2 className="mt-1 text-2xl font-bold tracking-tight text-foreground">{nextAction.label}</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">{nextAction.detail}</p></div>
                 {nextAction.kind !== "none" ? <Button asChild className="min-h-12 w-full sm:w-auto"><Link href={nextAction.href}>Open next action</Link></Button> : <div className="flex min-h-12 items-center gap-2 rounded-xl border bg-card px-3 text-sm font-medium text-primary"><CheckCircle2 className="h-4 w-4" /> Routine clear</div>}
               </div>
-              <div className="grid gap-2 text-sm sm:grid-cols-4"><StatusPill label="Hydration" value={waterStatus} /><StatusPill label="Habits" value={habitsStatus} /><StatusPill label="Supplements" value={supplementsStatus} /><StatusPill label="Sleep" value={sleepStatus} /></div>
+              <div data-ios-wellness-duplicate-status className="grid gap-2 text-sm sm:grid-cols-4"><StatusPill label="Hydration" value={waterStatus} /><StatusPill label="Habits" value={habitsStatus} /><StatusPill label="Supplements" value={supplementsStatus} /><StatusPill label="Sleep" value={sleepStatus} /></div>
               {loadError ? <div className="flex gap-2 rounded-xl border border-warning/30 bg-warning/5 p-3 text-sm text-muted-foreground"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning" /><div><p className="font-semibold text-foreground">Some wellness data could not load.</p><p>{loadError}</p><Button type="button" variant="outline" onClick={() => setReloadKey((current) => current + 1)} className="mt-3 min-h-12 w-full sm:w-auto"><RefreshCcw className="h-4 w-4" /> Retry summary</Button></div></div> : null}
             </CardContent>
           </Card>

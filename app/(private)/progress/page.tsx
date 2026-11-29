@@ -359,7 +359,7 @@ export default function ProgressPage() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="w-full justify-start overflow-x-auto sm:w-auto">
+        <TabsList data-ios-progress-tabs className="w-full justify-start overflow-x-auto sm:w-auto">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="measurements">Measurements</TabsTrigger>
           {!settings.hideProgressPhotos ? <TabsTrigger value="photos">Photos</TabsTrigger> : null}
@@ -417,7 +417,7 @@ export default function ProgressPage() {
                 <p className={`mt-2 text-xs ${goalSaveStatus === "failed" ? "text-destructive" : goalSaveStatus === "local" ? "text-warning" : "text-muted-foreground"}`}>
                   {goalStatusMessage}
                 </p>
-                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                <div data-ios-progress-goal-form className="mt-3 flex flex-col gap-2 sm:flex-row">
                   <Input id="goal-weight" type="number" className="h-12" value={goalWeight} onChange={(event) => setGoalWeight(event.target.value)} placeholder="Goal kg" disabled={goalSaveStatus === "saving"} />
                   <Button className="h-12 sm:min-w-28" onClick={saveGoalWeight} disabled={goalSaveStatus === "saving"}>
                     {goalSaveStatus === "saving" ? "Saving" : "Save"}
@@ -430,8 +430,8 @@ export default function ProgressPage() {
                 <p className={`mt-1 text-xs ${goalSaveStatus === "failed" ? "text-destructive" : goalSaveStatus === "local" ? "text-warning" : "text-muted-foreground"}`}>
                   {goalStatusMessage}
                 </p>
-                <div className="mt-2 flex gap-2">
-                  <Input type="number" className="h-12" value={goalWeight} onChange={(event) => setGoalWeight(event.target.value)} placeholder="Goal kg" disabled={goalSaveStatus === "saving"} />
+                <div data-ios-progress-goal-form className="mt-2 flex gap-2">
+                  <Input type="number" aria-label="Goal weight (kg)" className="h-12" value={goalWeight} onChange={(event) => setGoalWeight(event.target.value)} placeholder="Goal kg" disabled={goalSaveStatus === "saving"} />
                   <Button className="h-12" onClick={saveGoalWeight} disabled={goalSaveStatus === "saving"}>{goalSaveStatus === "saving" ? "Saving" : "Save"}</Button>
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground">Goal weight synced to profile when possible. If sync fails, Plaivra keeps a local fallback on this device.</p>

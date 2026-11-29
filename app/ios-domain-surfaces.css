@@ -661,3 +661,23 @@
     }
   }
 }
+
+/* Task 18: scoped geometry and hierarchy corrections. */
+@media (max-width: 1023px) {
+  html[data-plaivra-presentation="ios"] [data-ios-progress-tabs] { display:flex; width:100%; max-width:100%; justify-content:flex-start; overflow-x:auto; overscroll-behavior-inline:contain; scroll-padding-inline:4px; }
+  html[data-plaivra-presentation="ios"] [data-ios-progress-tabs] [role="tab"] { flex:0 0 auto; min-width:44px; min-height:44px; white-space:nowrap; overflow-wrap:normal; }
+  html[data-plaivra-presentation="ios"] [data-ios-progress-goal-form] { flex-direction:row; flex-wrap:wrap; }
+  html[data-plaivra-presentation="ios"] [data-ios-progress-goal-form] input { flex:1 1 10rem; min-width:0; }
+  html[data-plaivra-presentation="ios"] [data-ios-progress-goal-form] button { flex:0 0 auto; min-width:76px; min-height:52px; white-space:nowrap; overflow-wrap:normal; }
+  html[data-plaivra-presentation="ios"] [data-ios-train-secondary-actions] { flex-direction:row; flex-wrap:wrap; gap:8px; }
+  html[data-plaivra-presentation="ios"] [data-ios-train-secondary-actions] > button { flex:1 1 130px; width:auto; min-height:44px; overflow-wrap:normal; }
+  html[data-plaivra-presentation="ios"] [data-ios-train-hero-actions] + [data-ios-train-exercise-preview] { margin-block-start:0; gap:4px; }
+  html[data-plaivra-presentation="ios"] [data-ios-wellness-duplicate-status] { display:none; }
+  html[data-plaivra-presentation="ios"] [data-ios-wellness-current-status] { display:inline; }
+  html[data-plaivra-presentation="ios"] [data-ios-wellness-summary] > :first-child { padding:16px; }
+  html[data-plaivra-presentation="ios"] [data-ios-profile-card] > :first-child { padding:16px; }
+  html[data-plaivra-presentation="ios"] [data-ios-profile-avatar] { width:56px; height:56px; }
+  html[data-plaivra-presentation="ios"] [data-ios-setup-progress] .truncate { white-space:normal; overflow:visible; overflow-wrap:anywhere; }
+  html[data-plaivra-presentation="ios"] [data-ios-setup-progress] > :first-child { padding:14px; }
+  html[data-plaivra-presentation="ios"] [data-ios-setup-progress] details { margin-block-start:6px; }
+}
