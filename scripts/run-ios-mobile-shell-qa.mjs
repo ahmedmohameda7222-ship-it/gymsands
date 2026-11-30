@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { installNutritionV1ApiFixtures } from "./run-nutrition-v1-qa.mjs";
 
@@ -121,6 +121,43 @@ async function checkRecipeCreationMenu(page) {
   await page.keyboard.press("Escape");
   await menu.waitFor({ state: "hidden" });
   await page.waitForFunction(() => document.activeElement?.matches("[data-ios-recipe-actions] button[aria-haspopup=menu]"));
+}
+
+async function checkPlanEditorScope(page, scene, baseUrl, evidenceDir) {
+  const fixture = JSON.parse(await readFile(new URL("../lib/fixtures/train-mock-contract.json", import.meta.url), "utf8"));
+  const planPath = "/my-workout/plans/" + fixture.planIds.active + "/edit";
+  const dayPath = "/my-workout/day/" + fixture.activeDayId;
+  await page.goto(baseUrl + dayPath, { waitUntil: "networkidle" });
+  await page.waitForURL(url => url.pathname === planPath && url.searchParams.get("day") === fixture.activeDayId);
+  const panel = page.locator("[data-phase4b-plan-muscle-load]").first();
+  const current = panel.getByRole("button", { name: "Current day", exact: true });
+  const entire = panel.getByRole("button", { name: "Entire plan", exact: true });
+  await current.waitFor();
+  await entire.waitFor();
+  assert.equal(await current.getAttribute("aria-pressed"), "true");
+  assert.equal(await entire.getAttribute("aria-pressed"), "false");
+  for (const control of [current, entire]) {
+    const box = await control.boundingBox();
+    assert.ok(box && box.width >= 44 && box.height >= (scene.ios ? 44 : 40), "plan muscle scope touch target");
+  }
+  if (scene.actions) {
+    await entire.click();
+    assert.equal(await entire.getAttribute("aria-pressed"), "true");
+    assert.equal(await current.getAttribute("aria-pressed"), "false");
+    await current.click();
+    assert.equal(await entire.getAttribute("aria-pressed"), "false");
+    assert.equal(await current.getAttribute("aria-pressed"), "true");
+  }
+  await captureSettledRoute(page, evidenceDir, scene.id + "-plan-editor", { top: true });
+  if (scene.actions) {
+    await page.goto(baseUrl + dayPath + "/add-exercise", { waitUntil: "networkidle" });
+    await page.waitForURL(url => url.pathname === planPath && url.searchParams.get("day") === fixture.activeDayId && url.searchParams.get("picker") === "exercise");
+    const picker = page.getByRole("dialog", { name: "Add exercises to " + fixture.activeDayName });
+    await picker.waitFor();
+    await page.keyboard.press("Escape");
+    await picker.waitFor({ state: "hidden" });
+    assert.equal(await current.getAttribute("aria-pressed"), "true", "closing picker preserves editor scope");
+  }
 }
 
 async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
@@ -375,6 +412,7 @@ export async function runIosMobileShellQa({ browser, createContext, baseUrl, evi
       // Keep navigation fixtures intact; only the additional nutrition domain checks need this API contract.
       await installNutritionV1ApiFixtures(context, { name: "ios-shell-domain-hierarchy", language: "en", route: "/calories/food-hub" });
       await checkDomainHierarchy(page, scene, baseUrl, evidenceDir);
+      await checkPlanEditorScope(page, scene, baseUrl, evidenceDir);
       const welcome = await page.goto(`${baseUrl}/welcome`, { waitUntil: "networkidle", timeout: 30_000 });
       assert.equal(welcome?.status(), 200);
       const welcomeLayout = page.locator(`[data-ios-welcome-layout="${scene.ios ? "ios" : "legacy"}"]`);
