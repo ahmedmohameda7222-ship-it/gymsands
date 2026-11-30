@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, CalendarDays, Loader2, RotateCcw, Save, Target } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -284,7 +284,8 @@ export function NutritionTargetSettings({
 }
 
 function TargetField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return <div className="space-y-2"><Label>{label}</Label><Input type="number" min="0" step="0.1" inputMode="decimal" value={value} onChange={(event) => onChange(event.target.value)} /></div>;
+  const id = useId();
+  return <div className="space-y-2"><Label htmlFor={id}>{label}</Label><Input id={id} type="number" min="0" step="0.1" inputMode="decimal" value={value} onChange={(event) => onChange(event.target.value)} /></div>;
 }
 
 function SummaryMetric({ label, value }: { label: string; value: string }) {

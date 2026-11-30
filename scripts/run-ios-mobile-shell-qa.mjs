@@ -124,7 +124,7 @@ async function checkRecipeCreationMenu(page) {
 }
 
 async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
-  const routes = ["/my-workout/plans", "/calories", "/my-meal-plan", "/calories/food-hub", "/my-recipes", "/settings", "/wellness"];
+  const routes = ["/my-workout/plans", "/calories", "/my-meal-plan", "/calories/food-hub", "/my-recipes", "/settings", "/settings/nutrition-targets", "/wellness"];
   for (const route of routes) {
     const response = await page.goto(baseUrl + route, { waitUntil: "networkidle", timeout: 30_000 });
     assert.equal(response?.status(), 200);
@@ -223,6 +223,21 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
       });
       assert.equal(profile.radius, "50%", "profile avatar should be circular");
       assert.equal(profile.nameWrap, "normal", "profile name must not truncate");
+    }
+    if (route === "/settings/nutrition-targets") {
+      const expected = [/^Calories \(.*\)$/, /^Protein \(g\)$/, /^Carbs \(g\)$/, /^Fat \(g\)$/, /^Water \(.*\)$/];
+      await page.getByRole("spinbutton", { name: expected[0] }).waitFor();
+      const fields = page.locator("main input[type=number]");
+      assert.equal(await fields.count(), expected.length);
+      const ids = await fields.evaluateAll(nodes => nodes.map(node => node.id));
+      assert.ok(ids.every(Boolean) && new Set(ids).size === expected.length, "nutrition target input IDs must be unique");
+      for (const [index, name] of expected.entries()) {
+        const field = page.getByRole("spinbutton", { name });
+        assert.equal(await field.count(), 1, "nutrition target field must have a unique accessible name");
+        const label = await fields.nth(index).evaluate(node => Array.from(node.labels || [], label => label.textContent.trim()));
+        assert.equal(label.length, 1, "nutrition target field must have an associated visible label");
+        assert.match(label[0], name);
+      }
     }
     if (route === "/wellness" && scene.ios) {
       await page.locator("[data-ios-wellness-group]").waitFor();
