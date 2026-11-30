@@ -799,3 +799,183 @@
     html[data-plaivra-presentation="ios"]:not(.large-text) [data-ios-food-browse-grid] { grid-template-columns:repeat(2,minmax(0,1fr)); }
   }
 }
+
+/* Task 18F — compact reading and authorization. Document content stays
+   opaque and readable; permissions and legal wording remain authoritative. */
+@media (max-width: 1023px) {
+  html[data-plaivra-presentation="ios"] [data-ios-reading-page] [data-ios-public-nav] {
+    position: relative;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-reading-page] [data-ios-public-nav-row] {
+    padding: 8px 16px;
+    min-height: 64px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-reading-page] [data-ios-public-nav-row] > a {
+    gap: 8px;
+    min-height: 44px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-reading-page] [data-ios-public-nav-row] > a > span:first-child {
+    width: 40px;
+    height: 40px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-reading-main] {
+    width: 100%;
+    padding-inline: 20px;
+    padding-block: 20px 32px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-reading-content] {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-reading-content] > h1 {
+    font-size: clamp(1.5rem, 7vw, 1.75rem);
+    line-height: 1.15;
+    margin-block-start: 8px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-reading-content] > p,
+  html[data-plaivra-presentation="ios"] [data-ios-reading-body] {
+    line-height: 1.5;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-reading-body] h2 {
+    font-size: 1.25rem;
+    line-height: 1.25;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-reading-body] :is(section + section, [data-legal-language] + [data-legal-language]) {
+    border-block-start: 1px solid hsl(var(--border));
+    padding-block-start: 20px;
+    margin-block-start: 20px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-reading-body] .glass-chip {
+    background: var(--surface);
+    box-shadow: none;
+    backdrop-filter: none;
+    border-radius: 14px;
+    padding: 12px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-reading-notice] {
+    padding: 12px;
+    line-height: 1.5;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-reading-page] footer nav {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-auth-flow] {
+    min-height: 100dvh;
+    padding: max(20px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-auth-flow][data-ios-auth-state="ready"] {
+    align-items: flex-start;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-auth-flow] > * {
+    min-width: 0;
+    max-width: min(100%, 32rem);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-auth-flow] :is([data-ios-content-card], [data-ios-auth-panel]) {
+    background: var(--surface);
+    border-radius: var(--ios-card-radius);
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-auth-flow] [data-ios-content-card] > div,
+  html[data-plaivra-presentation="ios"] [data-ios-auth-flow] [data-ios-auth-panel] {
+    padding-inline: 14px;
+    min-width: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-auth-heading] {
+    font-size: 1.5rem;
+    line-height: 1.2;
+    letter-spacing: normal;
+    align-items: flex-start;
+    font-weight: 700;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-auth-heading]:has(svg) {
+    display: block;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-auth-heading] svg {
+    display: block;
+    width: 24px;
+    height: 24px;
+    margin-block-end: 8px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-auth-identity] {
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-auth-flow] :is(p,label,legend) {
+    line-height: 1.5;
+    min-width: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-auth-flow] [data-ios-field] {
+    font-size: max(16px, 1rem);
+    min-height: 52px;
+    height: auto;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-auth-flow] :is(button, a[data-ios-button-size]) {
+    min-height: 52px;
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-auth-actions] {
+    flex-direction: column;
+    gap: 8px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-permission-list] {
+    min-width: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-permission-group] {
+    border: 0;
+    border-block-start: 1px solid hsl(var(--border));
+    border-radius: 0;
+    padding: 12px 0;
+    background: transparent;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-permission-group] > div:first-child {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-permission-badges] {
+    flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
+    gap: 6px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-permission-badges] > div {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: 5px 8px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-consent-list] {
+    min-width: 0;
+    padding: 8px;
+    border-radius: 14px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-consent-row] {
+    min-height: 44px;
+    border-radius: 0;
+    padding: 10px 4px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-consent-row] + [data-ios-consent-row] {
+    border-block-start: 1px solid hsl(var(--border));
+    margin-block-start: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-consent-row] > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html[data-plaivra-presentation="ios"] [data-ios-auth-flow] .animate-spin {
+      animation: none;
+    }
+  }
+}
