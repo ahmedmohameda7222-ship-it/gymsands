@@ -124,7 +124,7 @@ async function checkRecipeCreationMenu(page) {
 }
 
 async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
-  const routes = ["/calories", "/my-meal-plan", "/calories/food-hub", "/my-recipes", "/settings", "/wellness"];
+  const routes = ["/my-workout/plans", "/calories", "/my-meal-plan", "/calories/food-hub", "/my-recipes", "/settings", "/wellness"];
   for (const route of routes) {
     const response = await page.goto(baseUrl + route, { waitUntil: "networkidle", timeout: 30_000 });
     assert.equal(response?.status(), 200);
@@ -137,6 +137,57 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
     assert.equal(await parentLink.isVisible(), expectedParent, "contextual parent visibility");
     if (expectedParent) assert.equal(await parentLink.getAttribute("href"), "/calories");
     const modalTriggers = [];
+    if (route === "/my-workout/plans") {
+      const week = "[data-train-week]";
+      const secondary = "[data-ios-train-secondary-actions]";
+      const preview = page.locator("[data-ios-train-exercise-preview]");
+      await page.locator(week).waitFor();
+      await page.locator(secondary).waitFor();
+      await assertDomOrder(page, week, secondary, scene.ios, "weekly plan before secondary creation actions");
+      if (scene.ios) {
+        const navTop = (await page.locator("[data-ios-mobile-nav]").boundingBox())?.y;
+        const weekTop = (await page.locator(week).boundingBox())?.y;
+        assert.ok(navTop !== undefined && weekTop !== undefined && weekTop < navTop, "weekly plan must begin above floating navigation");
+        const disclosure = page.locator("[data-ios-train-preview-disclosure] button").first();
+        assert.equal(await disclosure.getAttribute("aria-expanded"), "false");
+        assert.ok(!(await preview.isVisible()), "exercise preview initially collapsed");
+        if (scene.actions) {
+          const exerciseCount = await preview.locator("li").count();
+          assert.ok(exerciseCount > 0, "exercise preview retains real fixture rows");
+          await disclosure.click();
+          assert.equal(await disclosure.getAttribute("aria-expanded"), "true");
+          assert.ok(await preview.isVisible(), "exercise details can be expanded");
+          assert.equal(await preview.locator("li").count(), exerciseCount);
+          await disclosure.click();
+          assert.ok(!(await preview.isVisible()), "exercise details can be collapsed");
+        }
+      } else {
+        assert.ok(await preview.isVisible(), "legacy preview remains expanded");
+      }
+    }
+    if (route === "/my-meal-plan") {
+      const summary = "#planned-nutrition-heading";
+      await page.locator(summary).waitFor();
+      await assertDomOrder(page, summary, "[data-ios-meal-plan-week-management]", scene.ios, "planned nutrition before week utilities");
+      await assertDomOrder(page, summary, "[data-ios-meal-plan-day-actions]", scene.ios, "planned nutrition before day utilities");
+      assert.equal(await page.locator("[data-ios-meal-plan-week-management] select").count(), 1);
+      assert.equal(await page.locator("[data-ios-meal-plan-week-management] button").count(), 1);
+      if (scene.ios) {
+        const navTop = (await page.locator("[data-ios-mobile-nav]").boundingBox())?.y;
+        const summaryTop = (await page.locator(summary).boundingBox())?.y;
+        assert.ok(navTop !== undefined && summaryTop !== undefined && summaryTop < navTop, "planned nutrition headline above floating navigation");
+      }
+    }
+    if (route === "/settings") {
+      const connection = 'a[data-ios-settings-row][href="/settings/connections"]';
+      const setup = "[data-ios-settings-setup]";
+      await page.locator(connection).waitFor();
+      await page.locator(setup).waitFor();
+      await assertDomOrder(page, connection, setup, scene.ios, "trust settings before setup status on iOS");
+      assert.equal(await page.locator(setup).count(), 1, "setup status retained");
+      assert.equal(await page.locator('a[data-ios-settings-row][href="/settings/data-privacy"]').count(), 1);
+    }
+
     if (route === "/calories" || route === "/my-meal-plan") {
       const manager = "[data-ios-saved-meals-utility] > button";
       await page.locator(manager).waitFor();

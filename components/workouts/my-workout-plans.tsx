@@ -442,6 +442,7 @@ export function MyWorkoutPlans() {
 
   const showTodayCard = Boolean(visibleOpenSession) || (visiblePlansState === "loaded" && Boolean(activePlan));
   const executionFirst = iosMobile && showTodayCard && Boolean(todayActionHref) && (todayResolution.state === "scheduled" || todayResolution.state === "active");
+  const weekBeforeActions = executionFirst && visiblePlansState === "loaded" && Boolean(activePlan);
   const planActions = visiblePlansState === "loaded" && !availablePlans.length ? undefined : (
           <div data-ios-train-secondary-actions className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
             <ActionMenu label={tr("createPlan")} visibleLabel={tr("createPlan")} icon={<Plus className="h-4 w-4" />} triggerVariant="default" triggerClassName="min-h-[52px] w-full sm:min-h-12 sm:w-auto">
@@ -487,7 +488,7 @@ export function MyWorkoutPlans() {
         />
       ) : null}
 
-      {executionFirst ? planActions : null}
+      {executionFirst && !weekBeforeActions ? planActions : null}
 
       {visiblePlansState === "loaded" && !availablePlans.length ? (
         <Card className="border-primary/25 bg-primary/5">
@@ -524,6 +525,8 @@ export function MyWorkoutPlans() {
             todayPlanDayId={resolvedPlanDayId}
             todayResolution={todayResolution}
           />
+
+          {weekBeforeActions ? planActions : null}
 
           <section aria-labelledby="active-plan-heading" className="space-y-3">
             <SectionHeading id="active-plan-heading" title={tr("activePlan")} description={tr("activePlanDescription")} />
@@ -693,7 +696,13 @@ function TodayCard({
             ) : null}
             {statusState !== "loading" && !statusError && !actionHref && !showRestDayPlanAction ? <div className="text-center"><Dumbbell className="mx-auto h-5 w-5 text-muted-foreground" /><p className="mt-2 text-sm font-semibold">{tr("restDay")}</p></div> : null}
           </div>
-          {actionBeforePreview ? exercisePreview : null}
+          {actionBeforePreview && exercisePreview ? (
+            <div data-ios-train-preview-disclosure>
+              <Disclosure title={tr("selectedExercises")} className="border-0 bg-transparent" contentClassName="border-0 p-0">
+                {exercisePreview}
+              </Disclosure>
+            </div>
+          ) : null}
         </div>
       </CardContent>
     </Card>

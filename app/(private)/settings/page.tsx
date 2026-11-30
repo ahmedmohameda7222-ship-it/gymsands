@@ -27,6 +27,7 @@ import { getDefaultUserWorkoutPlan } from "@/services/database/workout-plans";
 import type { OnboardingAnswers } from "@/types";
 import { useTranslation } from "@/lib/i18n/use-translation";
 import { useEatTranslation } from "@/lib/i18n/eat";
+import { useIosMobilePresentation } from "@/lib/platform/use-ios-mobile-presentation";
 
 type SetupGroup = {
   title: string;
@@ -102,6 +103,7 @@ export default function SettingsPage() {
   const { user, profile, isLoading: authLoading } = useAuth();
   const { t } = useTranslation();
   const { et } = useEatTranslation();
+  const iosMobile = useIosMobilePresentation();
   const [onboarding, setOnboarding] = useState<OnboardingAnswers | null>(null);
   const [hasTargets, setHasTargets] = useState(false);
   const [hasPlan, setHasPlan] = useState(false);
@@ -184,14 +186,28 @@ export default function SettingsPage() {
     },
   ];
 
+  const setupCard = (
+    <div data-ios-settings-setup className="mt-4">
+      {isLoading || authLoading ? <SetupLoadingCard /> : setupLoadError ? <SetupDegradedCard message={setupLoadError} onRetry={() => setReloadKey((current) => current + 1)} /> : completedCount < setupChecklist.length ? <SetupProgressCard checklist={setupChecklist} nextItem={nextSetupItem} completedCount={completedCount} totalCount={setupChecklist.length} /> : <SetupCompleteCard />}
+    </div>
+  );
+
   return (
     <>
       <PageHeading title={t("settings.title")} description={t("settings.description")} />
       <ProfileSummaryCard onboarding={onboarding} />
-      <div data-ios-settings-setup className="mt-4">
-        {isLoading || authLoading ? <SetupLoadingCard /> : setupLoadError ? <SetupDegradedCard message={setupLoadError} onRetry={() => setReloadKey((current) => current + 1)} /> : completedCount < setupChecklist.length ? <SetupProgressCard checklist={setupChecklist} nextItem={nextSetupItem} completedCount={completedCount} totalCount={setupChecklist.length} /> : <SetupCompleteCard />}
-      </div>
-      <div className="mt-5 space-y-5">{groups.map((group) => <SettingsGroup key={group.title} {...group} />)}</div>
+      {iosMobile ? (
+        <div className="mt-5 space-y-5">
+          <SettingsGroup key={groups[0].title} {...groups[0]} />
+          {setupCard}
+          {groups.slice(1).map((group) => <SettingsGroup key={group.title} {...group} />)}
+        </div>
+      ) : (
+        <>
+          {setupCard}
+          <div className="mt-5 space-y-5">{groups.map((group) => <SettingsGroup key={group.title} {...group} />)}</div>
+        </>
+      )}
       <div className="h-24 lg:hidden" />
     </>
   );
