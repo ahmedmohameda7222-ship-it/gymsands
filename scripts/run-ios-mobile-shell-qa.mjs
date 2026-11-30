@@ -217,6 +217,15 @@ async function checkScaledPlate(page, evidenceDir, name) {
   await modal.getByRole("button", { name: "Add to Plate", exact: true }).click();
   const dock = modal.locator("[data-ios-plate-dock]");
   await dock.waitFor();
+  const rows = dock.locator("[data-ios-plate-item]");
+  // Repeated Add must remain pointer-accessible as the plate grows.
+  for (let item = 0; item < 5; item++) {
+    await modal.getByPlaceholder("Name (optional)").fill(`QA additional food with a long name ${item + 1}`);
+    await modal.locator('input[type="number"]').first().fill("20");
+    await modal.getByRole("button", { name: "Add to Plate", exact: true }).click();
+  }
+  assert.equal(await rows.count(), 6);
+  await dock.getByText(/220 kcal/).waitFor();
   const initial = await page.evaluate(() => ({
     value: document.documentElement.style.getPropertyValue("font-size"),
     priority: document.documentElement.style.getPropertyPriority("font-size"),
@@ -237,6 +246,18 @@ async function checkScaledPlate(page, evidenceDir, name) {
     });
     assert.equal(tools.buttons.length, 5, "all logger tools retained");
     assert.ok(tools.editorHeight >= 44 && tools.buttons.every(b => b.height >= 44 && b.contained), "logger tools must not be clipped vertically");
+    const multiLog = dock.getByRole("button", { name: "Log 6 items", exact: true });
+    await multiLog.scrollIntoViewIfNeeded();
+    assert.ok(await multiLog.evaluate(button => {
+      const rect = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      return rect.top >= 0 && rect.bottom <= innerHeight && button.contains(hit);
+    }), "populated plate Log action remains visible and pointer-accessible");
+    for (let item = 0; item < 5; item++) {
+      await rows.last().getByRole("button", { name: "Remove", exact: true }).click();
+    }
+    assert.equal(await rows.count(), 1);
+    await dock.getByText(/120 kcal/).waitFor();
     const quantity = dock.getByRole("spinbutton", { name: "Quantity for QA food with a long name" });
     await quantity.scrollIntoViewIfNeeded();
     const geometry = await dock.evaluate(d => {

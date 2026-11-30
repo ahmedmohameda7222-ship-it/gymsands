@@ -666,12 +666,21 @@
     align-items: flex-end;
     justify-content: center;
     padding: max(12px, env(safe-area-inset-top)) 0 0;
+    container: ios-food-logger / size;
   }
   html[data-plaivra-presentation="ios"] [data-ios-nutrition-modal="logger"] > [data-ios-nutrition-panel] {
     border-radius: var(--ios-hero-radius) var(--ios-hero-radius) 0 0;
   }
-  html[data-plaivra-presentation="ios"] [data-ios-nutrition-modal="logger"] > [data-ios-nutrition-panel] {
-    container: ios-food-logger / inline-size;
+  /* When text or a short viewport consumes the editor's vertical space,
+     let the whole sheet scroll instead of clipping the editing controls. */
+  @container ios-food-logger (max-width: 18rem) or (max-height: 30rem) {
+    html[data-plaivra-presentation="ios"] [data-ios-nutrition-modal="logger"] > [data-ios-nutrition-panel] {
+      overflow-y: auto;
+    }
+    html[data-plaivra-presentation="ios"] [data-ios-nutrition-modal="logger"] > [data-ios-nutrition-panel] > nav + div {
+      flex: none;
+      overflow: visible;
+    }
   }
   html[data-plaivra-presentation="ios"] [data-ios-nutrition-modal="logger"] > [data-ios-nutrition-panel] > :is(header,nav) {
     flex-shrink: 0;
@@ -721,13 +730,14 @@
       grid-template-columns: minmax(0, 1fr);
       gap: 8px;
     }
-  }
-  /* A tall, enlarged plate must scroll with the logger instead of covering
-     the editor's scrollport. The explicit Log action remains in the plate. */
-  @container ios-food-logger (max-width: 18rem) {
-    html[data-plaivra-presentation="ios"] [data-ios-plate-dock] {
-      position: static;
+    html[data-plaivra-presentation="ios"] [data-ios-plate-summary] button {
+      padding-inline: 8px;
     }
+  }
+  /* The plate grows with its contents and must never intercept the logger's
+     editing controls. Keep the explicit Log action in the same scroll flow. */
+  html[data-plaivra-presentation="ios"] [data-ios-nutrition-modal="logger"] [data-ios-plate-dock] {
+    position: static;
   }
   html[data-plaivra-presentation="ios"] [data-ios-nutrition-modal="sheet"] > [data-ios-nutrition-panel] {
     overflow-y: auto;
