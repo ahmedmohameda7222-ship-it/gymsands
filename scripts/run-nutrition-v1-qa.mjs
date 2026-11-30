@@ -492,7 +492,19 @@ async function collectMetrics(page) {
       const rect = target.getBoundingClientRect();
       return rect.width < 44 || rect.height < 44 ? [{ tag: element.tagName.toLowerCase(), text: String(element.textContent || element.getAttribute("aria-label") || "").trim().slice(0, 80), width: Math.round(rect.width), height: Math.round(rect.height) }] : [];
     });
-    return { horizontalOverflowPx: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth), unnamedInteractiveElements, compactInteractiveTargets: compact.length, compactTargetDetails: compact.slice(0, 16), interactiveElements: interactive.length, h1: document.querySelector("h1")?.textContent?.trim() || null, direction: document.documentElement.dir || getComputedStyle(document.documentElement).direction, htmlLanguage: document.documentElement.lang || null, bodyText: String(document.body?.innerText || "").slice(0, 12000) };
+    // Native select labels are not included in body.innerText by WebKit.
+    // Audit visible controls and their actual selections instead.
+    const shoppingStateControls = interactive.filter(element =>
+      element instanceof HTMLSelectElement && element.closest("section[aria-labelledby='derived-shopping'], section[aria-labelledby='manual-shopping']")
+    ).map(element => ({
+      name: element.getAttribute("aria-label"),
+      section: element.closest("section").getAttribute("aria-labelledby"),
+      value: element.value,
+      selectedLabel: element.selectedOptions[0]?.label ?? null,
+      disabled: element.matches(":disabled"),
+      options: Array.from(element.options, option => ({ value: option.value, label: option.label, disabled: option.matches(":disabled") }))
+    }));
+    return { shoppingStateControls, horizontalOverflowPx: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth), unnamedInteractiveElements, compactInteractiveTargets: compact.length, compactTargetDetails: compact.slice(0, 16), interactiveElements: interactive.length, h1: document.querySelector("h1")?.textContent?.trim() || null, direction: document.documentElement.dir || getComputedStyle(document.documentElement).direction, htmlLanguage: document.documentElement.lang || null, bodyText: String(document.body?.innerText || "").slice(0, 12000) };
   });
 }
 
@@ -511,11 +523,32 @@ function requiredEvidence(item) {
   return [];
 }
 
-function localizedAssertions(item, metrics) {
+export function localizedAssertions(item, metrics) {
   const failures = [];
   const body = metrics.bodyText || "";
   if (/Please sign in before using (?:Meal Plan|My Recipes)\./i.test(body)) failures.push("rendered authenticated state fell back to sign-in error");
-  if (item.name === "shopping-list-three-states") for (const text of ["Needed", "Purchased", "Don't need"]) if (!body.includes(text)) failures.push(`missing Shopping state evidence: ${text}`);
+  if (item.name === "shopping-list-three-states") {
+    const expected = [
+      { name: "Shopping state for Chicken breast", section: "derived-shopping", value: "Needed" },
+      { name: "Shopping state for Sparkling water", section: "manual-shopping", value: "Purchased" },
+      { name: "Shopping state for Napkins", section: "manual-shopping", value: "Don't need" }
+    ];
+    const controls = metrics.shoppingStateControls ?? [];
+    const choices = ["Needed", "Purchased", "Don't need"];
+    if (controls.length !== expected.length) failures.push(`expected 3 visible Shopping state controls, received ${controls.length}`);
+    for (const { name, section, value } of expected) {
+      const matches = controls.filter(control => control.name === name && control.section === section);
+      if (matches.length !== 1) {
+        failures.push(`expected one Shopping state control: ${name} in ${section}`);
+        continue;
+      }
+      const control = matches[0];
+      if (control.disabled || control.value !== value || control.selectedLabel !== value) failures.push(`incorrect or disabled Shopping state selection: ${name}, expected ${value}`);
+      if (control.options.length !== choices.length || choices.some(choice =>
+        control.options.filter(option => option.value === choice && option.label === choice && !option.disabled).length !== 1
+      )) failures.push(`incorrect Shopping state choices: ${name}`);
+    }
+  }
   if (item.name === "meal-plan-offline-conflict-partial-estimated") for (const text of ["Waiting to sync", "Needs attention", "Conflict", "Partial", "Estimated"]) if (!body.includes(text)) failures.push(`missing offline Meal Plan evidence: ${text}`);
   for (const text of requiredEvidence(item)) if (!renderedTextContains(body, text)) failures.push(`missing rendered state evidence: ${text}`);
   if (item.language !== "ar") return failures;
