@@ -338,6 +338,26 @@ async function installFixture(context, scenario, state) {
   });
 }
 
+// These controls must already be visible. Locator.click() may scroll a
+// transformed element into view before dispatching input, which would measure
+// automation scrolling rather than the report action's scroll preservation.
+async function clickVisibleControl(page, locator) {
+  await locator.waitFor({ state: "visible" });
+  const point = await locator.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const hit = document.elementFromPoint(x, y);
+    if (element.matches(":disabled") || rect.width < 1 || rect.height < 1 ||
+        rect.left < 0 || rect.top < 0 || rect.right > innerWidth || rect.bottom > innerHeight ||
+        !hit || !element.contains(hit)) {
+      throw new Error("Report action must be fully visible and pointer-accessible without scrolling.");
+    }
+    return { x, y };
+  });
+  await page.mouse.click(point.x, point.y);
+}
+
 await mkdir(outputDir, { recursive: true });
 await generatePdfEvidence();
 const browser = await chromium.launch({ headless: true });
@@ -384,13 +404,14 @@ try {
     const button = page.getByRole("button", {
       name: /more actions|weitere aktionen|إجراءات إضافية/iu,
     });
+    await page.locator(`[data-session-history-page][data-source-kind="${scenario.outcome === "scheduled" ? "scheduled_fallback" : "performed"}"]`).waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    if (scenario.outcome !== "scheduled") await button.waitFor({ state: "visible" });
     const chooseReport = async () => {
-      await button.click();
-      await page
-        .getByRole("menuitem", {
-          name: /download report|bericht herunterladen|تنزيل التقرير/iu,
-        })
-        .click();
+      await clickVisibleControl(page, button);
+      await clickVisibleControl(page, page.getByRole("menuitem", {
+        name: /download report|bericht herunterladen|تنزيل التقرير/iu,
+      }));
     };
     const before = await page.evaluate(() => ({ href: location.href, scrollY: scrollY }));
     let suggestedFilename = null;
