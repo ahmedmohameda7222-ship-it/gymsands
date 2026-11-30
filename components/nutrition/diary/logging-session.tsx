@@ -199,7 +199,7 @@ export function LoggingSession({ date, meal, savedMeals, plannedOccurrence = nul
     if (!userId) return;
     if (plate.length) localStorage.setItem(draftKey(userId, date, meal, plannedOccurrence?.id), JSON.stringify({ savedAt: Date.now(), plate, pendingOperationId } satisfies DraftPayload));
   }, [date, meal, pendingOperationId, plannedOccurrence?.id, plate, userId]);
-  const clearConfirmedDraft = useCallback(() => { if (key) localStorage.removeItem(key); }, [key]);
+  const clearScopedDraft = useCallback(() => { if (key) localStorage.removeItem(key); }, [key]);
 
   useEffect(() => {
     if (mode !== "search") return;
@@ -372,7 +372,14 @@ export function LoggingSession({ date, meal, savedMeals, plannedOccurrence = nul
   function addRecipe(recipe: RecipeHomeRecord) { if (!recipe.recipeVersionId) return; const nutrition = recipe.nutritionPerServing ? { caloriesKcal: recipe.nutritionPerServing.calories, proteinG: recipe.nutritionPerServing.protein_g, carbsG: recipe.nutritionPerServing.carbs_g, fatG: recipe.nutritionPerServing.fat_g } : nullFacts(); const frozenSnapshot = { name: recipe.name, recipeId: recipe.recipeId, recipeVersionId: recipe.recipeVersionId, serving: { quantity: 1, label: text.serving }, nutrition }; pushItem({ foodName: recipe.name, servingLabel: text.serving, quantity: 1, nutrition, source: { type: "recipe", id: recipe.recipeId, recipeVersionId: recipe.recipeVersionId, frozenSnapshot } }); }
   function addSavedMeal(mealChoice: DiarySavedMealChoice) { const bundle = mealChoice.bundle; for (const raw of bundle.items) { if (raw.kind === "food") { const nutrition = snakeFacts(raw.frozen_nutrition); pushItem({ foodName: String(raw.frozen_name ?? et("product")), servingLabel: String(raw.resolved_serving_label ?? et("serving")), quantity: Number(raw.resolved_quantity ?? 1), nutrition, foodItemId: typeof raw.food_id === "string" ? raw.food_id : null, source: { type: "saved_meal", id: mealChoice.id, frozenSnapshot: bundle } }); } else if (raw.kind === "recipe") { const recipe = raw.recipe && typeof raw.recipe === "object" && !Array.isArray(raw.recipe) ? raw.recipe as Record<string, unknown> : {}; const nutrition = snakeFacts(recipe.frozen_nutrition); pushItem({ foodName: String(recipe.frozen_recipe_name ?? text.recipes), servingLabel: String(recipe.resolved_serving_label ?? et("serving")), quantity: Number(recipe.resolved_serving_quantity ?? 1), nutrition, source: { type: "saved_meal", id: mealChoice.id, frozenSnapshot: bundle } }); } } }
   function updateQuantity(id: string, quantity: number) { if (!Number.isFinite(quantity) || quantity <= 0) return; setPendingOperationId(null); setPlate((current) => current.map((item) => item.id === id ? { ...item, nutrition: scaleFacts(item.nutrition, quantity / item.quantity), quantity } : item)); setSubmitState("editing"); }
-  function removePlateItem(id: string) { setPendingOperationId(null); setPlate((current) => current.filter((item) => item.id !== id)); setSubmitState("editing"); }
+  function removePlateItem(id: string) {
+    // Explicitly clearing the final item discards the scoped draft. Do not
+    // remove storage from the initially empty render before draft restoration.
+    if (plate.length === 1 && plate[0].id === id) clearScopedDraft();
+    setPendingOperationId(null);
+    setPlate((current) => current.filter((item) => item.id !== id));
+    setSubmitState("editing");
+  }
 
   async function submitPlate() {
     if (!plate.length || submitState === "submitting") return;
@@ -382,7 +389,7 @@ export function LoggingSession({ date, meal, savedMeals, plannedOccurrence = nul
       if (key) localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), plate, pendingOperationId: operationId } satisfies DraftPayload));
     }
     setSubmitState("submitting"); setFeedback(text.loggingPlate);
-    try { const executionSnapshot = plannedOccurrence ? { ...plannedOccurrence.frozenSnapshot, items: executionItems(plate), actualItems: plate, actualSource: sourceForPlate(plate) } : null; const payload = plannedOccurrence ? { kind: "complete_planned", occurrenceId: plannedOccurrence.id, operationId, executionSnapshot } : { operationId, date, meal, source: sourceForPlate(plate), items: plate }; const response = await fetch("/api/nutrition/v1/log", { method: "POST", headers: authHeaders(token, true), body: JSON.stringify(payload) }); if (!response.ok) throw new Error(); setSubmitState("confirmed"); setPendingOperationId(null); clearConfirmedDraft(); setPlate([]); setFeedback(plannedOccurrence ? text.plannedLogged : text.plateLogged); onConfirmed(); }
+    try { const executionSnapshot = plannedOccurrence ? { ...plannedOccurrence.frozenSnapshot, items: executionItems(plate), actualItems: plate, actualSource: sourceForPlate(plate) } : null; const payload = plannedOccurrence ? { kind: "complete_planned", occurrenceId: plannedOccurrence.id, operationId, executionSnapshot } : { operationId, date, meal, source: sourceForPlate(plate), items: plate }; const response = await fetch("/api/nutrition/v1/log", { method: "POST", headers: authHeaders(token, true), body: JSON.stringify(payload) }); if (!response.ok) throw new Error(); setSubmitState("confirmed"); setPendingOperationId(null); clearScopedDraft(); setPlate([]); setFeedback(plannedOccurrence ? text.plannedLogged : text.plateLogged); onConfirmed(); }
     catch { setSubmitState("failed"); setFeedback(text.plateFailed); }
   }
 

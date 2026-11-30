@@ -297,6 +297,15 @@ async function checkScaledPlate(page, evidenceDir, name) {
   await modal.getByRole("button", { name: "Close logger", exact: true }).click();
   await modal.waitFor({state: "hidden"});
   await page.waitForFunction(() => document.activeElement?.matches("[data-ios-diary-add]"));
+
+  // Explicitly removing the last item must not resurrect the previous draft.
+  await trigger.click();
+  await modal.waitFor();
+  await modal.getByRole("button", { name: "Quick Add", exact: true }).click();
+  assert.equal(await dock.count(), 0, "cleared Plate must remain empty when reopened");
+  await modal.getByRole("button", { name: "Close logger", exact: true }).click();
+  await modal.waitFor({state: "hidden"});
+  await page.waitForFunction(() => document.activeElement?.matches("[data-ios-diary-add]"));
 }
 
 async function checkRecipeCreationMenu(page) {
