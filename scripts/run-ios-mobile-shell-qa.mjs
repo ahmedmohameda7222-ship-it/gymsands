@@ -95,13 +95,38 @@ async function assertScaledHeader(page, evidenceDir, name) {
         return { label: element.getAttribute("aria-label") || element.textContent.trim(), left:r.left, right:r.right, top:r.top, bottom:r.bottom, width:r.width, height:r.height };
       });
       const overlaps = rects.flatMap((a,i) => rects.slice(i+1).filter(b => Math.min(a.right,b.right)-Math.max(a.left,b.left) > 1 && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top) > 1).map(b => [a.label,b.label]));
-      return { rootFont: parseFloat(getComputedStyle(document.documentElement).fontSize), viewport: innerWidth, bodyWidth: document.body.scrollWidth, rects, overlaps };
+      const library = document.querySelector("[data-ios-library-header]");
+      const search = library?.querySelector("[data-ios-library-search]");
+      const actions = library?.querySelector("[data-ios-library-actions]");
+      const rect = element => {
+        const r = element.getBoundingClientRect();
+        return { width: r.width, height: r.height, top: r.top, bottom: r.bottom };
+      };
+      const libraryReflow = search && actions ? {
+        search: rect(search),
+        label: rect(search.querySelector("label")),
+        inputFont: parseFloat(getComputedStyle(search.querySelector("input")).fontSize),
+        filter: rect(search.querySelector("button")),
+        actions: rect(actions),
+        creation: Array.from(actions.querySelectorAll("button"), rect)
+      } : null;
+      return { rootFont: parseFloat(getComputedStyle(document.documentElement).fontSize), viewport: innerWidth, bodyWidth: document.body.scrollWidth, rects, overlaps, libraryReflow };
     });
     assert.equal(observation.rootFont, initial.size * 2, "200% root text applied");
     assert.ok(observation.bodyWidth <= observation.viewport + 1, "scaled header page overflow");
     assert.equal(observation.rects.length, 4, "scaled header must keep all four controls");
     for (const rect of observation.rects) assert.ok(rect.width >= 44 && rect.height >= 44 && rect.left >= -.5 && rect.right <= observation.viewport + .5, "scaled header hit area " + JSON.stringify(rect));
     assert.deepEqual(observation.overlaps, [], "scaled header controls overlap");
+    if (new URL(page.url()).pathname === "/calories/food-hub") assert.ok(observation.libraryReflow, "scaled food library controls are present");
+    if (observation.libraryReflow) {
+      const library = observation.libraryReflow;
+      assert.ok(library.label.width >= library.search.width - 1, "scaled food search must have its own row");
+      assert.ok(library.inputFont >= observation.rootFont, "food search input must scale with text");
+      assert.ok(library.filter.width >= library.search.width - 1, "scaled food filters must have their own row");
+      assert.equal(library.creation.length, 2, "scan and create actions retained");
+      for (const action of library.creation) assert.ok(action.width >= library.actions.width - 1 && action.height >= 44, "scaled food action full row and target");
+      assert.ok(library.filter.top >= library.label.bottom && library.creation[1].top >= library.creation[0].bottom, "scaled food controls do not overlap");
+    }
     await captureSettledRoute(page, evidenceDir, name + "-root-text-200", { top: true });
     await writeFile(path.join(evidenceDir, name + "-root-text-200-geometry.json"), JSON.stringify({ ...observation, scaleKind: "synthetic-root-font", head:process.env.QA_HEAD_SHA || process.env.GITHUB_SHA || null }, null, 2));
   } finally {
@@ -281,6 +306,10 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
       assert.equal(await page.locator("[data-ios-wellness-group] [data-ios-wellness-row]").count(), 5);
     }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), true, route + " horizontal overflow");
+    if (route === "/calories" || route === "/calories/food-hub") {
+      assert.equal(await page.getByRole("main").count(), 1, "nutrition route has only the shell main landmark");
+      assert.equal(await page.locator("#main-content [data-nutrition-page]").count(), 1);
+    }
     const name = scene.id + "-domain-" + route.slice(1).replaceAll("/", "-");
     await captureSettledRoute(page, evidenceDir, name, { top: true });
     if (scene.ios && route === "/calories/food-hub") await assertScaledHeader(page, evidenceDir, name);

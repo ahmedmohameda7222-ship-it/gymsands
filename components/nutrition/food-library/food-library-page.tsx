@@ -132,8 +132,8 @@ export function FoodLibraryPage() {
   const heading = <div data-ios-library-title><h1 className="text-2xl font-semibold tracking-tight">{nt("foodLibrary")}</h1><p className="mt-1 text-sm text-muted-foreground">{nt("foodLibraryDescription")}</p></div>;
   const creationActions = <div data-ios-library-actions className="flex gap-2"><button type="button" onClick={() => setBarcodeOpen(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium hover:bg-muted"><ScanLine className="h-4 w-4" />{nt("scanBarcode")}</button><button type="button" onClick={() => openWorkspace("create")} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-foreground px-3 text-sm font-semibold text-background"><Plus className="h-4 w-4" />{nt("createFood")}</button></div>;
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-5 sm:px-6" dir={dir} lang={language}>
-      <header className="border-b border-border/70 pb-5">
+    <div data-nutrition-page className="mx-auto w-full max-w-6xl px-4 py-5 sm:px-6" dir={dir} lang={language}>
+      <header data-ios-library-header className="border-b border-border/70 pb-5">
         {iosMobile ? heading : <div className="flex flex-wrap items-start justify-between gap-3">{heading}{creationActions}</div>}
         <div data-ios-library-search className="mt-4 flex gap-2"><label className="flex min-h-12 flex-1 items-center gap-2 rounded-xl border border-border bg-background px-3"><Search className="h-4 w-4 text-muted-foreground" /><span className="sr-only">{nt("searchFoods")}</span><input value={query} onChange={(event) => { setQuery(event.target.value); }} placeholder={nt("searchFoods")} className="min-h-11 w-full bg-transparent text-sm outline-none" /></label><button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium hover:bg-muted"><Filter className="h-4 w-4" />{nt("filters")}</button></div>
         {iosMobile ? creationActions : null}
@@ -153,6 +153,6 @@ export function FoodLibraryPage() {
       {selected ? <FoodDetail food={selected.food} initialAdd={selected.add} onClose={() => setSelected(null)} onFavorite={(food) => void toggleFavorite(food)} onCorrect={(food) => openWorkspace("correction", food)} onEdit={(food) => openWorkspace("edit", food)} onDelete={(food) => openWorkspace("edit", food)} /> : null}
       {workspace ? <CustomFoodWorkspace mode={workspace.mode} food={workspace.food} onClose={() => setWorkspace(null)} onSaved={finishWorkspace} /> : null}
       {barcodeOpen ? <BarcodeLookup onClose={() => setBarcodeOpen(false)} onSeedSearch={(name) => { setQuery(name); setScope("all"); }} /> : null}
-    </main>
+    </div>
   );
 }

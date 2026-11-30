@@ -190,7 +190,7 @@ export function DiaryPage() {
   const grams = (value: number | null) => nutritionValue(value, "g", unavailable);
 
   return (
-    <main dir={dir} className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6">
+    <div data-nutrition-page dir={dir} className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6">
       <header data-ios-diary-header className="border-b border-border/70 pb-5">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold tracking-tight">{nt("diary")}</h1><p className="mt-1 text-sm text-muted-foreground">{copy.description}</p></div><button type="button" data-ios-diary-add onClick={() => setLoggingMeal("Snack")} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-foreground px-4 text-sm font-semibold text-background"><Plus className="h-4 w-4" />{et("addFood")}</button></div>
         <nav data-ios-diary-destinations className="hidden" aria-label={nt("nutrition")}>
@@ -224,6 +224,6 @@ export function DiaryPage() {
       </> : null}
 
       {loggingMeal ? <LoggingSession date={date} meal={loggingMeal} savedMeals={savedMeals} plannedOccurrence={plannedOccurrence} onClose={closeLoggingSession} onConfirmed={() => { setLoggingMeal(null); clearPlannedOccurrenceIntent(); void load(); }} /> : null}
-    </main>
+    </div>
   );
 }

@@ -70,8 +70,8 @@
 
   /* 09 — Diary: actual intake as focal point; water and meal groups
      remain separate from plan intent. */
-  html[data-plaivra-presentation="ios"] [data-ios-route="/calories"] > div > main,
-  html[data-plaivra-presentation="ios"] [data-ios-route="/calories/food-hub"] > div > main,
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories"] > div > div:where([data-nutrition-page]),
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories/food-hub"] > div > div:where([data-nutrition-page]),
   html[data-plaivra-presentation="ios"] [data-ios-route^="/my-meal-plan"] > div > main,
   html[data-plaivra-presentation="ios"] [data-ios-route^="/my-recipes"] > div > :is(main,article) {
     padding-inline: 0;
@@ -102,14 +102,14 @@
     border-radius: var(--ios-card-radius);
     background: var(--surface);
   }
-  html[data-plaivra-presentation="ios"] [data-ios-route="/calories"] main > section.py-2 > div {
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories"] div:where([data-nutrition-page]) > section.py-2 > div {
     margin-block-start: 12px;
     padding: 14px 16px;
     border: 0;
     border-radius: var(--ios-card-radius);
     background: var(--surface);
   }
-  html[data-plaivra-presentation="ios"] [data-ios-route="/calories"] main input[type="date"] {
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories"] div:where([data-nutrition-page]) input[type="date"] {
     min-width: 0;
     flex: 1 1 0;
     font-size: 16px;
@@ -123,15 +123,15 @@
   }
 
   /* 10 — Food library: keep search, results, detail and serving choice real. */
-  html[data-plaivra-presentation="ios"] [data-ios-route="/calories/food-hub"] main > section[aria-live="polite"] {
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories/food-hub"] div:where([data-nutrition-page]) > section[aria-live="polite"] {
     background: var(--surface);
     border-radius: var(--ios-card-radius);
     padding-inline: 8px;
   }
-  html[data-plaivra-presentation="ios"] [data-ios-route="/calories/food-hub"] main > header {
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories/food-hub"] div:where([data-nutrition-page]) > header {
     border-bottom: 0;
   }
-  html[data-plaivra-presentation="ios"] [data-ios-route="/calories/food-hub"] main input {
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories/food-hub"] div:where([data-nutrition-page]) input {
     font-size: 16px;
   }
   html[data-plaivra-presentation="ios"] [data-ios-route^="/calories"] aside[role="dialog"] {
@@ -258,14 +258,14 @@
 
   /* 17–18 — Shared plain form controls and typography on all remaining
      signed-in routes, without changing their role or access boundaries. */
-  html[data-plaivra-presentation="ios"] [data-ios-route] :is(main,article) > header h1 {
+  html[data-plaivra-presentation="ios"] [data-ios-route] :is(main,article,div:where([data-nutrition-page])) > header h1 {
     font-size: clamp(1.75rem, 7vw, 2.125rem);
     line-height: 1.15;
     letter-spacing: -.035em;
     overflow-wrap: anywhere;
   }
   html[data-plaivra-presentation="ios"] [data-ios-route] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),textarea,select) {
-    font-size: 16px;
+    font-size: var(--ios-form-font-size, 16px);
     max-width: 100%;
   }
   html[data-plaivra-presentation="ios"] [data-ios-route] :is(button,a):focus-visible {
@@ -484,6 +484,31 @@
     background: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
     border-color: transparent;
+  }
+  /* Reflow the search and actions when the available width cannot support
+     their enlarged text. At ordinary compact sizes the existing rows stay. */
+  html[data-plaivra-presentation="ios"] [data-ios-library-header] {
+    container: ios-food-library / inline-size;
+  }
+  @container ios-food-library (max-width: 16rem) {
+    html[data-plaivra-presentation="ios"] [data-ios-library-header] :is([data-ios-library-search], [data-ios-library-actions]) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    html[data-plaivra-presentation="ios"] [data-ios-library-header] [data-ios-library-search] {
+      --ios-form-font-size: max(16px, 1rem);
+    }
+    html[data-plaivra-presentation="ios"] [data-ios-library-header] :is([data-ios-library-search], [data-ios-library-actions]) button {
+      height: auto;
+      min-height: var(--ios-touch-target);
+      padding-block: 8px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      justify-content: center;
+    }
+    html[data-plaivra-presentation="ios"] [data-ios-library-header] svg {
+      flex-shrink: 0;
+    }
   }
   html[data-plaivra-presentation="ios"] [data-ios-recipe-home] {
     padding-inline: 0;
