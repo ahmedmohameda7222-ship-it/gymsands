@@ -68,9 +68,19 @@
 
 /* Mobile chrome: keep the original web shell available outside the iOS scope. */
 @media (max-width: 1023px) {
+  /* Reserve the same height used by the floating navigation and its
+     dependent overlays. Keep the 72px standard height at 16px root text;
+     allow two 44px rows plus padding as enlarged text needs more space. */
+  html[data-plaivra-presentation="ios"] {
+    --ios-mobile-nav-height: max(4.5rem, min(104px, calc(9rem - 72px)));
+  }
+  html[data-plaivra-presentation="ios"] [data-mobile-floating-nav] {
+    container: ios-floating-nav / inline-size;
+  }
   html[data-plaivra-presentation="ios"] [data-legacy-mobile-nav] { display: none; }
   html[data-plaivra-presentation="ios"] [data-ios-mobile-nav] {
     display: grid;
+    grid-template-columns: repeat(4, minmax(max-content, 1fr));
     gap: 3px;
     padding: 4px;
   }
@@ -86,9 +96,26 @@
   }
 
   html[data-plaivra-presentation="ios"] [data-ios-mobile-nav] a span {
-    white-space: normal;
+    white-space: nowrap;
     overflow: visible;
-    overflow-wrap: anywhere;
+    overflow-wrap: normal;
+  }
+
+  @container ios-floating-nav (max-width: 15rem) {
+    html[data-plaivra-presentation="ios"] [data-ios-mobile-nav] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(44px, 1fr));
+      border-radius: 24px;
+    }
+    html[data-plaivra-presentation="ios"] [data-ios-mobile-nav] a {
+      gap: 1px;
+      padding: 1px 2px;
+    }
+    html[data-plaivra-presentation="ios"] [data-ios-mobile-nav] a > svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
   }
 
   html[data-plaivra-presentation="ios"] [data-ios-app-header] {

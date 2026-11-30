@@ -93,7 +93,7 @@ const adminItems: NavItem[] = [
 ];
 
 const appShellBottomLayout = {
-  "--mobile-nav-height": "4.5rem",
+  "--mobile-nav-height": "var(--ios-mobile-nav-height, 4.5rem)",
   "--mobile-nav-bottom-offset": "0.75rem",
   "--active-workout-controller-gap": "0.5rem",
   "--active-workout-controller-bottom": "calc(env(safe-area-inset-bottom) + var(--mobile-nav-bottom-offset) + var(--mobile-nav-height) + var(--active-workout-controller-gap))",
@@ -197,7 +197,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="premium-page-bg min-h-screen text-foreground" data-app-shell data-focused-exercise-detail={focusedDetail ? "true" : undefined} style={focusedDetail ? focusedDetailBottomLayout : appShellBottomLayout}>
       {isOffline ? (
-        <div className={cn("fixed inset-x-3 z-[65] mx-auto max-w-xl rounded-[14px] border border-warning/40 bg-card p-3 text-sm shadow-lg lg:left-72", focusedDetail ? "top-[calc(env(safe-area-inset-top)+0.75rem)] lg:top-[calc(env(safe-area-inset-top)+4.75rem)]" : "top-[calc(env(safe-area-inset-top)+4.75rem)]")} role="status">
+        <div className={cn("fixed inset-x-3 z-[65] mx-auto max-w-xl rounded-[14px] border border-warning/40 bg-card p-3 text-sm shadow-lg lg:left-72", focusedDetail ? "top-[calc(env(safe-area-inset-top)+0.75rem)]" : "top-[calc(env(safe-area-inset-top)+4.75rem)] lg:top-[calc(env(safe-area-inset-top)+0.75rem)]")} role="status">
           <p className="flex items-center justify-center gap-2 font-semibold text-foreground"><WifiOff className="h-4 w-4 text-warning" /> {offlineAppMessage}</p>
         </div>
       ) : null}
@@ -235,16 +235,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </aside>
-      <header data-ios-app-header className={cn("glass-shell sticky top-0 z-30 border-x-0 border-t-0 lg:ml-72", focusedDetail && "hidden lg:block")}>
-        <div className="flex h-16 items-center justify-between px-4 sm:px-6 lg:h-[72px] lg:px-8">
+      <header data-ios-app-header className={cn("glass-shell sticky top-0 z-30 border-x-0 border-t-0 lg:hidden", focusedDetail && "hidden")}>
+        <div className="flex h-16 items-center justify-between px-4 sm:px-6">
           <div data-ios-mobile-header className="flex min-w-0 items-center gap-3 lg:hidden">
             <MobileMenu pathname={pathname} isAdmin={isAdmin} signOut={signOut} />
             {iosParent ? <Link data-ios-parent-link href={iosParent.href} className="ios-mobile-brand ios-glass-material"><ChevronLeft className="h-5 w-5 shrink-0" aria-hidden="true" /><span>{iosParent.label}</span></Link> : <Brand href="/dashboard" className="ios-mobile-brand" />}
             {!focusedDetail ? <IosMobileHeaderActions pathname={pathname} /> : null}
-          </div>
-          <div className="hidden lg:block">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Plaivra</p>
-            {focusedDetail ? <p className="text-base font-semibold text-foreground">{t("nav.tagline")}</p> : <h1 className="text-base font-semibold text-foreground">{t("nav.tagline")}</h1>}
           </div>
         </div>
       </header>

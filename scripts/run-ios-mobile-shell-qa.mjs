@@ -142,6 +142,27 @@ async function assertScaledHeader(page, evidenceDir, name) {
     assert.equal(observation.rects.length, 4, "scaled header must keep all four controls");
     for (const rect of observation.rects) assert.ok(rect.width >= 44 && rect.height >= 44 && rect.left >= -.5 && rect.right <= observation.viewport + .5, "scaled header hit area " + JSON.stringify(rect));
     assert.deepEqual(observation.overlaps, [], "scaled header controls overlap");
+    const tabs = await page.locator("[data-ios-mobile-nav]").evaluate(nav => {
+      const bounds = nav.getBoundingClientRect();
+      return Array.from(nav.querySelectorAll("a"), link => {
+        const box = link.getBoundingClientRect();
+        const label = link.querySelector("span");
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        const rects = Array.from(range.getClientRects()).filter(rect => rect.width && rect.height);
+        return {
+          href: link.getAttribute("href"),
+          selected: link.getAttribute("aria-current") === "page",
+          lines: new Set(rects.map(rect => Math.round(rect.top))).size,
+          fits: rects.every(rect => rect.left >= box.left - .5 && rect.right <= box.right + .5 && rect.top >= box.top - .5 && rect.bottom <= box.bottom + .5),
+          target: box.width >= 44 && box.height >= 44,
+          contained: box.top >= bounds.top - .5 && box.bottom <= bounds.bottom + .5 && box.left >= bounds.left - .5 && box.right <= bounds.right + .5
+        };
+      });
+    });
+    assert.deepEqual(tabs.map(tab => tab.href), ["/dashboard", "/my-workout/plans", "/calories", "/progress"]);
+    assert.equal(tabs.filter(tab => tab.selected).length, 1, "scaled navigation retains selected route");
+    assert.ok(tabs.every(tab => tab.lines === 1 && tab.fits && tab.target && tab.contained), "scaled tab labels and touch targets fit without splitting words");
     if (new URL(page.url()).pathname === "/calories/food-hub") assert.ok(observation.libraryReflow, "scaled food library controls are present");
     if (observation.libraryReflow) {
       const library = observation.libraryReflow;
@@ -277,6 +298,19 @@ async function checkTrainStatusRefresh(page) {
   }
 }
 
+async function assertShellHeader(page, scene) {
+  const header = page.locator("[data-ios-app-header]");
+  assert.equal(await header.isVisible(), scene.mobile, "only mobile functional header remains");
+  assert.equal(await page.locator("[data-app-shell] > aside").isVisible(), !scene.mobile, "desktop sidebar remains");
+  if (!scene.mobile) {
+    const main = await page.locator("#main-content").boundingBox();
+    assert.ok(main && Math.abs(main.y) <= 1, "desktop content must not reserve a decorative top bar");
+    assert.equal(await header.locator("h1").count(), 0, "shell must not provide a decorative heading");
+  } else {
+    assert.ok(await page.locator("[data-mobile-menu-trigger]").isVisible(), "mobile menu preserved");
+  }
+}
+
 async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
   const routes = ["/my-workout/plans", "/calories", "/my-meal-plan", "/calories/food-hub", "/my-recipes", "/settings", "/settings/nutrition-targets", "/wellness"];
   for (const route of routes) {
@@ -284,6 +318,7 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
     assert.equal(response?.status(), 200);
     assert.equal(new URL(page.url()).pathname, route);
     await page.locator("[data-app-shell]").waitFor();
+    await assertShellHeader(page, scene);
     const root = "[data-ios-route]";
     const title = root + " h1";
     const parentLink = page.locator("[data-ios-parent-link]");
@@ -445,6 +480,7 @@ export async function runIosMobileShellQa({ browser, createContext, baseUrl, evi
       const response = await page.goto(`${baseUrl}/dashboard`, { waitUntil: "networkidle", timeout: 30_000 });
       assert.equal(response?.status(), 200);
       assert.equal(new URL(page.url()).pathname, "/dashboard");
+      await assertShellHeader(page, scene);
       const iosNav = page.locator("[data-ios-mobile-nav]");
       const legacyNav = page.locator("[data-legacy-mobile-nav]");
       const actions = page.locator("[data-ios-mobile-actions]");
