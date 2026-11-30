@@ -206,6 +206,78 @@ async function assertScaledHeader(page, evidenceDir, name) {
   }
 }
 
+async function checkScaledPlate(page, evidenceDir, name) {
+  const trigger = page.locator("[data-ios-diary-add]");
+  await trigger.click();
+  const modal = page.locator('[data-ios-nutrition-modal="logger"]');
+  await modal.waitFor();
+  await modal.getByRole("button", { name: "Quick Add", exact: true }).click();
+  await modal.getByPlaceholder("Name (optional)").fill("QA food with a long name");
+  await modal.locator('input[type="number"]').first().fill("120");
+  await modal.getByRole("button", { name: "Add to Plate", exact: true }).click();
+  const dock = modal.locator("[data-ios-plate-dock]");
+  await dock.waitFor();
+  const initial = await page.evaluate(() => ({
+    value: document.documentElement.style.getPropertyValue("font-size"),
+    priority: document.documentElement.style.getPropertyPriority("font-size"),
+    size: parseFloat(getComputedStyle(document.documentElement).fontSize)
+  }));
+  try {
+    await page.evaluate(size => document.documentElement.style.setProperty("font-size", size * 2 + "px", "important"), initial.size);
+    await waitForRootFontLayout(page, initial.size * 2);
+    const tools = await modal.locator("nav").evaluate(nav => {
+      const n = nav.getBoundingClientRect();
+      return {
+        editorHeight: nav.nextElementSibling.getBoundingClientRect().height,
+        buttons: Array.from(nav.querySelectorAll("button"), button => {
+          const b = button.getBoundingClientRect();
+          return { name: button.textContent.trim(), height: b.height, contained: b.top >= n.top - .5 && b.bottom <= n.bottom + .5 };
+        })
+      };
+    });
+    assert.equal(tools.buttons.length, 5, "all logger tools retained");
+    assert.ok(tools.editorHeight >= 44 && tools.buttons.every(b => b.height >= 44 && b.contained), "logger tools must not be clipped vertically");
+    const quantity = dock.getByRole("spinbutton", { name: "Quantity for QA food with a long name" });
+    await quantity.scrollIntoViewIfNeeded();
+    const geometry = await dock.evaluate(d => {
+      const r = d.getBoundingClientRect();
+      const row = d.querySelector("[data-ios-plate-item]");
+      const title = row.firstElementChild.getBoundingClientRect();
+      return {
+        dockOverflow: d.scrollWidth - d.clientWidth,
+        rowOverflow: row.scrollWidth - row.clientWidth,
+        titleWidth: title.width,
+        rowWidth: row.clientWidth,
+        controls: Array.from(d.querySelectorAll("button,input"), e => {
+          const b = e.getBoundingClientRect();
+          return { name: e.getAttribute("aria-label") || e.textContent.trim(), width: b.width, height: b.height, contained: b.left >= r.left - .5 && b.right <= r.right + .5 };
+        })
+      };
+    });
+    assert.ok(geometry.dockOverflow <= 1 && geometry.rowOverflow <= 1, "plate must not overflow horizontally");
+    assert.ok(geometry.titleWidth >= geometry.rowWidth - 1, "plate food name has its own row");
+    assert.equal(geometry.controls.length, 3, "Log, Quantity and Remove retained");
+    for (const control of geometry.controls) assert.ok(control.name && control.width >= 44 && control.height >= 44 && control.contained, "scaled plate target: " + JSON.stringify(control));
+    await quantity.fill("2");
+    await dock.getByText(/240 kcal/).waitFor();
+    await dock.getByRole("button", { name: "Log 1 item", exact: true }).scrollIntoViewIfNeeded();
+    assert.ok(await dock.getByRole("button", { name: "Log 1 item", exact: true }).isEnabled());
+    await page.screenshot({path: path.join(evidenceDir, name + "-plate-root-text-200.png")});
+    await writeFile(path.join(evidenceDir, name + "-plate-root-text-200-geometry.json"), JSON.stringify({...geometry, scaleKind: "synthetic-root-font"}, null, 2));
+    await dock.getByRole("button", { name: "Remove", exact: true }).click();
+    await dock.waitFor({state: "hidden"});
+  } finally {
+    await page.evaluate(({value,priority}) => {
+      if (value) document.documentElement.style.setProperty("font-size", value, priority);
+      else document.documentElement.style.removeProperty("font-size");
+    }, initial);
+    await waitForRootFontLayout(page, initial.size);
+  }
+  await modal.getByRole("button", { name: "Close logger", exact: true }).click();
+  await modal.waitFor({state: "hidden"});
+  await page.waitForFunction(() => document.activeElement?.matches("[data-ios-diary-add]"));
+}
+
 async function checkRecipeCreationMenu(page) {
   const trigger = page.locator("[data-ios-recipe-actions] button[aria-haspopup=menu]");
   await trigger.click();
@@ -468,6 +540,7 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
     const name = scene.id + "-domain-" + route.slice(1).replaceAll("/", "-");
     await captureSettledRoute(page, evidenceDir, name, { top: true });
     if (scene.ios && route === "/calories/food-hub") await assertScaledHeader(page, evidenceDir, name);
+    if (scene.ios && route === "/calories") await checkScaledPlate(page, evidenceDir, name);
     if (scene.ios && scene.actions && route === "/my-recipes") {
       await checkRecipeCreationMenu(page);
       await captureSettledRoute(page, evidenceDir, name + "-after-menu");

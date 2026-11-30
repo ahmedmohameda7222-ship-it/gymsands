@@ -670,6 +670,65 @@
   html[data-plaivra-presentation="ios"] [data-ios-nutrition-modal="logger"] > [data-ios-nutrition-panel] {
     border-radius: var(--ios-hero-radius) var(--ios-hero-radius) 0 0;
   }
+  html[data-plaivra-presentation="ios"] [data-ios-nutrition-modal="logger"] > [data-ios-nutrition-panel] {
+    container: ios-food-logger / inline-size;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-nutrition-modal="logger"] > [data-ios-nutrition-panel] > :is(header,nav) {
+    flex-shrink: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-plate-dock] {
+    container: ios-plate / inline-size;
+    padding: 16px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-plate-dock] :is(button,input) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-plate-dock] button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  @container ios-plate (max-width: 22rem) {
+    html[data-plaivra-presentation="ios"] [data-ios-plate-item] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 8px;
+    }
+    html[data-plaivra-presentation="ios"] [data-ios-plate-item] > div:first-child {
+      grid-column: 1 / -1;
+    }
+    html[data-plaivra-presentation="ios"] [data-ios-plate-item] > div:first-child p {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    html[data-plaivra-presentation="ios"] [data-ios-plate-item] label {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    html[data-plaivra-presentation="ios"] [data-ios-plate-item] input {
+      width: 100%;
+      margin-inline-start: 0;
+    }
+    html[data-plaivra-presentation="ios"] [data-ios-plate-item] button {
+      align-self: end;
+    }
+  }
+  @container ios-plate (max-width: 14rem) {
+    html[data-plaivra-presentation="ios"] :is([data-ios-plate-summary], [data-ios-plate-item]) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+    }
+  }
+  /* A tall, enlarged plate must scroll with the logger instead of covering
+     the editor's scrollport. The explicit Log action remains in the plate. */
+  @container ios-food-logger (max-width: 18rem) {
+    html[data-plaivra-presentation="ios"] [data-ios-plate-dock] {
+      position: static;
+    }
+  }
   html[data-plaivra-presentation="ios"] [data-ios-nutrition-modal="sheet"] > [data-ios-nutrition-panel] {
     overflow-y: auto;
   }
