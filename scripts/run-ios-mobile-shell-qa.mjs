@@ -304,6 +304,22 @@ export async function runIosMobileShellQa({ browser, createContext, baseUrl, evi
         assert.ok((await start.getAttribute("href"))?.startsWith("/workouts/session/day/"));
         const box = await start.boundingBox();
         assert.ok(box && box.height >= 52, "Today primary action below 52px");
+        const preview = hero.locator("[data-ios-workout-preview]");
+        const disclosure = hero.locator("[data-ios-today-preview-disclosure] button").first();
+        await assertDomOrder(page, "[data-ios-workout-action]", "[data-ios-workout-preview]", true, "Today action precedes exercise details");
+        assert.ok(await preview.locator("p").count() > 0, "Today exercise preview rows retained");
+        assert.equal(await disclosure.getAttribute("aria-expanded"), "false");
+        assert.ok(!(await preview.isVisible()), "Today exercise details initially collapsed");
+        if (scene.actions) {
+          const rows = await preview.locator("p").allTextContents();
+          await disclosure.click();
+          assert.equal(await disclosure.getAttribute("aria-expanded"), "true");
+          assert.ok(await preview.isVisible(), "Today exercise details can be expanded");
+          assert.deepEqual(await preview.locator("p").allTextContents(), rows);
+          await disclosure.click();
+          assert.ok(!(await preview.isVisible()), "Today exercise details can be collapsed");
+        }
+
       }
       await captureSettledRoute(page, evidenceDir, `${scene.id}-dashboard`, { top: true });
       if (scene.ios) await assertScaledHeader(page, evidenceDir, `${scene.id}-dashboard`);

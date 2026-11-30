@@ -19,6 +19,7 @@ import { WellnessToday } from "@/components/dashboard/wellness-today";
 import { PageHeading } from "@/components/layout/page-heading";
 import { InlineFeedback } from "@/components/motion";
 import { Button } from "@/components/ui/button";
+import { Disclosure } from "@/components/ui/disclosure";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toaster";
 import type { QuickPromptContext } from "@/lib/ai/quick-prompts";
@@ -755,6 +756,36 @@ export function TodayDashboard() {
         ) : null}
     </Fragment>
   );
+  const workoutPreview = workout?.dayId ? (
+    <div key="workout-preview" data-ios-workout-preview className="space-y-1">
+      {workout.previewExercises.map((exercise) => (
+        <p key={exercise.id} className="text-sm text-muted-foreground">
+          {exercise.sets ?? 1} × {exercise.reps ?? "?"}{" "}
+          {exercise.name}
+        </p>
+      ))}
+    </div>
+  ) : null;
+  const workoutAction = workout?.actionHref ? (
+    <Button key="workout-action" data-ios-workout-action asChild variant="outline" className="min-h-11">
+      <Link href={workout.actionHref}>
+        {workout.state === "active"
+          ? copy.resumeWorkout
+          : workout.state === "completed"
+            ? copy.viewWorkout
+            : copy.startWorkout}
+      </Link>
+    </Button>
+  ) : null;
+  const prioritizeWorkoutAction = iosMobile && Boolean(workout?.actionHref);
+  const workoutDetails = prioritizeWorkoutAction && workout?.previewExercises.length ? (
+    <div key="workout-preview" data-ios-today-preview-disclosure>
+      <Disclosure title={copy.workoutExerciseDetails} className="border-0 bg-transparent" contentClassName="border-0 p-0">
+        {workoutPreview}
+      </Disclosure>
+    </div>
+  ) : workoutPreview;
+
   const planSection = (
         <section key="today-plan" data-ios-today-plan aria-labelledby="today-plan">
           <h2 id="today-plan" className="mb-2 text-base font-semibold">
@@ -797,28 +828,9 @@ export function TodayDashboard() {
                       </div>
                       <TrainingHeroArt />
                     </div>
-                    <div data-ios-workout-preview className="space-y-1">
-                      {workout.previewExercises.map((exercise) => (
-                        <p
-                          key={exercise.id}
-                          className="text-sm text-muted-foreground"
-                        >
-                          {exercise.sets ?? 1} × {exercise.reps ?? "?"}{" "}
-                          {exercise.name}
-                        </p>
-                      ))}
-                    </div>
-                    {workout.actionHref ? (
-                      <Button data-ios-workout-action asChild variant="outline" className="min-h-11">
-                        <Link href={workout.actionHref}>
-                          {workout.state === "active"
-                            ? copy.resumeWorkout
-                            : workout.state === "completed"
-                              ? copy.viewWorkout
-                              : copy.startWorkout}
-                        </Link>
-                      </Button>
-                    ) : null}
+                    {prioritizeWorkoutAction
+                      ? [workoutAction, workoutDetails]
+                      : [workoutDetails, workoutAction]}
                   </>
                 ) : null}
                 {workoutState === "loaded" && !workout?.dayId ? (
