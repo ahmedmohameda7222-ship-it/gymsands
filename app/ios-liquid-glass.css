@@ -769,12 +769,28 @@
     backdrop-filter: none;
   }
   html[data-plaivra-presentation="ios"] [data-active-workout-minimized-bar] {
+    container: ios-workout-controller / inline-size;
     background: var(--ios-glass-fallback);
     border-radius: 22px;
     border-color: var(--ios-glass-edge);
     box-shadow: var(--ios-glass-shadow);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-active-workout-minimized-bar] > div:first-child > a {
+    min-width: 44px;
+  }
+  @container ios-workout-controller (max-width: 11rem) {
+    html[data-plaivra-presentation="ios"] [data-active-workout-minimized-bar] > div:first-child {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 4px;
+    }
+    html[data-plaivra-presentation="ios"] [data-active-workout-minimized-bar] > div:first-child > :is(a, button) {
+      min-width: 0;
+      min-height: var(--ios-touch-target);
+      width: 100%;
+    }
   }
   html[data-plaivra-presentation="ios"] [data-aw-exercise-navigator] {
     border-start-start-radius: var(--ios-hero-radius);

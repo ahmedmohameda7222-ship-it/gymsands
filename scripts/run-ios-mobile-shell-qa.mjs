@@ -102,6 +102,28 @@ async function checkNutritionModal(page, trigger) {
   await page.waitForFunction(selector => document.activeElement?.matches(selector), trigger);
 }
 
+// Wait for the browser to propagate a synthetic root-font change into rem
+// geometry before measuring. WebKit can update the root's computed font and
+// container queries before rem-dependent descendants finish their layout.
+async function waitForRootFontLayout(page, expectedSize) {
+  const measured = await page.evaluate(async expected => {
+    await document.fonts.ready;
+    const probe = document.createElement("span");
+    probe.style.cssText = "position:absolute;visibility:hidden;width:1rem;height:1rem;pointer-events:none";
+    document.body.append(probe);
+    try {
+      for (let frame = 0; frame < 60; frame++) {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        if (Math.abs(probe.getBoundingClientRect().width - expected) < .1) break;
+      }
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      return { root: parseFloat(getComputedStyle(document.documentElement).fontSize), rem: probe.getBoundingClientRect().width };
+    } finally { probe.remove(); }
+  }, expectedSize);
+  assert.ok(Math.abs(measured.root - expectedSize) < .1 && Math.abs(measured.rem - expectedSize) < .1,
+    "synthetic root-font layout did not settle: " + JSON.stringify(measured));
+}
+
 // Browser root font scaling is not iOS Dynamic Type or device certification.
 async function assertScaledHeader(page, evidenceDir, name) {
   const initial = await page.evaluate(() => ({
@@ -111,7 +133,7 @@ async function assertScaledHeader(page, evidenceDir, name) {
   }));
   try {
     await page.evaluate(size => document.documentElement.style.setProperty("font-size", size * 2 + "px", "important"), initial.size);
-    await page.evaluate(async () => { await document.fonts.ready; await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
+    await waitForRootFontLayout(page, initial.size * 2);
     const observation = await page.evaluate(() => {
       const header = document.querySelector("[data-ios-mobile-header]");
       const controls = [...header.querySelectorAll("a,button")].filter(element => element.getBoundingClientRect().width > 0);
@@ -180,6 +202,7 @@ async function assertScaledHeader(page, evidenceDir, name) {
       if (value) document.documentElement.style.setProperty("font-size", value, priority);
       else document.documentElement.style.removeProperty("font-size");
     }, initial);
+    await waitForRootFontLayout(page, initial.size);
   }
 }
 
