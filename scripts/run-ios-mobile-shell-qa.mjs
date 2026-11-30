@@ -45,6 +45,31 @@ async function captureSettledRoute(page, evidenceDir, name, { top = false } = {}
   }, null, 2));
 }
 
+async function assertHeroIntroContrast(page, heroSelector, introSelector) {
+  const values = await page.locator(heroSelector).evaluate((hero, introSelector) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext("2d");
+    const luminance = color => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      const channels = Array.from(context.getImageData(0, 0, 1, 1).data).slice(0, 3).map(n => n / 255);
+      return channels.map(n => n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4)
+        .reduce((sum, n, index) => sum + n * [.2126, .7152, .0722][index], 0);
+    };
+    const background = luminance(getComputedStyle(hero).backgroundColor);
+    return Array.from(hero.querySelector(introSelector).querySelectorAll(".text-muted-foreground, p.text-primary"))
+      .filter(node => node.getBoundingClientRect().width > 0 && node.getBoundingClientRect().height > 0 && node.textContent.trim())
+      .map(node => {
+        const foreground = luminance(getComputedStyle(node).color);
+        return { label: node.textContent.trim(), ratio: (Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05) };
+      });
+  }, introSelector);
+  assert.ok(values.length > 0, "hero has visible intro text to check");
+  for (const value of values) assert.ok(value.ratio >= 4.5, "hero intro contrast below 4.5:1: " + JSON.stringify(value));
+}
+
 async function assertDomOrder(page, first, second, expected, message) {
   const observation = await page.evaluate(({ first, second }) => {
     const a = document.querySelector(first);
@@ -207,6 +232,7 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
       await page.locator(secondary).waitFor();
       await assertDomOrder(page, week, secondary, scene.ios, "weekly plan before secondary creation actions");
       if (scene.ios) {
+        await assertHeroIntroContrast(page, "[data-train-today-card][data-ios-train-has-workout=true]", "[data-ios-train-hero-intro]");
         const navTop = (await page.locator("[data-ios-mobile-nav]").boundingBox())?.y;
         const weekTop = (await page.locator(week).boundingBox())?.y;
         assert.ok(navTop !== undefined && weekTop !== undefined && weekTop < navTop, "weekly plan must begin above floating navigation");
@@ -291,6 +317,9 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
       await page.getByRole("spinbutton", { name: expected[0] }).waitFor();
       const fields = page.locator("main input[type=number]");
       assert.equal(await fields.count(), expected.length);
+      const headingLevels = await page.locator("#main-content h1, #main-content h2, #main-content h3").filter({ visible: true }).evaluateAll(nodes => nodes.map(node => Number(node.tagName.slice(1))));
+      assert.deepEqual(headingLevels, [1, 2, 2], "target section headings must follow page h1 without skipping levels");
+
       const ids = await fields.evaluateAll(nodes => nodes.map(node => node.id));
       assert.ok(ids.every(Boolean) && new Set(ids).size === expected.length, "nutrition target input IDs must be unique");
       for (const [index, name] of expected.entries()) {
@@ -380,6 +409,7 @@ export async function runIosMobileShellQa({ browser, createContext, baseUrl, evi
       if (scene.ios) {
         const hero = page.locator("[data-ios-today-workout]");
         assert.equal(await hero.getAttribute("data-workout-state"), "scheduled");
+        await assertHeroIntroContrast(page, "[data-ios-today-workout]", "[data-ios-workout-intro]");
         assert.ok((await hero.locator("[data-ios-workout-name]").innerText()).trim().length > 0);
         const start = hero.locator("[data-ios-workout-action]");
         assert.ok((await start.getAttribute("href"))?.startsWith("/workouts/session/day/"));

@@ -336,6 +336,16 @@
     text-transform: uppercase;
     letter-spacing: .025em;
   }
+  /* Secondary hero text sits on the theme's tinted surface rather than its
+     ordinary card background. Preserve hierarchy while increasing contrast. */
+  html[data-plaivra-presentation="ios"] :is([data-ios-workout-intro], [data-ios-train-hero-intro]) .text-muted-foreground {
+    color: var(--text-primary);
+    color: color-mix(in srgb, var(--text-secondary) 70%, var(--text-primary));
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-train-hero-intro] p.text-primary {
+    color: var(--text-primary);
+    color: color-mix(in srgb, hsl(var(--primary)) 70%, var(--text-primary));
+  }
   html[data-plaivra-presentation="ios"] [data-ios-workout-name] {
     color: hsl(var(--foreground));
     font-size: 1.65rem;

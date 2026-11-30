@@ -232,7 +232,7 @@ export function NutritionTargetSettings({
     </Card>
 
     <Card className="border-primary/20">
-      <CardHeader className="pb-3"><CardTitle className="flex items-center gap-2 text-base"><Target className="h-5 w-5 text-primary" />{nt("targetFor", { date: new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${selectedDate}T12:00:00`)) })}</CardTitle></CardHeader>
+      <CardHeader className="pb-3"><CardTitle as="h2" className="flex items-center gap-2 text-base"><Target className="h-5 w-5 text-primary" />{nt("targetFor", { date: new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${selectedDate}T12:00:00`)) })}</CardTitle></CardHeader>
       <CardContent className="space-y-4">
         <div role="radiogroup" aria-label={nt("dateAssignment")} className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
           {choices.map((choice) => <button key={choice} type="button" role="radio" aria-checked={draft.assignment === choice} onClick={() => selectAssignment(choice)} className={`min-h-12 shrink-0 rounded-full border px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${draft.assignment === choice ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}>{targetLabel(choice)}</button>)}
@@ -253,7 +253,7 @@ export function NutritionTargetSettings({
     </Card>
 
     <Card>
-      <CardHeader className="pb-3"><CardTitle className="text-base">{nt("editing", { target: targetLabel(draft.editorTargetType) })}</CardTitle></CardHeader>
+      <CardHeader className="pb-3"><CardTitle as="h2" className="text-base">{nt("editing", { target: targetLabel(draft.editorTargetType) })}</CardTitle></CardHeader>
       <CardContent className="space-y-4">
         <div className="rounded-[14px] border border-border/70 bg-muted/20 p-3 text-sm text-muted-foreground">
           <p className="font-semibold text-foreground">{nt("reusableProfile")}</p>
