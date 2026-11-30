@@ -210,6 +210,73 @@ async function checkPlanEditorScope(page, scene, baseUrl, evidenceDir) {
   }
 }
 
+async function checkTrainStatusRefresh(page) {
+  const hero = page.locator("[data-train-today-card]");
+  const action = hero.getByRole("link", { name: "Start workout", exact: true });
+  const pending = hero.getByRole("button", { name: "Checking status…", exact: true });
+  const disclosure = hero.locator("[data-ios-train-preview-disclosure] button").first();
+  const preview = hero.locator("[data-ios-train-exercise-preview]");
+  const week = page.locator("[data-train-week]");
+  await action.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const geometry = async () => {
+    const [heroBox, weekBox] = await Promise.all([hero.boundingBox(), week.boundingBox()]);
+    assert.ok(heroBox && weekBox, "Train geometry must be available");
+    return { heroHeight: heroBox.height, weekTop: weekBox.y };
+  };
+  // Delay only the actual open-session read, leaving the other fixtures intact.
+  // This guarantees that checking status is observed, not skipped by a fast API.
+  const pattern = url => url.pathname === "/rest/v1/workout_sessions" && url.searchParams.get("status") === "eq.started";
+  for (const expanded of [false, true]) {
+    if (expanded) await disclosure.click();
+    assert.equal(await disclosure.getAttribute("aria-expanded"), String(expanded));
+    const rows = await preview.locator("li").allTextContents();
+    assert.ok(rows.length > 0, "exercise detail fixture is populated");
+    const before = await geometry();
+    const href = await action.getAttribute("href");
+    let release;
+    const barrier = new Promise(resolve => { release = resolve; });
+    let requests = 0;
+    const pendingResponses = [];
+    const handler = route => {
+      requests++;
+      const response = barrier.then(() => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "content-range": "0-0/0", "x-plaivra-qa-fixture": "empty-v1" },
+        body: "[]"
+      }));
+      pendingResponses.push(response);
+      return response;
+    };
+    await page.route(pattern, handler);
+    try {
+      await page.evaluate(() => window.dispatchEvent(new Event("plaivra:active-workout-changed")));
+      await pending.waitFor();
+      assert.ok(await pending.isDisabled(), "checking cannot start an unverified workout");
+      assert.equal(await action.count(), 0, "no executable workout link during checking");
+      assert.equal(await disclosure.getAttribute("aria-expanded"), String(expanded), "preserve disclosure state during refresh");
+      assert.equal(await preview.isVisible(), expanded);
+      assert.deepEqual(await preview.locator("li").allTextContents(), rows);
+      const during = await geometry();
+      assert.ok(Math.abs(during.heroHeight - before.heroHeight) <= 1, "Train hero shifts during status refresh");
+      assert.ok(Math.abs(during.weekTop - before.weekTop) <= 1, "weekly section shifts during status refresh");
+    } finally {
+      release();
+      await Promise.all(pendingResponses);
+      await page.unroute(pattern, handler);
+    }
+    await action.waitFor();
+    assert.ok(requests > 0, "actual open-session read was delayed");
+    assert.equal(await action.getAttribute("href"), href);
+    assert.equal(await disclosure.getAttribute("aria-expanded"), String(expanded));
+    const after = await geometry();
+    assert.ok(Math.abs(after.heroHeight - before.heroHeight) <= 1);
+    assert.ok(Math.abs(after.weekTop - before.weekTop) <= 1);
+    if (expanded) await disclosure.click();
+  }
+}
+
 async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
   const routes = ["/my-workout/plans", "/calories", "/my-meal-plan", "/calories/food-hub", "/my-recipes", "/settings", "/settings/nutrition-targets", "/wellness"];
   for (const route of routes) {
@@ -248,6 +315,7 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
           assert.equal(await preview.locator("li").count(), exerciseCount);
           await disclosure.click();
           assert.ok(!(await preview.isVisible()), "exercise details can be collapsed");
+          await checkTrainStatusRefresh(page);
         }
       } else {
         assert.ok(await preview.isVisible(), "legacy preview remains expanded");

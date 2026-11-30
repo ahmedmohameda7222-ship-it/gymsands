@@ -651,7 +651,9 @@ function TodayCard({
                 {remaining ? <li className="flex min-h-12 items-center rounded-xl border border-dashed border-border/70 px-3 text-sm font-medium text-muted-foreground">{tr("moreExercises", { count: remaining })}</li> : null}
               </ul>
             ) : null;
-  const actionBeforePreview = iosMobile && showWorkoutAction && (resolution.state === "scheduled" || resolution.state === "active");
+  // Keep the known workout details in the same disclosure while execution
+  // status is revalidated. Action availability is still gated separately.
+  const compactExercisePreview = iosMobile && Boolean(actionHref) && (resolution.state === "scheduled" || resolution.state === "active");
 
   return (
     <Card className="overflow-hidden border-primary/25 bg-primary/[0.045]" data-train-today-card data-ios-train-has-workout={Boolean(day) || active ? "true" : undefined}>
@@ -677,7 +679,7 @@ function TodayCard({
             </div>
             {day || active ? <TrainingHeroArt /> : null}
             </div>
-            {!actionBeforePreview ? exercisePreview : null}
+            {!compactExercisePreview ? exercisePreview : null}
           </div>
 
           <div data-ios-train-hero-actions className="flex min-h-28 flex-col justify-center lg:ps-4">
@@ -696,7 +698,7 @@ function TodayCard({
             ) : null}
             {statusState !== "loading" && !statusError && !actionHref && !showRestDayPlanAction ? <div className="text-center"><Dumbbell className="mx-auto h-5 w-5 text-muted-foreground" /><p className="mt-2 text-sm font-semibold">{tr("restDay")}</p></div> : null}
           </div>
-          {actionBeforePreview && exercisePreview ? (
+          {compactExercisePreview && exercisePreview ? (
             <div data-ios-train-preview-disclosure>
               <Disclosure title={tr("selectedExercises")} className="border-0 bg-transparent" contentClassName="border-0 p-0">
                 {exercisePreview}
