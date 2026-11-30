@@ -12,16 +12,16 @@ export default function AdminDashboardPage() {
   return (
     <>
       <PageHeading title="Admin Dashboard" description="Manage Plaivra users and API integrations." />
-      <div className="grid gap-4 md:grid-cols-2">
+      <div data-ios-admin-destinations className="grid gap-4 md:grid-cols-2">
         {adminLinks.map((item) => {
           const Icon = item.icon;
           return (
             <Link key={item.href} href={item.href}>
               <Card className="h-full transition hover:border-primary hover:shadow-luxe">
-                <CardContent className="pt-5">
+                <CardContent data-ios-admin-destination-row className="pt-5">
                   <Icon className="h-8 w-8 text-primary" />
-                  <h2 className="mt-4 text-lg font-semibold">{item.label}</h2>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">{item.text}</p>
+                  <div data-ios-admin-destination-copy><h2 className="mt-4 text-lg font-semibold">{item.label}</h2>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">{item.text}</p></div>
                 </CardContent>
               </Card>
             </Link>

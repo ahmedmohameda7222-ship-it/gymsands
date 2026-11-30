@@ -979,3 +979,37 @@
     }
   }
 }
+
+/* Targeted compact administrative, identity and plan-detail surfaces. */
+@media (max-width: 1023px) {
+  html[data-plaivra-presentation="ios"] [data-ios-admin-destinations] { gap: 1px; border-radius: var(--ios-card-radius); overflow: hidden; background: var(--surface); }
+  html[data-plaivra-presentation="ios"] [data-ios-admin-destinations] > a { display: block; min-width: 0; }
+  html[data-plaivra-presentation="ios"] [data-ios-admin-destinations] > a > div { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+  html[data-plaivra-presentation="ios"] [data-ios-admin-destination-row] { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; }
+  html[data-plaivra-presentation="ios"] [data-ios-admin-destination-row] > svg { width: 24px; height: 24px; flex: 0 0 24px; }
+  html[data-plaivra-presentation="ios"] [data-ios-admin-destination-copy] { min-width: 0; overflow-wrap: anywhere; }
+  html[data-plaivra-presentation="ios"] [data-ios-admin-destination-copy] h2 { margin-top: 0; line-height: 1.25; }
+  html[data-plaivra-presentation="ios"] [data-ios-admin-destination-copy] p { line-height: 1.4; margin-top: 4px; }
+  html[data-plaivra-presentation="ios"] [data-ios-admin-provider] { gap: 8px; flex-wrap: wrap; padding: 12px; min-height: 44px; }
+  html[data-plaivra-presentation="ios"] [data-ios-admin-provider] > span { min-width: 0; overflow-wrap: anywhere; }
+  html[data-plaivra-presentation="ios"] [data-ios-admin-user-content] { padding: 16px; min-width: 0; overflow-wrap: anywhere; }
+  html[data-plaivra-presentation="ios"] [data-ios-admin-message] { padding: 12px; }
+  html[data-plaivra-presentation="ios"] [data-ios-admin-identity] { white-space: normal; overflow-wrap: anywhere; }
+  html[data-plaivra-presentation="ios"] [data-ios-catalog-review] { overflow-wrap: anywhere; }
+  html[data-plaivra-presentation="ios"] [data-ios-catalog-intro],
+  html[data-plaivra-presentation="ios"] [data-ios-catalog-candidate] { padding: 16px; min-width: 0; border-radius: var(--ios-card-radius); box-shadow: none; }
+  html[data-plaivra-presentation="ios"] [data-ios-catalog-intro] button { min-height: 44px; }
+  html[data-plaivra-presentation="ios"] [data-ios-profile-content] { padding: 16px; gap: 16px; }
+  html[data-plaivra-presentation="ios"] [data-ios-profile-identity] { align-items: flex-start; flex-wrap: wrap; gap: 12px; min-width: 0; }
+  html[data-plaivra-presentation="ios"] [data-ios-profile-avatar] { width: 56px; height: 56px; border-radius: 50%; box-shadow: none; }
+  html[data-plaivra-presentation="ios"] [data-ios-profile-identity] > :last-child { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+  html[data-plaivra-presentation="ios"] [data-ios-profile-email] { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  html[data-plaivra-presentation="ios"] [data-ios-plan-exercise-state] { overflow-wrap: anywhere; }
+  html[data-plaivra-presentation="ios"] [data-ios-plan-exercise-heading] { margin-top: 12px; padding-bottom: 16px; }
+  html[data-plaivra-presentation="ios"] [data-ios-plan-exercise-heading] h1 { line-height: 1.15; }
+  html[data-plaivra-presentation="ios"] [data-ios-plan-exercise-state="ready"] > section { padding-block: 16px; }
+  html[data-plaivra-presentation="ios"] [data-ios-plan-exercise-context] { padding: 16px; border-radius: var(--ios-card-radius); background: var(--surface); }
+  html[data-plaivra-presentation="ios"] [data-ios-plan-exercise-context] dl { gap: 0; margin-top: 12px; }
+  html[data-plaivra-presentation="ios"] [data-ios-plan-exercise-context] dl > div { padding-block: 10px; min-width: 0; }
+  html[data-plaivra-presentation="ios"] [data-ios-plan-exercise-context] dl > div + div { border-top: 1px solid var(--border); }
+}

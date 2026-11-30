@@ -167,14 +167,14 @@ export function AdminUsersPanel() {
         </CardContent>
       </Card>
 
-      {isLoading ? <p className="text-sm text-muted-foreground">Loading users and saved messages...</p> : null}
+      {isLoading ? <p role="status" className="text-sm text-muted-foreground">Loading users and saved messages...</p> : null}
 
       <div className="grid gap-4 md:grid-cols-2">
         {users.map((user) => (
-          <Card key={user.id}>
-            <CardContent className="pt-5">
+          <Card key={user.id} data-ios-admin-user-card>
+            <CardContent data-ios-admin-user-content className="pt-5">
               <p className="font-semibold">{user.full_name || "Plaivra member"}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{user.email}</p>
+              <p data-ios-admin-identity className="mt-1 text-sm text-muted-foreground"><bdi>{user.email}</bdi></p>
               <div className="mt-4">
                 <Label>Role</Label>
                 <Select value={user.role ?? "member"} onValueChange={(value) => setRole(user.id, value as UserRole)}>
@@ -187,7 +187,7 @@ export function AdminUsersPanel() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="solid-row mt-4 space-y-3 p-3">
+              <div data-ios-admin-message className="solid-row mt-4 space-y-3 p-3">
                 <p className="text-sm font-semibold">Welcome message</p>
                 <TextField
                   label="Message"
@@ -249,7 +249,7 @@ export function AdminApiStatusPanel() {
       </CardHeader>
       <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {providers.map((item) => (
-          <div key={item.provider} className="solid-row flex items-center justify-between p-3">
+          <div key={item.provider} data-ios-admin-provider className="solid-row flex items-center justify-between p-3">
             <span className="font-medium">{item.provider}</span>
             <span className={item.configured ? "text-primary" : "text-muted-foreground"}>{item.configured ? "Configured" : "Not configured"}</span>
           </div>
