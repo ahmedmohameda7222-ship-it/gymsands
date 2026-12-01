@@ -424,6 +424,24 @@ async function checkTrainStatusRefresh(page) {
   }
 }
 
+// Match the approved preview's canvas-based functional toolbar; glass is
+// reserved for its interactive controls rather than a full-width white band.
+export async function assertIosCanvasHeader(page) {
+  const appearance = await page.locator("[data-ios-app-header]").evaluate(header => {
+    const shell = header.closest("[data-app-shell]");
+    const style = getComputedStyle(header);
+    return {
+      canvas: getComputedStyle(shell).backgroundColor,
+      header: style.backgroundColor,
+      backgroundImage: style.backgroundImage,
+      backdrop: style.backdropFilter || style.webkitBackdropFilter || "none",
+    };
+  });
+  assert.equal(appearance.header, appearance.canvas, "iOS toolbar must match the theme canvas");
+  assert.equal(appearance.backgroundImage, "none", "no decorative top banner");
+  assert.equal(appearance.backdrop, "none", "reserve glass blur for individual controls");
+}
+
 async function assertShellHeader(page, scene) {
   const header = page.locator("[data-ios-app-header]");
   assert.equal(await header.isVisible(), scene.mobile, "only mobile functional header remains");
@@ -434,6 +452,7 @@ async function assertShellHeader(page, scene) {
     assert.equal(await header.locator("h1").count(), 0, "shell must not provide a decorative heading");
   } else {
     assert.ok(await page.locator("[data-mobile-menu-trigger]").isVisible(), "mobile menu preserved");
+    if (scene.ios) await assertIosCanvasHeader(page);
   }
 }
 

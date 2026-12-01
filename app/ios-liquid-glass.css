@@ -118,9 +118,14 @@
     }
   }
 
+  /* Keep the toolbar visually continuous with the approved preview's
+     canvas. The interactive capsules, not the full-width band, carry glass. */
   html[data-plaivra-presentation="ios"] [data-ios-app-header] {
+    background: var(--app-bg);
     border: 0;
     box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   html[data-plaivra-presentation="ios"] [data-ios-mobile-header] {
