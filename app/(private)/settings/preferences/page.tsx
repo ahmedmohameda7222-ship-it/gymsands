@@ -4,11 +4,8 @@ import { type ComponentType, useState } from "react";
 import {
   AlertCircle,
   CalendarDays,
-  CheckCircle2,
-  ChevronDown,
   Globe,
   LayoutDashboard,
-  Loader2,
   Palette,
   Ruler,
   Zap
@@ -20,7 +17,6 @@ import { SettingsToggleRow } from "@/components/settings/settings-toggle-row";
 import { type QuickLogSection, type UserAppSettings } from "@/services/database/user-settings";
 import { useUserSettings } from "@/lib/settings/user-settings-context";
 import { useTranslation } from "@/lib/i18n/use-translation";
-import { appThemes, getThemeById, type ThemeId } from "@/lib/themes";
 import { InlineFeedback } from "@/components/motion";
 
 type IconComponent = ComponentType<{ className?: string }>;
@@ -95,67 +91,8 @@ function SelectPreferenceRow({
         </span>
       </span>
       <div className={`min-w-0 shrink-0 ${widthClass}`}>
-        <Select value={value} onChange={onChange} options={options} disabled={disabled} />
+        <Select aria-label={label} value={value} onChange={onChange} options={options} disabled={disabled} />
       </div>
-    </div>
-  );
-}
-
-function ThemePicker({
-  selectedThemeId,
-  onSelect,
-  disabled,
-  activeStatus
-}: {
-  selectedThemeId: ThemeId;
-  onSelect: (themeId: ThemeId) => void;
-  disabled?: boolean;
-  activeStatus?: PreferenceStatus | null;
-}) {
-  const { t } = useTranslation();
-
-  return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {appThemes.map((theme) => {
-        const isSelected = theme.id === selectedThemeId;
-        const isPending = activeStatus?.key === "themeId" && activeStatus.message.startsWith("Saving");
-
-        return (
-          <button
-            key={theme.id}
-            type="button"
-            aria-pressed={isSelected}
-            onClick={() => onSelect(theme.id)}
-            disabled={disabled}
-            className={`flex min-h-[132px] flex-col justify-between rounded-2xl border p-4 text-start transition-colors disabled:cursor-not-allowed disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
-              isSelected ? "border-primary bg-primary/10 shadow-sm" : "border-border bg-card hover:border-primary"
-            }`}
-          >
-            <span className="flex items-start justify-between gap-3">
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold text-foreground">{theme.name}</span>
-                <span className="mt-1 block text-xs text-muted-foreground">{theme.description}</span>
-              </span>
-              {isSelected ? (
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2 py-1 text-[11px] font-semibold text-primary-foreground">
-                  {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-                  {isPending ? "Saving" : t("common.selected")}
-                </span>
-              ) : null}
-            </span>
-            <span className="mt-4 flex h-8 overflow-hidden rounded-full border border-border/70">
-              {theme.palette.map((color) => (
-                <span
-                  key={`${theme.id}-${color}`}
-                  className="min-w-0 flex-1"
-                  style={{ backgroundColor: color }}
-                />
-              ))}
-            </span>
-            <span className="mt-3 text-xs text-muted-foreground">{isSelected ? t("common.savedAccount") : t("common.select")}</span>
-          </button>
-        );
-      })}
     </div>
   );
 }
@@ -165,8 +102,6 @@ export default function PreferencesPage() {
   const { t } = useTranslation();
   const [lastStatus, setLastStatus] = useState<PreferenceStatus | null>(null);
   const [pendingKey, setPendingKey] = useState<string | null>(null);
-  const [isThemePickerOpen, setIsThemePickerOpen] = useState(false);
-  const selectedTheme = getThemeById(settings.themeId);
   const hasLoadIssue = Boolean(saveError && !lastStatus);
   const controlsDisabled = isSavingSettings || Boolean(pendingKey) || hasLoadIssue;
 
@@ -253,38 +188,19 @@ export default function PreferencesPage() {
           <CardDescription>{t("settings.appearanceDesc")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <button
-            type="button"
-            aria-expanded={isThemePickerOpen}
-            onClick={() => setIsThemePickerOpen((current) => !current)}
-            className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border bg-card p-3 text-start transition-colors hover:border-primary/40 hover:bg-muted/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          >
-            <span className="flex min-w-0 items-center gap-3">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <Palette className="h-5 w-5" />
-              </span>
-              <span className="min-w-0">
-                <span className="block font-semibold text-foreground">{t("settings.theme")}</span>
-                <span className="block text-sm text-muted-foreground">{selectedTheme.name}</span>
-              </span>
-            </span>
-            <span className="flex shrink-0 items-center gap-3">
-              <span className="hidden h-6 w-28 overflow-hidden rounded-full border border-border/70 sm:flex">
-                {selectedTheme.palette.map((color) => (
-                  <span key={`${selectedTheme.id}-summary-${color}`} className="min-w-0 flex-1" style={{ backgroundColor: color }} />
-                ))}
-              </span>
-              <ChevronDown className={`h-4 w-4 text-muted-foreground ${isThemePickerOpen ? "rotate-180" : ""}`} />
-            </span>
-          </button>
-          {isThemePickerOpen ? (
-            <ThemePicker
-              selectedThemeId={settings.themeId}
-              disabled={controlsDisabled}
-              activeStatus={lastStatus}
-              onSelect={(themeId) => void updatePreference("themeId", themeId, "Theme")}
-            />
-          ) : null}
+          <SelectPreferenceRow
+            icon={Palette}
+            label={t("settings.appearance")}
+            value={settings.theme}
+            disabled={controlsDisabled}
+            onChange={(value) => void updatePreference("theme", value as UserAppSettings["theme"], t("settings.appearance"))}
+            options={[
+              { value: "system", label: t("settings.system") },
+              { value: "light", label: t("settings.light") },
+              { value: "dark", label: t("settings.dark") }
+            ]}
+            {...rowStatus("theme")}
+          />
         </CardContent>
       </Card>
 

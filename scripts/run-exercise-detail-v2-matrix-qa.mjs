@@ -8,7 +8,7 @@ const activityId = "ead598db-a7db-5cdd-9b10-512f0d353fc7";
 const alternativeId = "11111111-1111-4111-8111-111111111111";
 const mockUserId = "10000000-0000-4000-8000-000000000001";
 const routes = ["overview", "anatomy", "technique", "performance", "alternatives", "details"];
-const themes = [{ key: "light", id: "olive" }, { key: "dark", id: "elite-noir" }];
+const themes = [{ key: "light", id: "olive" }, { key: "dark", id: "olive" }];
 
 const languages = {
   en: {
@@ -234,12 +234,12 @@ async function makeContext(browser, profile) {
     ...(profile.hasTouch ? { hasTouch: true } : {}),
     ...(profile.deviceScaleFactor ? { deviceScaleFactor: profile.deviceScaleFactor } : {}),
   });
-  await context.addInitScript(({ languageKey, themeId, userId }) => {
+  await context.addInitScript(({ languageKey, appearance, userId }) => {
     localStorage.setItem("plaivra.language.v1", languageKey);
-    localStorage.setItem("plaivra-theme-id", themeId);
+    localStorage.setItem("plaivra-appearance-mode", appearance);
     localStorage.setItem(`plaivra-exercise-favorites:${userId}`, "[]");
     localStorage.setItem(`plaivra-custom-exercises:${userId}`, "[]");
-  }, { languageKey: profile.languageKey, themeId: profile.theme.id, userId: mockUserId });
+  }, { languageKey: profile.languageKey, appearance: profile.theme.key, userId: mockUserId });
   await context.addCookies([{ name: "plaivra.language.v1", value: profile.languageKey, domain: "localhost", path: "/" }]);
   const requests = [];
   context.on("request", (request) => requests.push(request.url()));
@@ -258,6 +258,11 @@ async function makeContext(browser, profile) {
 }
 
 async function inspect(page, profile, route, zoom = 1) {
+  await page.waitForFunction(dark =>
+    document.documentElement.dataset.theme === "olive" &&
+    document.documentElement.classList.contains("dark") === dark,
+    profile.theme.key === "dark", { timeout: 5000 });
+
   await page.getByRole("heading", { level: 1, name: expectedHeading(profile.languageKey, route) }).waitFor({ timeout: 20_000 });
   await page.waitForFunction((expectedPlatform) => {
     const surfaces = [...document.querySelectorAll("[data-detail-surface-platform]")];

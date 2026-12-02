@@ -3,8 +3,8 @@ import { env } from "@/lib/env";
 import { isMockAuthUserId } from "@/lib/fixtures/mock-auth";
 import {
   defaultThemeId,
-  isThemeId,
-  themeCacheKey,
+  normalizeAppearance,
+  readCachedAppearance,
   type ThemeId,
 } from "@/lib/themes";
 import { isUuid } from "@/lib/utils";
@@ -35,7 +35,7 @@ export type UserAppSettings = {
   userId: string;
   themeId: ThemeId;
   theme: "light" | "dark" | "system";
-  accentColor: "olive" | "champagne" | "sage";
+  accentColor: "olive";
   language: "en" | "de" | "ar" | "system";
   weightUnit: "kg" | "lb";
   heightUnit: "cm" | "ft-in";
@@ -258,15 +258,9 @@ export function normalizeUserAppSettings(
     ...defaultUserAppSettings,
     ...value,
     userId,
-    themeId: isThemeId(value.themeId)
-      ? value.themeId
-      : defaultUserAppSettings.themeId,
-    theme: pick(value.theme, ["light", "dark", "system"], defaultUserAppSettings.theme),
-    accentColor: pick(
-      value.accentColor,
-      ["olive", "champagne", "sage"],
-      defaultUserAppSettings.accentColor,
-    ),
+    themeId: defaultThemeId,
+    theme: normalizeAppearance(value.theme),
+    accentColor: "olive",
     language: pick(
       value.language,
       ["en", "de", "ar", "system"],
@@ -463,10 +457,6 @@ export async function getUserAppSettings(
   userId: string,
 ): Promise<UserAppSettings> {
   if (env.useMockAuth && isMockAuthUserId(userId)) {
-    const cachedTheme =
-      typeof window === "undefined"
-        ? null
-        : window.localStorage.getItem(themeCacheKey);
     const cachedLanguage =
       typeof window === "undefined"
         ? null
@@ -474,9 +464,7 @@ export async function getUserAppSettings(
     return normalizeUserAppSettings(
       {
         ...defaultUserAppSettings,
-        themeId: isThemeId(cachedTheme)
-          ? cachedTheme
-          : defaultUserAppSettings.themeId,
+        theme: readCachedAppearance(),
         language: pick(
           cachedLanguage,
           ["en", "de", "ar", "system"] as const,

@@ -7,7 +7,7 @@ import {
 import { MOCK_AUTH_USER_ID } from "@/lib/fixtures/mock-auth";
 import { AGE_CONFIRMATION_VERSION, REQUIRED_CONSENTS } from "@/lib/legal/versions";
 import { isOnboardingComplete } from "@/lib/onboarding/adaptive-profile";
-import { isThemeId, themeCacheKey } from "@/lib/themes";
+import { readCachedAppearance } from "@/lib/themes";
 import {
   defaultUserAppSettings,
   normalizeUserAppSettings,
@@ -191,12 +191,9 @@ export async function fetchPrivateAppBootstrap(
 }
 
 function mockBootstrapSettings(userId: string) {
-  let themeId = defaultUserAppSettings.themeId;
   let language = defaultUserAppSettings.language;
   if (typeof window !== "undefined") {
     try {
-      const cachedTheme = window.localStorage.getItem(themeCacheKey);
-      if (isThemeId(cachedTheme)) themeId = cachedTheme;
       const cachedLanguage = window.localStorage.getItem("plaivra.language.v1");
       if (
         cachedLanguage === "en" ||
@@ -211,7 +208,7 @@ function mockBootstrapSettings(userId: string) {
     }
   }
   return normalizeUserAppSettings(
-    { ...defaultUserAppSettings, themeId, language },
+    { ...defaultUserAppSettings, theme: readCachedAppearance(), language },
     userId,
   );
 }

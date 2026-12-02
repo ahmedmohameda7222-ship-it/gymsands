@@ -377,7 +377,7 @@ async function openScenario({
           width: Math.max(160, Math.floor(viewport.width / zoom)),
           height: Math.max(284, Math.floor(viewport.height / zoom)),
         };
-  const themeId = theme === "dark" ? "elite-noir" : "olive";
+  const themeId = "olive";
   const directSession =
     route.startsWith("/workouts/session/") &&
     !route.startsWith("/workouts/session/day/");
@@ -840,7 +840,7 @@ async function openScenario({
           user_id: "00000000-0000-4000-8000-000000000001",
           theme_id: themeId,
           theme,
-          accent_color: themeId,
+          accent_color: "olive",
           language,
           weight_unit: "kg",
           height_unit: "cm",
@@ -898,17 +898,17 @@ async function openScenario({
     },
   );
   await context.addInitScript(
-    ({ scenarioValue, languageValue, variantValue, themeIdValue }) => {
+    ({ scenarioValue, languageValue, variantValue, appearance }) => {
       localStorage.setItem("plaivra.qa.train-scenario", scenarioValue);
       localStorage.setItem("plaivra.language.v1", languageValue);
       localStorage.setItem("plaivra.qa.train-variant", variantValue);
-      localStorage.setItem("plaivra-theme-id", themeIdValue);
+      localStorage.setItem("plaivra-appearance-mode", appearance);
     },
     {
       scenarioValue: scenario,
       languageValue: language,
       variantValue: variant,
-      themeIdValue: themeId,
+      appearance: theme,
     },
   );
   const page = await context.newPage();
@@ -2012,7 +2012,7 @@ await browser.close();
 const failures = observations.filter((item) => {
   const sessionRoute = item.route.startsWith("/workouts/session");
   const expectedController = item.scenario === "active" && !sessionRoute;
-  const expectedThemeId = item.theme === "dark" ? "elite-noir" : "olive";
+  const expectedThemeId = "olive";
   const setDetailsFailed =
     item.openSetDetails &&
     (!item.setDetailsState.checked ||

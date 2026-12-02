@@ -26,25 +26,25 @@ canvas {
 }
 
 :root {
-  --background: 42 33% 96%;
+  --background: 43 33% 96%;
   --foreground: 0 0% 10%;
   --card: 0 0% 100%;
   --card-foreground: 0 0% 10%;
-  --popover: 0 0% 100%;
+  --popover: 40 43% 99%;
   --popover-foreground: 0 0% 10%;
-  --primary: 80 32% 17%;
+  --primary: 88 32% 17%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 39 55% 50%;
+  --secondary: 30 100% 36%;
   --secondary-foreground: 0 0% 100%;
-  --muted: 40 23% 92%;
+  --muted: 83 27% 90%;
   --muted-foreground: 0 0% 42%;
-  --accent: 39 55% 50%;
-  --accent-foreground: 0 0% 100%;
+  --accent: 83 27% 90%;
+  --accent-foreground: 0 0% 10%;
   --destructive: 0 57% 39%;
   --destructive-foreground: 0 0% 100%;
-  --border: 37 18% 89%;
-  --input: 37 18% 89%;
-  --ring: 80 32% 17%;
+  --border: 40 16% 89%;
+  --input: 40 16% 89%;
+  --ring: 88 32% 17%;
   --radius: 1.125rem;
   --radius-xs: 10px;
   --radius-sm: 14px;
@@ -58,14 +58,14 @@ canvas {
   --color-elevated: #FDFCFA;
   --color-card: #FFFFFF;
   --color-primary: #2D3A1E;
-  --color-primary-hover: #1F2A14;
-  --color-secondary: #C49A3B;
-  --color-secondary-hover: #A67E2E;
+  --color-primary-hover: #2D3A1E;
+  --color-secondary: #B85C00;
+  --color-secondary-hover: #B85C00;
   --color-text-primary: #1A1A1A;
   --color-text-secondary: #6B6B6B;
-  --color-text-tertiary: #A3A3A3;
+  --color-text-tertiary: #6B6B6B;
   --color-border: #E8E5DF;
-  --color-border-subtle: #F0EDE8;
+  --color-border-subtle: #E8E5DF;
   --color-success: #3A7D44;
   --color-warning: #B85C00;
   --color-destructive: #9E2B2B;
@@ -151,34 +151,6 @@ canvas {
   --solid-tracking-elevated: rgba(36, 39, 31, 0.96);
   --solid-tracking-border: rgba(58, 61, 51, 0.88);
   --solid-tracking-shadow: 0 10px 34px rgba(0, 0, 0, 0.24);
-}
-
-html[data-accent="champagne"] {
-  --primary: 39 55% 50%;
-  --ring: 39 55% 50%;
-  --color-primary: #C49A3B;
-  --color-primary-hover: #A67E2E;
-}
-
-html[data-accent="sage"] {
-  --primary: 125 36% 36%;
-  --ring: 125 36% 36%;
-  --color-primary: #3A7D44;
-  --color-primary-hover: #2F6A38;
-}
-
-.dark[data-accent="champagne"] {
-  --primary: 42 64% 67%;
-  --ring: 42 64% 67%;
-  --color-primary: #D8B75E;
-  --color-primary-hover: #E4C979;
-}
-
-.dark[data-accent="sage"] {
-  --primary: 125 30% 62%;
-  --ring: 125 30% 62%;
-  --color-primary: #8FBE8B;
-  --color-primary-hover: #A4CEA0;
 }
 
 * {

@@ -276,7 +276,7 @@ async function installFixture(context, scenario, state) {
   await context.addInitScript(
     ({ language, theme }) => {
       localStorage.setItem("plaivra.language.v1", language);
-      localStorage.setItem("plaivra-theme-id", theme === "dark" ? "elite-noir" : "olive");
+      localStorage.setItem("plaivra-appearance-mode", theme);
     },
     { language: scenario.language, theme: scenario.theme },
   );
