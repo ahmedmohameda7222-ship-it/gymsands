@@ -214,7 +214,22 @@ export function DiaryPage() {
           {actualDomain?.status === "unavailable" ? <p className="mt-3 text-sm text-destructive">{copy.actualUnavailable}</p> : null}
         </section>
 
-        <section className="border-b border-border py-5" aria-labelledby="water-heading"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="water-heading" className="font-semibold">{et("water")}</h2><p className="text-sm text-muted-foreground">{hydration ? `${hydration.totalMl} ml` : unavailable}{targetWater === null ? "" : ` / ${targetWater} ml`}</p></div><div className="flex gap-2"><button type="button" disabled={waterPending} onClick={() => void addWater(250)} className="min-h-11 rounded-xl border border-border px-3 text-sm font-medium">+250 ml</button><button type="button" disabled={waterPending} onClick={() => void addWater(500)} className="min-h-11 rounded-xl border border-border px-3 text-sm font-medium">+500 ml</button></div></div><IosDiaryBar value={hydration?.totalMl ?? null} goal={targetWater} /></section>
+        <section className="border-b border-border py-5" aria-labelledby="water-heading">
+          <div data-ios-diary-water-layout className="flex flex-wrap items-center justify-between gap-3">
+            <div data-ios-diary-water-summary>
+              <h2 id="water-heading" className="font-semibold">{et("water")}</h2>
+              <p data-ios-diary-water-metric className="text-sm text-muted-foreground">
+                <bdi>{hydration ? `${hydration.totalMl} ml` : unavailable}</bdi>
+                {targetWater === null ? null : <span data-ios-diary-water-target> / <bdi>{targetWater} ml</bdi></span>}
+              </p>
+            </div>
+            <div data-ios-diary-water-actions className="flex gap-2">
+              <button type="button" disabled={waterPending} onClick={() => void addWater(250)} className="min-h-11 rounded-xl border border-border px-3 text-sm font-medium">+250 ml</button>
+              <button type="button" disabled={waterPending} onClick={() => void addWater(500)} className="min-h-11 rounded-xl border border-border px-3 text-sm font-medium">+500 ml</button>
+            </div>
+          </div>
+          <IosDiaryBar value={hydration?.totalMl ?? null} goal={targetWater} />
+        </section>
 
         {planned.length ? <section className="border-b border-border py-5" aria-labelledby="planned-heading"><h2 id="planned-heading" className="font-semibold">{copy.planned}</h2><p className="mt-1 text-sm text-muted-foreground">{copy.plannedDescription}</p><div className="mt-3 divide-y divide-border">{planned.map((item) => <div key={item.id} className="flex min-h-14 items-center gap-3 py-2"><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium"><bdi dir="auto">{item.name}</bdi></p><p className="text-xs text-muted-foreground">{mealLabel(item.mealType)} · {item.status.replace("_", " ")}</p></div>{item.status === "planned" ? <button type="button" disabled={planPending === item.id} onClick={() => void markEaten(item.id)} className="min-h-11 rounded-xl border border-border px-3 text-sm font-medium">{et("markEaten")}</button> : null}</div>)}</div></section> : null}
 

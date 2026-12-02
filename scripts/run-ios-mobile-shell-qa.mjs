@@ -73,6 +73,45 @@ export async function assertCompactTrainingHero(page, heroSelector, disclosureSe
   return metrics;
 }
 
+// The reference places the hydration metric and progress before its two
+// equally weighted actions. Preserve the actual millilitre log operations.
+export async function assertIosDiaryHydration(page) {
+  const section = page.locator('[aria-labelledby="water-heading"]');
+  await section.locator("[data-ios-diary-bar]").waitFor();
+  const metrics = await section.evaluate(root => {
+    const buttons = [...root.querySelectorAll("button")];
+    const bar = root.querySelector("[data-ios-diary-bar]");
+    const heading = root.querySelector("h2");
+    const box = root.getBoundingClientRect();
+    const rects = buttons.map(button => button.getBoundingClientRect());
+    return {
+      count: buttons.length,
+      buttons: rects.map(rect => ({ x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right })),
+      barBottom: bar.getBoundingClientRect().bottom,
+      rootWidth: box.width,
+      rootLeft: box.left,
+      rootRight: box.right,
+      metricSize: parseFloat(getComputedStyle(heading.nextElementSibling).fontSize),
+      rootFontSize: parseFloat(getComputedStyle(document.documentElement).fontSize),
+      scrollWidth: root.scrollWidth,
+      clientWidth: root.clientWidth,
+    };
+  });
+  assert.equal(metrics.count, 2, "retain both water log actions");
+  assert.ok(metrics.metricSize >= 24, "water amount is the focal metric");
+  for (const button of metrics.buttons) {
+    assert.ok(button.y >= metrics.barBottom + 6, "progress precedes both actions");
+    assert.ok(button.height >= 44 && button.width >= 44, "hydration touch target");
+    assert.ok(button.x >= metrics.rootLeft - 1 && button.right <= metrics.rootRight + 1, "hydration action fits card");
+  }
+  assert.ok(Math.abs(metrics.buttons[0].width - metrics.buttons[1].width) <= 1, "equal-width hydration actions");
+  if (metrics.rootFontSize >= 30 && metrics.rootWidth <= 360) {
+    assert.ok(metrics.buttons[1].y >= metrics.buttons[0].y + metrics.buttons[0].height + 6, "stack hydration controls at large text sizes");
+  }
+  assert.ok(metrics.scrollWidth <= metrics.clientWidth + 1, "hydration card reflows");
+  return metrics;
+}
+
 async function assertHeroIntroContrast(page, heroSelector, introSelector) {
   const values = await page.locator(heroSelector).evaluate((hero, introSelector) => {
     const canvas = document.createElement("canvas");
@@ -560,6 +599,7 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
       await assertDomOrder(page, title, manager, scene.ios, "saved-meal utility reading order");
       if (route === "/calories" && scene.ios) {
         await page.locator("#actual-heading").waitFor();
+        await assertIosDiaryHydration(page);
         await assertDomOrder(page, "#actual-heading", manager, true, "energy must precede utility");
         const box = await page.locator("[data-ios-diary-add]").boundingBox();
         assert.ok(box && box.height >= 52, "diary primary action below 52px");

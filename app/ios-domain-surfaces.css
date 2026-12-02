@@ -354,9 +354,62 @@
     padding-inline-start: 0;
     border-inline-start: 0;
   }
+  /* Reference hydration summary: amount, target, progress, then actions.
+     The progress decoration is aria-hidden and the real actions retain DOM order. */
+  html[data-plaivra-presentation="ios"] [data-ios-route="/calories"] [aria-labelledby="water-heading"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-water-layout] {
+    display: contents;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-water-summary] {
+    order: 0;
+    min-width: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-water-metric] {
+    margin-block-start: 5px;
+    font-size: 1.75rem;
+    line-height: 1.15;
+    font-weight: 700;
+    color: hsl(var(--foreground));
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-water-target] {
+    display: block;
+    margin-block-start: 4px;
+    font-size: .875rem;
+    line-height: 1.45;
+    font-weight: 400;
+    color: hsl(var(--muted-foreground));
+  }
   html[data-plaivra-presentation="ios"] [data-ios-route="/calories"] [aria-labelledby="water-heading"] [data-ios-diary-bar] {
-    margin-block-start: 14px;
+    order: 1;
+    margin-block-start: 0;
     height: 7px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-water-actions] {
+    order: 2;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+    gap: 8px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-water-actions] button {
+    min-height: 44px;
+    min-width: 0;
+    border-radius: var(--ios-glass-radius);
+    border-color: transparent;
+    background: var(--primary-soft);
+    color: hsl(var(--foreground));
+    padding: 8px;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-water-actions] button:disabled {
+    opacity: .6;
   }
   html[data-plaivra-presentation="ios"].large-text [data-ios-diary-ring] {
     display: none;
