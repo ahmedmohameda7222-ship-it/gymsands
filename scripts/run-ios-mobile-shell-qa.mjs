@@ -46,6 +46,33 @@ async function captureSettledRoute(page, evidenceDir, name, { top = false } = {}
   }, null, 2));
 }
 
+// Compare the actual rendered hero to the approved HTML's compact editorial
+// surface. Real workout details remain accessible and the action remains 52px.
+export async function assertCompactTrainingHero(page, heroSelector, disclosureSelector, actionSelector) {
+  const metrics = await page.locator(heroSelector).evaluate((hero, selectors) => {
+    const disclosure = hero.querySelector(selectors.disclosure + " button");
+    const action = hero.querySelector(selectors.action);
+    const style = getComputedStyle(hero);
+    const a = action.getBoundingClientRect();
+    const d = disclosure.getBoundingClientRect();
+    return {
+      gradient: style.backgroundImage,
+      disclosureMinHeight: parseFloat(getComputedStyle(disclosure).minHeight),
+      disclosureHeight: d.height,
+      actionHeight: a.height,
+      gap: d.top - a.bottom,
+      width: hero.clientWidth,
+      scrollWidth: hero.scrollWidth,
+    };
+  }, { disclosure: disclosureSelector, action: actionSelector });
+  assert.match(metrics.gradient, /linear-gradient/, "use the approved Olive editorial gradient");
+  assert.equal(metrics.disclosureMinHeight, 44, "compact exercise detail control retains a 44px minimum");
+  assert.ok(metrics.disclosureHeight >= 44 && metrics.actionHeight >= 52, "preserve accessible targets");
+  assert.ok(metrics.gap >= -1 && metrics.gap <= 10, "exercise disclosure stays close to the primary action: " + JSON.stringify(metrics));
+  assert.ok(metrics.scrollWidth <= metrics.width + 1, "no hero content overflow");
+  return metrics;
+}
+
 async function assertHeroIntroContrast(page, heroSelector, introSelector) {
   const values = await page.locator(heroSelector).evaluate((hero, introSelector) => {
     const canvas = document.createElement("canvas");
@@ -59,12 +86,13 @@ async function assertHeroIntroContrast(page, heroSelector, introSelector) {
       return channels.map(n => n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4)
         .reduce((sum, n, index) => sum + n * [.2126, .7152, .0722][index], 0);
     };
-    const background = luminance(getComputedStyle(hero).backgroundColor);
+    const heroStyle = getComputedStyle(hero);
+    const backgrounds = [heroStyle.backgroundColor, ...(heroStyle.backgroundImage.match(/rgba?\([^)]*\)/g) || [])].map(luminance);
     return Array.from(hero.querySelector(introSelector).querySelectorAll(".text-muted-foreground, p.text-primary"))
       .filter(node => node.getBoundingClientRect().width > 0 && node.getBoundingClientRect().height > 0 && node.textContent.trim())
       .map(node => {
         const foreground = luminance(getComputedStyle(node).color);
-        return { label: node.textContent.trim(), ratio: (Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05) };
+        return { label: node.textContent.trim(), ratio: Math.min(...backgrounds.map(background => (Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05))) };
       });
   }, introSelector);
   assert.ok(values.length > 0, "hero has visible intro text to check");
@@ -480,6 +508,7 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
       await assertDomOrder(page, week, secondary, scene.ios, "weekly plan before secondary creation actions");
       if (scene.ios) {
         await assertHeroIntroContrast(page, "[data-train-today-card][data-ios-train-has-workout=true]", "[data-ios-train-hero-intro]");
+        await assertCompactTrainingHero(page, "[data-train-today-card][data-ios-train-has-workout=true]", "[data-ios-train-preview-disclosure]", "[data-ios-train-hero-actions] a");
         const navTop = (await page.locator("[data-ios-mobile-nav]").boundingBox())?.y;
         const weekTop = (await page.locator(week).boundingBox())?.y;
         assert.ok(navTop !== undefined && weekTop !== undefined && weekTop < navTop, "weekly plan must begin above floating navigation");
@@ -660,6 +689,7 @@ export async function runIosMobileShellQa({ browser, createContext, baseUrl, evi
         const hero = page.locator("[data-ios-today-workout]");
         assert.equal(await hero.getAttribute("data-workout-state"), "scheduled");
         await assertHeroIntroContrast(page, "[data-ios-today-workout]", "[data-ios-workout-intro]");
+        await assertCompactTrainingHero(page, "[data-ios-today-workout]", "[data-ios-today-preview-disclosure]", "[data-ios-workout-action]");
         assert.ok((await hero.locator("[data-ios-workout-name]").innerText()).trim().length > 0);
         const start = hero.locator("[data-ios-workout-action]");
         assert.ok((await start.getAttribute("href"))?.startsWith("/workouts/session/day/"));

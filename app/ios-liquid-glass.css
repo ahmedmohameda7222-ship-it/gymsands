@@ -390,6 +390,54 @@
   html[data-plaivra-presentation="ios"] [data-ios-workout-preview] {
     overflow-wrap: anywhere;
   }
+
+  /* Approved HTML editorial hero: Olive only. Keep real exercise details
+     directly after the primary action, with accessible touch targets. */
+  html[data-plaivra-presentation="ios"] :is(
+    [data-ios-today-workout][data-workout-state="scheduled"],
+    [data-ios-today-workout][data-workout-state="active"],
+    [data-ios-today-workout][data-workout-state="completed"],
+    [data-train-today-card][data-ios-train-has-workout="true"]
+  ) {
+    background-image: linear-gradient(120deg, #e7ecdc 0%, #dce4cb 100%);
+  }
+  html.dark[data-plaivra-presentation="ios"] :is(
+    [data-ios-today-workout][data-workout-state="scheduled"],
+    [data-ios-today-workout][data-workout-state="active"],
+    [data-ios-today-workout][data-workout-state="completed"],
+    [data-train-today-card][data-ios-train-has-workout="true"]
+  ) {
+    background-image: linear-gradient(125deg, #2c3827, #39442e);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-workout] > :first-child {
+    padding: 18px 18px 8px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-workout] > :last-child {
+    padding: 0 18px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-today-workout] > :last-child > * {
+    margin-block: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-train-today-card][data-ios-train-has-workout="true"] > div {
+    padding: 18px 18px 10px;
+  }
+  html[data-plaivra-presentation="ios"] [data-train-today-card][data-ios-train-has-workout="true"] > div > .grid {
+    gap: 8px;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-today-preview-disclosure], [data-ios-train-preview-disclosure]) > div > div:first-child {
+    min-height: 44px;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-today-preview-disclosure], [data-ios-train-preview-disclosure]) button[aria-expanded] {
+    min-height: 44px;
+    padding: 8px 0;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   html[data-plaivra-presentation="ios"] [data-ios-workout-action] {
     width: 100%;
     min-height: var(--ios-primary-height);
@@ -535,7 +583,7 @@
 /* Task 05: Train, plan review and plan editing. Existing schedule and execution state are authoritative. */
 @media (max-width: 1023px) {
   html[data-plaivra-presentation="ios"] [data-train-today-card][data-ios-train-has-workout="true"] {
-    background: var(--primary-soft);
+    background-color: var(--primary-soft);
     border-color: transparent;
     border-radius: var(--ios-hero-radius);
   }

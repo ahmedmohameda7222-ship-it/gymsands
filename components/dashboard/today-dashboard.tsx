@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   Dumbbell,
+  Play,
   ShoppingCart,
   Utensils,
 } from "lucide-react";
@@ -769,6 +770,7 @@ export function TodayDashboard() {
   const workoutAction = workout?.actionHref ? (
     <Button key="workout-action" data-ios-workout-action asChild variant="outline" className="min-h-11">
       <Link href={workout.actionHref}>
+        {iosMobile ? workout.state === "completed" ? <Check className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" /> : null}
         {workout.state === "active"
           ? copy.resumeWorkout
           : workout.state === "completed"
