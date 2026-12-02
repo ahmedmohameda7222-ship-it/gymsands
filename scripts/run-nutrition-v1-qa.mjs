@@ -232,29 +232,8 @@ async function fulfillJson(route, body, status = 200, fixture = "nutrition-v1") 
   await route.fulfill({ status, contentType: "application/json", headers: { "x-plaivra-qa-fixture": fixture }, body: JSON.stringify(body) });
 }
 
-async function createContext(browser, item) {
-  const browserLocale = item.language === "ar" ? "ar-EG" : item.language === "de" ? "de-DE" : "en-GB";
-  const context = await browser.newContext({ viewport: { width: item.viewport.width, height: item.viewport.height }, reducedMotion: "reduce", colorScheme: "light", locale: browserLocale });
-  const mealPlanQueue = mealPlanOfflineQueueFixture(item);
-  await context.addInitScript(({ direction, language, largeText, offline, recipeId, cooking, mealPlanQueue, mockAuthUserId, mealPlanWeekStart }) => {
-    try { localStorage.setItem("plaivra.language.v1", language); } catch { /* origin may not be available yet */ }
-    const applyDocumentPreferences = () => {
-      if (!document.documentElement) return false;
-      document.documentElement.dir = direction;
-      document.documentElement.lang = language;
-      if (largeText) document.documentElement.style.fontSize = "125%";
-      return true;
-    };
-    if (!applyDocumentPreferences()) document.addEventListener("DOMContentLoaded", applyDocumentPreferences, { once: true });
-    if (offline) Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
-    if (mealPlanQueue) {
-      try { localStorage.setItem(`plaivra:nutrition-v1:meal-plan:queue:${mockAuthUserId}:${mealPlanWeekStart}`, JSON.stringify(mealPlanQueue)); } catch { /* origin not available yet */ }
-    }
-    if (cooking) {
-      try { localStorage.setItem(`plaivra:nutrition:cooking:${mockAuthUserId}:${recipeId}:active`, JSON.stringify(cooking)); } catch { /* origin not available yet */ }
-    }
-  }, { direction: item.direction, language: item.language, largeText: item.largeText, offline: item.offline, recipeId: RECIPE_ID, cooking: item.route.includes("/cook") ? cookingFixture(item) : null, mealPlanQueue, mockAuthUserId: MOCK_AUTH_USER_ID, mealPlanWeekStart: MEAL_PLAN_QA_WEEK_START });
-
+// Reuse the canonical nutrition API fixtures for cross-domain browser QA.
+export async function installNutritionV1ApiFixtures(context, item) {
   await context.route("**/api/billing/entitlements", (route) => fulfillJson(route, { entitlements: [] }, 200, "empty-entitlements-v1"));
   await context.route("**/api/food/open-food-facts**", async (route) => {
     if (item.name === "food-library-mobile-barcode-fallback") {
@@ -311,6 +290,10 @@ async function createContext(browser, item) {
       await fulfillJson(route, { ok: true, revision: 4 }, 200, `nutrition-${item.name}`);
       return;
     }
+    if (pathname === "/api/nutrition/v1/saved-meals" && method === "GET") {
+      await fulfillJson(route, { savedMeals: [] }, 200, `nutrition-${item.name}`);
+      return;
+    }
     if (pathname === "/api/nutrition/v1/recipes" && method === "GET" && url.searchParams.get("deleted") === "true") {
       await fulfillJson(route, { recipes: [{ id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", name: item.language === "ar" ? "شوربة عدس" : "Deleted lentil soup", cover_path: null, deleted_at: "2026-08-20T08:00:00.000Z", purge_after: "2026-09-19T08:00:00.000Z" }] }, 200, `nutrition-${item.name}`);
       return;
@@ -337,6 +320,32 @@ async function createContext(browser, item) {
     }
     await fulfillJson(route, { ok: true }, 200, `nutrition-${item.name}`);
   });
+}
+
+async function createContext(browser, item) {
+  const browserLocale = item.language === "ar" ? "ar-EG" : item.language === "de" ? "de-DE" : "en-GB";
+  const context = await browser.newContext({ viewport: { width: item.viewport.width, height: item.viewport.height }, reducedMotion: "reduce", colorScheme: "light", locale: browserLocale });
+  const mealPlanQueue = mealPlanOfflineQueueFixture(item);
+  await context.addInitScript(({ direction, language, largeText, offline, recipeId, cooking, mealPlanQueue, mockAuthUserId, mealPlanWeekStart }) => {
+    try { localStorage.setItem("plaivra.language.v1", language); } catch { /* origin may not be available yet */ }
+    const applyDocumentPreferences = () => {
+      if (!document.documentElement) return false;
+      document.documentElement.dir = direction;
+      document.documentElement.lang = language;
+      if (largeText) document.documentElement.style.fontSize = "125%";
+      return true;
+    };
+    if (!applyDocumentPreferences()) document.addEventListener("DOMContentLoaded", applyDocumentPreferences, { once: true });
+    if (offline) Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
+    if (mealPlanQueue) {
+      try { localStorage.setItem(`plaivra:nutrition-v1:meal-plan:queue:${mockAuthUserId}:${mealPlanWeekStart}`, JSON.stringify(mealPlanQueue)); } catch { /* origin not available yet */ }
+    }
+    if (cooking) {
+      try { localStorage.setItem(`plaivra:nutrition:cooking:${mockAuthUserId}:${recipeId}:active`, JSON.stringify(cooking)); } catch { /* origin not available yet */ }
+    }
+  }, { direction: item.direction, language: item.language, largeText: item.largeText, offline: item.offline, recipeId: RECIPE_ID, cooking: item.route.includes("/cook") ? cookingFixture(item) : null, mealPlanQueue, mockAuthUserId: MOCK_AUTH_USER_ID, mealPlanWeekStart: MEAL_PLAN_QA_WEEK_START });
+
+  await installNutritionV1ApiFixtures(context, item);
   await context.route(/^https:\/\/[^/]+\.supabase\.co\//, async (route) => {
     const method = route.request().method();
     let body = [];
@@ -483,7 +492,19 @@ async function collectMetrics(page) {
       const rect = target.getBoundingClientRect();
       return rect.width < 44 || rect.height < 44 ? [{ tag: element.tagName.toLowerCase(), text: String(element.textContent || element.getAttribute("aria-label") || "").trim().slice(0, 80), width: Math.round(rect.width), height: Math.round(rect.height) }] : [];
     });
-    return { horizontalOverflowPx: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth), unnamedInteractiveElements, compactInteractiveTargets: compact.length, compactTargetDetails: compact.slice(0, 16), interactiveElements: interactive.length, h1: document.querySelector("h1")?.textContent?.trim() || null, direction: document.documentElement.dir || getComputedStyle(document.documentElement).direction, htmlLanguage: document.documentElement.lang || null, bodyText: String(document.body?.innerText || "").slice(0, 12000) };
+    // Native select labels are not included in body.innerText by WebKit.
+    // Audit visible controls and their actual selections instead.
+    const shoppingStateControls = interactive.filter(element =>
+      element instanceof HTMLSelectElement && element.closest("section[aria-labelledby='derived-shopping'], section[aria-labelledby='manual-shopping']")
+    ).map(element => ({
+      name: element.getAttribute("aria-label"),
+      section: element.closest("section").getAttribute("aria-labelledby"),
+      value: element.value,
+      selectedLabel: element.selectedOptions[0]?.label ?? null,
+      disabled: element.matches(":disabled"),
+      options: Array.from(element.options, option => ({ value: option.value, label: option.label, disabled: option.matches(":disabled") }))
+    }));
+    return { shoppingStateControls, horizontalOverflowPx: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth), unnamedInteractiveElements, compactInteractiveTargets: compact.length, compactTargetDetails: compact.slice(0, 16), interactiveElements: interactive.length, h1: document.querySelector("h1")?.textContent?.trim() || null, direction: document.documentElement.dir || getComputedStyle(document.documentElement).direction, htmlLanguage: document.documentElement.lang || null, bodyText: String(document.body?.innerText || "").slice(0, 12000) };
   });
 }
 
@@ -502,11 +523,32 @@ function requiredEvidence(item) {
   return [];
 }
 
-function localizedAssertions(item, metrics) {
+export function localizedAssertions(item, metrics) {
   const failures = [];
   const body = metrics.bodyText || "";
   if (/Please sign in before using (?:Meal Plan|My Recipes)\./i.test(body)) failures.push("rendered authenticated state fell back to sign-in error");
-  if (item.name === "shopping-list-three-states") for (const text of ["Needed", "Purchased", "Don't need"]) if (!body.includes(text)) failures.push(`missing Shopping state evidence: ${text}`);
+  if (item.name === "shopping-list-three-states") {
+    const expected = [
+      { name: "Shopping state for Chicken breast", section: "derived-shopping", value: "Needed" },
+      { name: "Shopping state for Sparkling water", section: "manual-shopping", value: "Purchased" },
+      { name: "Shopping state for Napkins", section: "manual-shopping", value: "Don't need" }
+    ];
+    const controls = metrics.shoppingStateControls ?? [];
+    const choices = ["Needed", "Purchased", "Don't need"];
+    if (controls.length !== expected.length) failures.push(`expected 3 visible Shopping state controls, received ${controls.length}`);
+    for (const { name, section, value } of expected) {
+      const matches = controls.filter(control => control.name === name && control.section === section);
+      if (matches.length !== 1) {
+        failures.push(`expected one Shopping state control: ${name} in ${section}`);
+        continue;
+      }
+      const control = matches[0];
+      if (control.disabled || control.value !== value || control.selectedLabel !== value) failures.push(`incorrect or disabled Shopping state selection: ${name}, expected ${value}`);
+      if (control.options.length !== choices.length || choices.some(choice =>
+        control.options.filter(option => option.value === choice && option.label === choice && !option.disabled).length !== 1
+      )) failures.push(`incorrect Shopping state choices: ${name}`);
+    }
+  }
   if (item.name === "meal-plan-offline-conflict-partial-estimated") for (const text of ["Waiting to sync", "Needs attention", "Conflict", "Partial", "Estimated"]) if (!body.includes(text)) failures.push(`missing offline Meal Plan evidence: ${text}`);
   for (const text of requiredEvidence(item)) if (!renderedTextContains(body, text)) failures.push(`missing rendered state evidence: ${text}`);
   if (item.language !== "ar") return failures;

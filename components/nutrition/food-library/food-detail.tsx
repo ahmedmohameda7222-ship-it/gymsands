@@ -1,5 +1,7 @@
 "use client";
 
+import { NutritionModalSurface } from "@/components/nutrition/nutrition-modal-surface";
+
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, Minus, Plus, ShieldCheck, Star } from "lucide-react";
@@ -121,8 +123,7 @@ export function FoodDetail({ food, initialAdd = false, onClose, onFavorite, onCo
     : null;
 
   return (
-    <div dir={dir} className="fixed inset-0 z-50 flex justify-end bg-black/25" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <aside role="dialog" aria-modal="true" aria-label={nt("foodDetails", { name: food.name })} className="h-full w-full max-w-[480px] overflow-y-auto border-s border-border bg-background p-5 shadow-xl">
+    <NutritionModalSurface dir={dir} label={nt("foodDetails", { name: food.name })} onClose={onClose} kind="drawer" legacyDialogAt="panel" panelTag="aside" dismissOnBackdrop outerClassName="fixed inset-0 z-50 flex justify-end bg-black/25" panelClassName="h-full w-full max-w-[480px] overflow-y-auto border-s border-border bg-background p-5 shadow-xl">
         <header className="flex min-h-11 items-center justify-between gap-2 border-b border-border/70 pb-3">
           <button type="button" onClick={onClose} className="inline-flex min-h-11 items-center gap-1 rounded-xl pe-2 text-sm font-medium hover:bg-muted" aria-label={nt("closeFoodDetails")}><ChevronLeft className="h-5 w-5 rtl:rotate-180" /><span>{nt("foodLibrary")}</span></button>
           <div className="flex items-center gap-1">
@@ -152,7 +153,6 @@ export function FoodDetail({ food, initialAdd = false, onClose, onFavorite, onCo
         <section className="mt-7 border-t border-border/70 pt-5" aria-label={nt("foodManagement")}>
           {food.source === "catalog" ? <button type="button" onClick={() => onCorrect?.(food)} className="min-h-11 rounded-xl border border-border px-4 text-sm font-medium hover:bg-muted">{nt("correctForMe")}</button> : <div className="flex flex-wrap gap-2"><button type="button" onClick={() => onEdit?.(food)} className="min-h-11 rounded-xl border border-border px-4 text-sm font-medium hover:bg-muted">{nt("editFood")}</button><button type="button" onClick={() => onDelete?.(food)} className="min-h-11 rounded-xl px-4 text-sm font-medium text-destructive hover:bg-destructive/10">{nt("deleteFood")}</button></div>}
         </section>
-      </aside>
-    </div>
+    </NutritionModalSurface>
   );
 }

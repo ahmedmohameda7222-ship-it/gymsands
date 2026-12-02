@@ -364,6 +364,116 @@ afterEach(async () => {
 });
 
 describe("Today projection request authority", () => {
+  it("uses the iOS plan-first reading order without reloading the projection", async () => {
+    const rootElement = document.documentElement;
+    const previous = rootElement.dataset.plaivraPresentation;
+    const media = {
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    };
+    vi.stubGlobal("matchMedia", () => media);
+    rootElement.dataset.plaivraPresentation = "ios";
+    try {
+      await renderDashboard();
+      const plan = container?.querySelector('[aria-labelledby="today-plan"]');
+      const progress = container?.querySelector("[data-progress]");
+      expect(plan).toBeTruthy();
+      expect(progress).toBeTruthy();
+      expect(plan!.compareDocumentPosition(progress!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(mocks.getProjection).toHaveBeenCalledOnce();
+      expect(button("Done")).toBeDefined();
+      await renderDashboard();
+      expect(mocks.getProjection).toHaveBeenCalledOnce();
+    } finally {
+      if (previous === undefined) delete rootElement.dataset.plaivraPresentation;
+      else rootElement.dataset.plaivraPresentation = previous;
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    ["scheduled", "/my-workout/session/qa-day", "Start workout"],
+    ["active", "/my-workout/session/qa-day?session=qa-session", "Resume workout"],
+    ["completed", "/workout-history/qa-session", "View completed workout"],
+  ] as const)("prioritizes the %s workout action and keeps exercise details recoverable on iOS", async (state, href, label) => {
+    const element = document.documentElement;
+    const previous = element.dataset.plaivraPresentation;
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    element.dataset.plaivraPresentation = "ios";
+    const fixture = populatedFixture();
+    if (fixture.workout.state !== "loaded") throw new Error("Missing workout fixture");
+    fixture.workout.value = {
+      ...fixture.workout.value,
+      hasPlan: true, planId: "qa-plan", dayId: "qa-day", dayName: "Upper body",
+      sessionDurationMinutes: 55, exerciseCount: 2, state, actionHref: href,
+      activeSessionId: state === "active" ? "qa-session" : null,
+      completedSessionId: state === "completed" ? "qa-session" : null,
+      previewExercises: [
+        { id: "qa-a", name: "Bench press", sets: 4, reps: "6-8" },
+        { id: "qa-b", name: "Lat pulldown", sets: 3, reps: "8-10" },
+      ],
+    };
+    mocks.getProjection.mockResolvedValue(fixture);
+    try {
+      await renderDashboard();
+      const action = Array.from(container!.querySelectorAll("a")).find(node => node.getAttribute("href") === href);
+      const preview = container!.querySelector("[data-ios-workout-preview]");
+      expect(action?.textContent).toBe(label);
+      expect(preview?.textContent).toContain("4 × 6-8 Bench press");
+      expect(preview?.textContent).toContain("3 × 8-10 Lat pulldown");
+      expect(action!.compareDocumentPosition(preview!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const disclosure = container!.querySelector("[data-ios-today-preview-disclosure] button");
+      expect(disclosure?.getAttribute("aria-expanded")).toBe("false");
+      const panel = container!.querySelector("[data-ios-today-preview-disclosure] [role=region]");
+      expect(panel?.hasAttribute("hidden")).toBe(true);
+      await act(async () => (disclosure as HTMLButtonElement).click());
+      expect(disclosure?.getAttribute("aria-expanded")).toBe("true");
+      expect(panel?.hasAttribute("hidden")).toBe(false);
+      await act(async () => (disclosure as HTMLButtonElement).click());
+      expect(panel?.hasAttribute("hidden")).toBe(true);
+      expect(mocks.getProjection).toHaveBeenCalledOnce();
+    } finally {
+      if (previous === undefined) delete element.dataset.plaivraPresentation;
+      else element.dataset.plaivraPresentation = previous;
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("retains inline workout detail when no actionable workout link exists", async () => {
+    const fixture = populatedFixture();
+    if (fixture.workout.state !== "loaded") throw new Error("Missing workout fixture");
+    fixture.workout.value = {
+      ...fixture.workout.value, dayId: "qa-day", dayName: "Skipped workout",
+      state: "skipped", actionHref: null, exerciseCount: 1,
+      previewExercises: [{ id: "qa-a", name: "Bench press", sets: 3, reps: "8" }],
+    };
+    const element = document.documentElement;
+    const previous = element.dataset.plaivraPresentation;
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    element.dataset.plaivraPresentation = "ios";
+    mocks.getProjection.mockResolvedValue(fixture);
+    try {
+      await renderDashboard();
+      expect(container!.querySelector("[data-ios-workout-preview]")?.textContent).toContain("Bench press");
+      expect(container!.querySelector("[data-ios-today-preview-disclosure]")).toBeNull();
+      expect(mocks.getProjection).toHaveBeenCalledOnce();
+    } finally {
+      if (previous === undefined) delete element.dataset.plaivraPresentation;
+      else element.dataset.plaivraPresentation = previous;
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("retains progress-first order on the legacy web layout", async () => {
+    await renderDashboard();
+    const plan = container?.querySelector('[aria-labelledby="today-plan"]');
+    const progress = container?.querySelector("[data-progress]");
+    expect(plan).toBeTruthy();
+    expect(progress).toBeTruthy();
+    expect(progress!.compareDocumentPosition(plan!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("performs one initial request and zero for rerender, token refresh, prompt publication, and shopping expansion", async () => {
     await renderDashboard();
     expect(mocks.getProjection).toHaveBeenCalledOnce();

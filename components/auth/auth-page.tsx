@@ -13,7 +13,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const copy = getPublicCopy(language);
 
   return (
-    <main id="main-content" className="premium-page-bg relative grid min-h-screen lg:grid-cols-[0.9fr_1.1fr]">
+    <main id="main-content" data-ios-auth className="premium-page-bg relative grid min-h-screen lg:grid-cols-[0.9fr_1.1fr]">
       <div className="absolute end-4 top-4 z-20 sm:end-6 sm:top-6">
         <LanguageSwitcher />
       </div>

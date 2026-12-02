@@ -1,5 +1,7 @@
 "use client";
 
+import { NutritionModalSurface } from "@/components/nutrition/nutrition-modal-surface";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, X } from "lucide-react";
 
@@ -247,8 +249,7 @@ export function CustomFoodWorkspace({ mode, food = null, onClose, onSaved }: Pro
   }
 
   return (
-    <div dir={dir} className="fixed inset-0 z-[60] flex justify-end bg-black/25" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section role="dialog" aria-modal="true" aria-label={title} className="h-full w-full max-w-[480px] overflow-y-auto border-s border-border bg-background p-5 shadow-xl">
+    <NutritionModalSurface dir={dir} label={title} onClose={onClose} kind="drawer" legacyDialogAt="panel" panelTag="section" dismissOnBackdrop outerClassName="fixed inset-0 z-[60] flex justify-end bg-black/25" panelClassName="h-full w-full max-w-[480px] overflow-y-auto border-s border-border bg-background p-5 shadow-xl">
         <header className="grid grid-cols-[44px_1fr_44px] items-center gap-2 border-b border-border/70 pb-4">
           <button type="button" className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-muted" onClick={onClose} aria-label={nt("close")}><X className="h-5 w-5" /></button>
           <div className="min-w-0 text-center"><h2 className="truncate text-lg font-semibold">{title}</h2>{effectiveMode === "correction" && targetName ? <p className="mt-1 truncate text-xs text-muted-foreground"><bdi dir="auto">{targetName}</bdi></p> : null}</div>
@@ -276,7 +277,6 @@ export function CustomFoodWorkspace({ mode, food = null, onClose, onSaved }: Pro
 
           {effectiveMode === "edit" && food?.source === "my_food" ? <div className="border-t border-border/70 pt-5">{confirmDelete ? <div className="rounded-xl border border-destructive/30 p-4"><p className="text-sm">{nt("deleteFoodConfirmation")}</p><div className="mt-3 flex gap-2"><button type="button" disabled={pending} onClick={() => void removeFood()} className="min-h-11 rounded-xl bg-destructive px-4 text-sm font-semibold text-destructive-foreground">{nt("deleteFood")}</button><button type="button" onClick={() => setConfirmDelete(false)} className="min-h-11 rounded-xl border border-border px-4 text-sm font-medium">{nt("cancel")}</button></div></div> : <button type="button" onClick={() => setConfirmDelete(true)} className="min-h-11 rounded-xl px-3 text-sm font-medium text-destructive hover:bg-destructive/10">{nt("deleteFood")}</button>}</div> : null}
         </form> : null}
-      </section>
-    </div>
+    </NutritionModalSurface>
   );
 }

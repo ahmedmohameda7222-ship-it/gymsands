@@ -13,7 +13,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -205,9 +204,9 @@ export function ConsentCompletionClient() {
 
   if (isChecking || authLoading) {
     return (
-      <main className="premium-page-bg flex min-h-screen items-center justify-center px-4">
-        <div className="flex flex-col items-center gap-3 text-muted-foreground">
-          <Loader2 className="h-6 w-6 animate-spin" />
+      <main data-ios-auth-flow="consent" data-ios-auth-state="loading" className="premium-page-bg flex min-h-screen items-center justify-center px-4">
+        <div role="status" className="flex flex-col items-center gap-3 text-muted-foreground">
+          <Loader2 aria-hidden="true" className="h-6 w-6 animate-spin" />
           <p className="text-sm">Loading...</p>
         </div>
       </main>
@@ -215,14 +214,14 @@ export function ConsentCompletionClient() {
   }
 
   return (
-    <main className="premium-page-bg flex min-h-screen items-center justify-center px-4 pb-8 pt-24">
+    <main id="main-content" data-ios-auth-flow="consent" data-ios-auth-state="ready" className="premium-page-bg flex min-h-screen items-center justify-center px-4 pb-8 pt-24">
       <Card className="w-full max-w-md rounded-[24px]">
         <CardHeader>
-          <CardTitle>
+          <h1 data-ios-auth-heading className="text-[15px] font-bold leading-5 tracking-[-0.015em] sm:text-base">
             {language === "ar"
               ? "أكمل موافقاتك"
               : "Complete your agreements"}
-          </CardTitle>
+          </h1>
           <CardDescription>
             {language === "ar"
               ? "قبل المتابعة إلى Plaivra، يُرجى مراجعة الموافقات المطلوبة أدناه."
@@ -253,7 +252,7 @@ export function ConsentCompletionClient() {
               for the initial launch.
             </p>
           </div>
-          <fieldset className="space-y-3 rounded-2xl border border-border/70 p-4">
+          <fieldset data-ios-consent-list className="space-y-3 rounded-2xl border border-border/70 p-4">
             <legend className="px-1 text-sm font-semibold">
               {copy.requiredAgreements}
             </legend>
@@ -378,7 +377,7 @@ function ConsentCheckbox({
   children: React.ReactNode;
 }) {
   return (
-    <label className="flex min-h-12 items-start gap-3 rounded-xl px-1 py-2 text-sm leading-5 text-muted-foreground">
+    <label data-ios-consent-row className="flex min-h-12 items-start gap-3 rounded-xl px-1 py-2 text-sm leading-5 text-muted-foreground">
       <input
         type="checkbox"
         checked={checked}

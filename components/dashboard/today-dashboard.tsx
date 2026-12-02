@@ -6,18 +6,21 @@ import {
   ChevronDown,
   ChevronUp,
   Dumbbell,
+  Play,
   ShoppingCart,
   Utensils,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuickChatGpt } from "@/components/ai/quick-chatgpt-provider";
 import { useAuth } from "@/components/auth/auth-provider";
 import { OpenAiBlossom } from "@/components/brand/openai-blossom";
+import { TrainingHeroArt } from "@/components/workouts/training-hero-art";
 import { TodayProgress } from "@/components/dashboard/today-progress";
 import { WellnessToday } from "@/components/dashboard/wellness-today";
 import { PageHeading } from "@/components/layout/page-heading";
 import { InlineFeedback } from "@/components/motion";
 import { Button } from "@/components/ui/button";
+import { Disclosure } from "@/components/ui/disclosure";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toaster";
 import type { QuickPromptContext } from "@/lib/ai/quick-prompts";
@@ -210,6 +213,17 @@ export function TodayDashboard() {
   const [pendingGroceryIds, setPendingGroceryIds] = useState<Set<string>>(new Set());
   const [feedback, setFeedback] = useState("");
   const [localHour] = useState(() => new Date().getHours());
+  const [iosMobile, setIosMobile] = useState(false);
+
+  // Presentation only; do not make platform part of the projection request key.
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia("(max-width: 1023px)");
+    const sync = () => setIosMobile(media.matches && document.documentElement.dataset.plaivraPresentation === "ios");
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
 
   useEffect(() => {
     accessTokenRef.current = session?.access_token ?? null;
@@ -708,23 +722,8 @@ export function TodayDashboard() {
         ? copy.unavailable
         : copy.loading;
 
-  return (
-    <div dir={dir} data-today-refreshing={isRefreshing || undefined}>
-      <PageHeading
-        title={`${copy.today}${profile?.full_name ? `, ${profile.full_name.split(" ")[0]}` : ""}`}
-        description={`${localizedDate} · ${headingWorkoutStatus}`}
-        action={
-          <Button
-            type="button"
-            className="min-h-12"
-            onClick={() => openPrompts()}
-          >
-            <OpenAiBlossom className="h-5 w-5" />
-            {copy.askChatGpt}
-          </Button>
-        }
-      />
-      <div className="space-y-4">
+  const progressSection = (
+    <Fragment key="today-progress">
         <TodayProgress
           totals={totals}
           foodLogCount={foodLogCount}
@@ -756,13 +755,46 @@ export function TodayDashboard() {
             </Button>
           </div>
         ) : null}
+    </Fragment>
+  );
+  const workoutPreview = workout?.dayId ? (
+    <div key="workout-preview" data-ios-workout-preview className="space-y-1">
+      {workout.previewExercises.map((exercise) => (
+        <p key={exercise.id} className="text-sm text-muted-foreground">
+          {exercise.sets ?? 1} × {exercise.reps ?? "?"}{" "}
+          {exercise.name}
+        </p>
+      ))}
+    </div>
+  ) : null;
+  const workoutAction = workout?.actionHref ? (
+    <Button key="workout-action" data-ios-workout-action asChild variant="outline" className="min-h-11">
+      <Link href={workout.actionHref}>
+        {iosMobile ? workout.state === "completed" ? <Check className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" /> : null}
+        {workout.state === "active"
+          ? copy.resumeWorkout
+          : workout.state === "completed"
+            ? copy.viewWorkout
+            : copy.startWorkout}
+      </Link>
+    </Button>
+  ) : null;
+  const prioritizeWorkoutAction = iosMobile && Boolean(workout?.actionHref);
+  const workoutDetails = prioritizeWorkoutAction && workout?.previewExercises.length ? (
+    <div key="workout-preview" data-ios-today-preview-disclosure>
+      <Disclosure title={copy.workoutExerciseDetails} className="border-0 bg-transparent" contentClassName="border-0 p-0">
+        {workoutPreview}
+      </Disclosure>
+    </div>
+  ) : workoutPreview;
 
-        <section aria-labelledby="today-plan">
+  const planSection = (
+        <section key="today-plan" data-ios-today-plan aria-labelledby="today-plan">
           <h2 id="today-plan" className="mb-2 text-base font-semibold">
             {copy.todayPlan}
           </h2>
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
+            <Card data-ios-today-workout data-workout-state={workoutState === "loaded" ? workout?.state ?? "none" : workoutState}>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
                   <Dumbbell className="h-5 w-5" />
@@ -782,8 +814,9 @@ export function TodayDashboard() {
                 ) : null}
                 {workoutState === "loaded" && workout?.dayId ? (
                   <>
-                    <div>
-                      <p className="font-semibold">{workout.dayName}</p>
+                    <div data-ios-workout-intro>
+                      <div>
+                      <p data-ios-workout-name className="font-semibold">{workout.dayName}</p>
                       <p className="text-sm text-muted-foreground">
                         {interpolateFocusedTodayCopy(copy.exercisesCount, {
                           count: workout.exerciseCount ?? 0,
@@ -794,29 +827,12 @@ export function TodayDashboard() {
                             })}`
                           : ""}
                       </p>
+                      </div>
+                      <TrainingHeroArt />
                     </div>
-                    <div className="space-y-1">
-                      {workout.previewExercises.map((exercise) => (
-                        <p
-                          key={exercise.id}
-                          className="text-sm text-muted-foreground"
-                        >
-                          {exercise.sets ?? 1} × {exercise.reps ?? "?"}{" "}
-                          {exercise.name}
-                        </p>
-                      ))}
-                    </div>
-                    {workout.actionHref ? (
-                      <Button asChild variant="outline" className="min-h-11">
-                        <Link href={workout.actionHref}>
-                          {workout.state === "active"
-                            ? copy.resumeWorkout
-                            : workout.state === "completed"
-                              ? copy.viewWorkout
-                              : copy.startWorkout}
-                        </Link>
-                      </Button>
-                    ) : null}
+                    {prioritizeWorkoutAction
+                      ? [workoutAction, workoutDetails]
+                      : [workoutDetails, workoutAction]}
                   </>
                 ) : null}
                 {workoutState === "loaded" && !workout?.dayId ? (
@@ -832,7 +848,7 @@ export function TodayDashboard() {
               </CardContent>
             </Card>
 
-            <Card>
+            <Card data-ios-today-meals>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
                   <Utensils className="h-5 w-5" />
@@ -852,7 +868,7 @@ export function TodayDashboard() {
                 ) : null}
                 {mealsState === "loaded" && relevantMeal ? (
                   <>
-                    <div>
+                    <div data-ios-meal-row>
                       <p className="font-semibold">
                         {mealTypeLabel(relevantMeal.mealSlotKey, copy)}:{" "}
                         {relevantMeal.name}
@@ -868,7 +884,7 @@ export function TodayDashboard() {
                         g {copy.protein}
                       </p>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div data-ios-meal-actions className="flex flex-wrap gap-2">
                       <Button
                         type="button"
                         onClick={() => void markMealDone(relevantMeal)}
@@ -905,13 +921,27 @@ export function TodayDashboard() {
                     </div>
                   </>
                 ) : null}
-                {mealsState === "loaded" && !relevantMeal ? (
+                {mealsState === "loaded" && !relevantMeal && (!iosMobile || meals.length === 0) ? (
                   <p className="text-sm text-muted-foreground">
                     {meals.some((item) => item.status === "skipped")
                       ? copy.skipped
                       : copy.noMealsPlanned}
                   </p>
                 ) : null}
+                {iosMobile && mealsState === "loaded" ? meals.filter((item) => item.id !== relevantMeal?.id).map((item) => (
+                  <div key={item.id} data-ios-meal-row data-ios-meal-secondary>
+                    <div className="min-w-0">
+                      <p className="font-semibold">{item.name}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {mealTypeLabel(item.mealSlotKey, copy)}
+                        {item.calories !== null ? ` · ${Math.round(item.calories)} kcal` : ""}
+                      </p>
+                    </div>
+                    <span className="text-xs text-muted-foreground">
+                      {item.status === "planned" ? copy.planned : item.status === "skipped" ? copy.skipped : copy.completed}
+                    </span>
+                  </div>
+                )) : null}
                 {mealsState === "loaded" ? (
                   <Button asChild variant="outline" className="min-h-11">
                     <Link href={`/my-meal-plan?date=${today}`}>
@@ -923,6 +953,34 @@ export function TodayDashboard() {
             </Card>
           </div>
         </section>
+  );
+
+  return (
+    <div dir={dir} data-ios-today-layout={iosMobile ? "ios" : "legacy"} data-today-refreshing={isRefreshing || undefined}>
+      {iosMobile ? (
+        <header data-ios-today-title>
+          <p data-ios-today-date>{localizedDate}</p>
+          <h1>{copy.today}</h1>
+          <p>{profile?.full_name ? `${profile.full_name.split(" ")[0]} · ` : ""}{headingWorkoutStatus}</p>
+        </header>
+      ) : (
+      <PageHeading
+        title={`${copy.today}${profile?.full_name ? `, ${profile.full_name.split(" ")[0]}` : ""}`}
+        description={`${localizedDate} · ${headingWorkoutStatus}`}
+        action={
+          <Button
+            type="button"
+            className="min-h-12"
+            onClick={() => openPrompts()}
+          >
+            <OpenAiBlossom className="h-5 w-5" />
+            {copy.askChatGpt}
+          </Button>
+        }
+      />
+      )}
+      <div className="space-y-4" data-ios-today-sections>
+        {iosMobile ? [planSection, progressSection] : [progressSection, planSection]}
 
         <InlineFeedback message={feedback} onClose={() => setFeedback("")} />
 
@@ -1070,6 +1128,7 @@ export function TodayDashboard() {
     </div>
   );
 }
+
 
 function SectionFailure({
   message,

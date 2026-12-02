@@ -276,7 +276,7 @@ async function installFixture(context, scenario, state) {
   await context.addInitScript(
     ({ language, theme }) => {
       localStorage.setItem("plaivra.language.v1", language);
-      localStorage.setItem("plaivra-theme-id", theme === "dark" ? "elite-noir" : "olive");
+      localStorage.setItem("plaivra-appearance-mode", theme);
     },
     { language: scenario.language, theme: scenario.theme },
   );
@@ -338,6 +338,46 @@ async function installFixture(context, scenario, state) {
   });
 }
 
+// Measure geometry in the resting route, not while its entrance transform
+// introduces subpixel coordinates. Keep the actual 44px threshold unchanged.
+async function waitForRestingRoute(page) {
+  await page.waitForFunction(async () => {
+    const content = document.querySelector("#main-content [data-ios-route-content]");
+    if (!content || document.fonts.status !== "loaded") return false;
+    const resting = () => {
+      const style = getComputedStyle(content);
+      return Number(style.opacity) === 1 &&
+        (style.transform === "none" || new DOMMatrixReadOnly(style.transform).isIdentity);
+    };
+    if (!resting()) return false;
+    for (let frame = 0; frame < 3; frame++) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      if (!resting()) return false;
+    }
+    return true;
+  }, null, { timeout: 10_000 });
+}
+
+// These controls must already be visible. Locator.click() may scroll a
+// transformed element into view before dispatching input, which would measure
+// automation scrolling rather than the report action's scroll preservation.
+async function clickVisibleControl(page, locator) {
+  await locator.waitFor({ state: "visible" });
+  const point = await locator.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const hit = document.elementFromPoint(x, y);
+    if (element.matches(":disabled") || rect.width < 1 || rect.height < 1 ||
+        rect.left < 0 || rect.top < 0 || rect.right > innerWidth || rect.bottom > innerHeight ||
+        !hit || !element.contains(hit)) {
+      throw new Error("Report action must be fully visible and pointer-accessible without scrolling.");
+    }
+    return { x, y };
+  });
+  await page.mouse.click(point.x, point.y);
+}
+
 await mkdir(outputDir, { recursive: true });
 await generatePdfEvidence();
 const browser = await chromium.launch({ headless: true });
@@ -384,13 +424,15 @@ try {
     const button = page.getByRole("button", {
       name: /more actions|weitere aktionen|إجراءات إضافية/iu,
     });
+    await page.locator(`[data-session-history-page][data-source-kind="${scenario.outcome === "scheduled" ? "scheduled_fallback" : "performed"}"]`).waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    if (scenario.outcome !== "scheduled") await button.waitFor({ state: "visible" });
+    await waitForRestingRoute(page);
     const chooseReport = async () => {
-      await button.click();
-      await page
-        .getByRole("menuitem", {
-          name: /download report|bericht herunterladen|تنزيل التقرير/iu,
-        })
-        .click();
+      await clickVisibleControl(page, button);
+      await clickVisibleControl(page, page.getByRole("menuitem", {
+        name: /download report|bericht herunterladen|تنزيل التقرير/iu,
+      }));
     };
     const before = await page.evaluate(() => ({ href: location.href, scrollY: scrollY }));
     let suggestedFilename = null;
@@ -467,8 +509,27 @@ try {
     const authValid = state.reportRequests.every((item) => item.authorization === `Bearer ${QA_TOKEN}`);
     const filenameValid = !suggestedFilename || /^plaivra-workout-report-\d{4}-\d{2}-\d{2}\.pdf$/u.test(suggestedFilename);
     const actionValid = performed ? (await button.count()) === 1 : (await button.count()) === 0;
-    const minHeightValid =
-      !performed || (await button.evaluate((element) => element.getBoundingClientRect().height)) >= 44;
+    const actionGeometry = performed ? await button.evaluate(async (element) => {
+      const content = element.closest("[data-ios-route-content]");
+      const deadline = performance.now() + 10_000;
+      let stableFrames = 0;
+      while (performance.now() < deadline) {
+        if (!element.isConnected || !content?.isConnected) throw new Error("Report action detached before geometry measurement.");
+        const style = getComputedStyle(content);
+        const resting = Number(style.opacity) === 1 &&
+          (style.transform === "none" || new DOMMatrixReadOnly(style.transform).isIdentity);
+        stableFrames = resting ? stableFrames + 1 : 0;
+        if (stableFrames >= 3) {
+          // Read the rectangle in the SAME frame as the identity transform check.
+          // A separate browser evaluation can observe a restarted route animation.
+          return { height: element.getBoundingClientRect().height, routeTransform: style.transform };
+        }
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      }
+      throw new Error("Report action route did not settle before geometry measurement.");
+    }) : null;
+    const minHeightValid = !performed || actionGeometry.height >= 44;
+    observation.actionGeometry = { ...actionGeometry, actionValid, minHeightValid };
     const languageValid = after.lang === scenario.language;
     const directionValid =
       after.dir === (scenario.language === "ar" ? "rtl" : "ltr");

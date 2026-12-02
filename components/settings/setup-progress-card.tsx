@@ -31,7 +31,7 @@ export function SetupProgressCard({
   if (completedCount >= totalCount) return null;
 
   return (
-    <Card className="overflow-hidden border-primary/20 bg-primary/5">
+    <Card data-ios-setup-progress className="overflow-hidden border-primary/20 bg-primary/5">
       <CardContent className="p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">

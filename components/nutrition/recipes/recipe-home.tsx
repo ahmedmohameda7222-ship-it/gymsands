@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Filter, Plus, Search, Sparkles } from "lucide-react";
+import { useIosMobilePresentation } from "@/lib/platform/use-ios-mobile-presentation";
+import { ActionMenu, ActionMenuItem } from "@/components/ui/action-menu";
 
 import { recipeApi } from "@/components/nutrition/recipes/recipe-api";
 import { RecipeRow } from "@/components/nutrition/recipes/recipe-row";
@@ -12,6 +14,7 @@ import { qualifiesForObjectiveRecipeFilter } from "@/lib/nutrition-v1/recipe-cac
 import type { RecipeHomeRecord } from "@/services/nutrition-v1/server/recipe-workspace";
 
 export function RecipeHome() {
+  const iosMobile = useIosMobilePresentation();
   const router = useRouter();
   const { nt, language, dir } = useNutritionV1Translation();
   const [query, setQuery] = useState("");
@@ -80,21 +83,24 @@ export function RecipeHome() {
     );
   }
 
+  const creationActions = (
+        <div data-ios-recipe-actions className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => void create("manual")} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium hover:bg-muted"><Plus className="h-4 w-4" />{nt("createManually")}</button>
+          <button type="button" onClick={() => void create("create")} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium hover:bg-muted"><Sparkles className="h-4 w-4" />{nt("createWithChatGpt")}</button>
+          <button type="button" onClick={() => void create("import")} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium hover:bg-muted"><Sparkles className="h-4 w-4" />{nt("importWithChatGpt")}</button>
+        </div>
+  );
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-5 sm:px-6 lg:px-8" dir={dir} lang={language}>
+    <div data-ios-recipe-home className="mx-auto w-full max-w-6xl space-y-6 px-4 py-5 sm:px-6 lg:px-8" dir={dir} lang={language}>
       <header className="flex flex-col gap-4 border-b border-border/70 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-medium text-muted-foreground">{nt("nutrition")}</p>
           <h1 className="text-2xl font-semibold tracking-tight">{nt("myRecipes")}</h1>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => void create("manual")} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium hover:bg-muted"><Plus className="h-4 w-4" />{nt("createManually")}</button>
-          <button type="button" onClick={() => void create("create")} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium hover:bg-muted"><Sparkles className="h-4 w-4" />{nt("createWithChatGpt")}</button>
-          <button type="button" onClick={() => void create("import")} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium hover:bg-muted"><Sparkles className="h-4 w-4" />{nt("importWithChatGpt")}</button>
-        </div>
+        {!iosMobile ? creationActions : null}
       </header>
 
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div data-ios-recipe-search className="flex flex-col gap-2 sm:flex-row">
         <label className="relative flex min-h-11 flex-1 items-center">
           <Search className="pointer-events-none absolute start-3 h-4 w-4 text-muted-foreground" aria-hidden="true" />
           <span className="sr-only">{nt("searchRecipes")}</span>
@@ -104,6 +110,16 @@ export function RecipeHome() {
         <button type="button" onClick={() => setDraftOnly((value) => !value)} aria-pressed={draftOnly} className="min-h-11 rounded-xl border border-border px-3 text-sm font-medium hover:bg-muted">{nt("drafts")}</button>
         <button type="button" onClick={() => setFiltersOpen((value) => !value)} aria-expanded={filtersOpen} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium hover:bg-muted"><Filter className="h-4 w-4" />{nt("filters")}</button>
       </div>
+
+      {iosMobile ? (
+        <div data-ios-recipe-actions>
+          <ActionMenu label={nt("newRecipe")} icon={<Plus className="h-4 w-4" />} triggerVariant="default" triggerClassName="w-full min-h-[52px]">
+            <ActionMenuItem onSelect={() => void create("manual")}><Plus className="h-4 w-4" />{nt("createManually")}</ActionMenuItem>
+            <ActionMenuItem onSelect={() => void create("create")}><Sparkles className="h-4 w-4" />{nt("createWithChatGpt")}</ActionMenuItem>
+            <ActionMenuItem onSelect={() => void create("import")}><Sparkles className="h-4 w-4" />{nt("importWithChatGpt")}</ActionMenuItem>
+          </ActionMenu>
+        </div>
+      ) : null}
 
       {filtersOpen ? (
         <section className="rounded-2xl border border-border/70 p-4" aria-label={nt("filters")}>

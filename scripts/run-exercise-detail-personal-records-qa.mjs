@@ -16,7 +16,7 @@ const locales = [
 ];
 const themes = [
   { key: "light", id: "olive" },
-  { key: "dark", id: "elite-noir" },
+  { key: "dark", id: "olive" },
 ];
 const activityId = "ead598db-a7db-5cdd-9b10-512f0d353fc7";
 const mockUserId = "10000000-0000-4000-8000-000000000001";
@@ -77,12 +77,12 @@ function catalogFixture(language) {
 
 async function createContext(browser, viewport, language, theme, options = {}) {
   const context = await browser.newContext({ viewport: { width: viewport[0], height: viewport[1] }, locale: language.locale, colorScheme: theme.key === "dark" ? "dark" : "light", reducedMotion: "reduce" });
-  await context.addInitScript(({ languageKey, themeId, userId }) => {
+  await context.addInitScript(({ languageKey, appearance, userId }) => {
     localStorage.setItem("plaivra.language.v1", languageKey);
-    localStorage.setItem("plaivra-theme-id", themeId);
+    localStorage.setItem("plaivra-appearance-mode", appearance);
     localStorage.setItem(`plaivra-exercise-favorites:${userId}`, JSON.stringify([]));
     localStorage.setItem(`plaivra-custom-exercises:${userId}`, JSON.stringify([]));
-  }, { languageKey: language.key, themeId: theme.id, userId: mockUserId });
+  }, { languageKey: language.key, appearance: theme.key, userId: mockUserId });
   await context.addCookies([{ name: "plaivra.language.v1", value: language.key, domain: "localhost", path: "/" }]);
   await context.route("**/api/billing/entitlements", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ entitlements: [] }) }));
   await context.route("**/api/workouts/active-session", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ session: null }) }));
@@ -158,6 +158,7 @@ for (const viewport of viewports) {
             h1: document.querySelector("h1")?.textContent?.trim() || null,
             dir: document.querySelector("main[dir]")?.getAttribute("dir") || root.dir || "ltr",
             theme: root.dataset.theme || null,
+            dark: root.classList.contains("dark"),
             hasMain: Boolean(document.querySelector("main")),
             horizontalOverflowPx: Math.max(0, root.scrollWidth - root.clientWidth),
             unnamedInteractiveElements: unnamed.length,
@@ -168,6 +169,7 @@ for (const viewport of viewports) {
         validateMetrics(metrics, scenario);
         if (metrics.dir !== language.dir) throw new Error(`${scenario}: expected ${language.dir}, got ${metrics.dir}`);
         if (metrics.theme !== theme.id) throw new Error(`${scenario}: expected theme ${theme.id}, got ${metrics.theme}`);
+        if (metrics.dark !== (theme.key === "dark")) throw new Error(scenario + ": wrong Olive appearance");
         if (!response?.ok()) throw new Error(`${scenario}: HTTP ${response?.status()}`);
         if (pageErrors.length) throw new Error(`${scenario}: ${pageErrors.join(" | ")}`);
         if ((viewport[0] === 390 || viewport[0] === 1440) && (language.key === "en" || viewport[0] === 390)) {

@@ -78,7 +78,7 @@ export function TodayProgress({
       data-remaining-calculated={remainingCalculated}
     >
       <h2 id="today-progress" className="mb-2 text-base font-semibold">{copy.todayProgress}</h2>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+      <div data-ios-today-metric-grid className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {metrics.map((metric) => <ProgressMetric key={metric.key} metric={metric} copy={copy} />)}
       </div>
     </section>
@@ -99,15 +99,22 @@ function ProgressMetric({ metric, copy }: { metric: MetricDefinition; copy: Focu
 
   const over = state.status === "over" && !metric.neutralOver;
   return (
-    <Card className={cn("h-full", over && "border-warning/45 bg-warning/5")}>
-      <CardContent className="flex h-full min-h-[132px] flex-col p-3 sm:p-4">
+    <Card data-ios-today-metric={metric.key} data-metric-status={state.status} className={cn("h-full", over && "border-warning/45 bg-warning/5")}>
+      <CardContent data-ios-metric-content className="flex h-full min-h-[132px] flex-col p-3 sm:p-4">
         <div className="flex items-center gap-2 text-primary">
           {metric.icon}
           <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{metric.label}</span>
         </div>
-        <p className="mt-3 text-lg font-bold sm:text-xl">{value}</p>
-        <p className={cn("mt-1 min-h-8 text-xs text-muted-foreground", over && "font-semibold text-warning")} aria-live="polite">{detail}</p>
-        {state.progress !== undefined ? <Progress value={state.progress} className="mt-auto" aria-label={`${metric.label}: ${Math.round(state.progress)}%`} /> : null}
+        <p data-ios-metric-value className="mt-3 text-lg font-bold sm:text-xl">{value}</p>
+        <p data-ios-metric-detail className={cn("mt-1 min-h-8 text-xs text-muted-foreground", over && "font-semibold text-warning")} aria-live="polite">{detail}</p>
+        {state.progress !== undefined ? <Progress value={state.progress} className="ios-metric-bar mt-auto" aria-label={`${metric.label}: ${Math.round(state.progress)}%`} /> : null}
+        {metric.key === "calories" && state.progress !== undefined ? (
+          <svg data-ios-energy-ring className="hidden" viewBox="0 0 88 88" aria-hidden="true" focusable="false">
+            <circle cx="44" cy="44" r="35" fill="none" stroke="var(--primary-soft)" strokeWidth="9" />
+            <circle cx="44" cy="44" r="35" fill="none" stroke={over ? "var(--warning)" : "hsl(var(--primary))"} strokeWidth="9" strokeLinecap="round" pathLength="100" strokeDasharray={`${state.progress} 100`} transform="rotate(-90 44 44)" />
+            <text x="44" y="44" dominantBaseline="central" textAnchor="middle" fill="currentColor" fontSize="18" fontWeight="600">{Math.round(state.progress)}%</text>
+          </svg>
+        ) : null}
       </CardContent>
     </Card>
   );

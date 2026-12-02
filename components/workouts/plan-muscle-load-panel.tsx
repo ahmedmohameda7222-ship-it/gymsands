@@ -100,6 +100,7 @@ export function PlanMuscleLoadPanel({
                 type="button"
                 size="sm"
                 variant={scope === "current_day" ? "default" : "ghost"}
+                data-ios-segment-option
                 className="min-h-10 flex-1 sm:flex-none"
                 aria-pressed={scope === "current_day"}
                 onClick={() => setScope("current_day")}
@@ -110,6 +111,7 @@ export function PlanMuscleLoadPanel({
                 type="button"
                 size="sm"
                 variant={scope === "entire_plan" ? "default" : "ghost"}
+                data-ios-segment-option
                 className="min-h-10 flex-1 sm:flex-none"
                 aria-pressed={scope === "entire_plan"}
                 onClick={() => setScope("entire_plan")}

@@ -54,8 +54,8 @@ export function FoodCatalogAdmin({ execute }: Props) {
   }, [run]);
 
   return (
-    <div className="space-y-6 pb-10">
-      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+    <div data-ios-catalog-review className="space-y-6 pb-10">
+      <section data-ios-catalog-intro className="rounded-2xl border border-border bg-card p-5 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold text-foreground">Review candidates</h2>
@@ -82,8 +82,8 @@ export function FoodCatalogAdmin({ execute }: Props) {
         </div>
       ) : null}
 
-      {loading ? <p className="text-sm text-muted-foreground">Loading Food Catalog…</p> : null}
-      {!loading && snapshot.candidates.length === 0 ? (
+      {loading ? <p role="status" className="text-sm text-muted-foreground">Loading Food Catalog…</p> : null}
+      {!loading && !error && snapshot.candidates.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
           No canonical Food candidates are available for review.
         </p>
@@ -94,7 +94,7 @@ export function FoodCatalogAdmin({ execute }: Props) {
           const busy = pendingFoodId === food.id;
           const provenance = food.provenance[0] ?? null;
           return (
-            <article key={food.id} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+            <article key={food.id} data-ios-catalog-candidate className="rounded-2xl border border-border bg-card p-4 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">

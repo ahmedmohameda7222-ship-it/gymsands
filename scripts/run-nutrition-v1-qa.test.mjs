@@ -186,3 +186,35 @@ test("canonical rendered QA invokes the bounded Nutrition V1 suite", async () =>
   assert.match(source, /run-nutrition-v1-qa\.mjs/);
   assert.match(source, /nutrition-v1/);
 });
+
+
+test("Shopping state evidence is tied to each visible named select, not browser-dependent body text", async () => {
+  const { localizedAssertions } = await import("./run-nutrition-v1-qa.mjs");
+  const scenario = { name: "shopping-list-three-states", language: "en" };
+  const labels = ["Needed", "Purchased", "Don't need"];
+  const controls = ["Chicken breast", "Sparkling water", "Napkins"].map((name, index) => ({
+    name: "Shopping state for " + name,
+    section: index === 0 ? "derived-shopping" : "manual-shopping",
+    value: labels[index],
+    selectedLabel: labels[index],
+    disabled: false,
+    options: labels.map(value => ({ value, label: value, disabled: false }))
+  }));
+  const metrics = { bodyText: "Shopping List", shoppingStateControls: controls };
+  // WebKit omits native option text from body.innerText.
+  assert.deepEqual(localizedAssertions(scenario, metrics), []);
+  const withAllOptionText = { ...metrics, bodyText: labels.join(" ") };
+  assert.deepEqual(localizedAssertions(scenario, withAllOptionText), []);
+  for (const invalid of [
+    controls.slice(0, 2),
+    controls.map((control, index) => index === 1 ? { ...control, value: "Needed", selectedLabel: "Needed" } : control),
+    controls.map((control, index) => index === 1 ? { ...control, options: control.options.slice(0, 2) } : control),
+    controls.map((control, index) => index === 0 ? { ...control, section: "manual-shopping" } : control),
+    controls.map((control, index) => index === 0 ? { ...control, disabled: true } : control),
+    [...controls, controls[0]],
+    []
+  ]) {
+    assert.ok(localizedAssertions(scenario, { ...withAllOptionText, shoppingStateControls: invalid }).length > 0,
+      "complete body text must not hide missing, incorrect, duplicate or disabled shopping state controls");
+  }
+});

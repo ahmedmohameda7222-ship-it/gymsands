@@ -2,6 +2,7 @@ import { chromium } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { runNutritionV1Qa } from "./run-nutrition-v1-qa.mjs";
+import { runIosMobileShellQa } from "./run-ios-mobile-shell-qa.mjs";
 
 const baseUrl = process.env.QA_BASE_URL || "http://localhost:3000";
 const evidenceDir = path.resolve(
@@ -58,11 +59,12 @@ function sanitizedText(value, limit = 1600) {
     .slice(0, limit);
 }
 
-async function createDeterministicContext(browser, viewport) {
+async function createDeterministicContext(browser, viewport, overrides = {}) {
   const context = await browser.newContext({
     viewport,
     reducedMotion: "reduce",
     colorScheme: "light",
+    ...overrides,
   });
   await context.route("**/api/billing/entitlements", async (route) => {
     await route.fulfill({
@@ -605,6 +607,7 @@ await zoomPage.screenshot({
   fullPage: true,
 });
 await zoomContext.close();
+const iosMobileShellReport = await runIosMobileShellQa({ browser, createContext: createDeterministicContext, baseUrl, evidenceDir: path.join(evidenceDir, "ios-mobile-shell") });
 await browser.close();
 
 const nutritionReport = await runNutritionV1Qa({
@@ -650,22 +653,23 @@ const report = {
     nutritionV1: true,
   },
   summary: {
-    observations: results.length + nutritionReport.summary.observations,
+    observations: results.length + nutritionReport.summary.observations + iosMobileShellReport.observations.length,
     navigationRegressions: 1,
     failures:
       failures.length +
       (navigationEvidence.passed ? 0 : 1) +
-      nutritionReport.summary.failures,
+      nutritionReport.summary.failures + iosMobileShellReport.failures,
     passed:
       failures.length === 0 &&
       navigationEvidence.passed &&
       zoomOverflow <= 1 &&
       localizedOverflow <= 1 &&
-      nutritionReport.summary.passed,
+      nutritionReport.summary.passed && iosMobileShellReport.passed,
   },
   failures,
   navigationEvidence,
   nutritionV1: nutritionReport.summary,
+  iosMobileShell: iosMobileShellReport,
   observations: results,
 };
 await writeFile(

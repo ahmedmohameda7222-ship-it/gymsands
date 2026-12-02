@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
+import { useIosMobilePresentation } from "@/lib/platform/use-ios-mobile-presentation";
 import {
   BarChart3,
   ChefHat,
+  ChevronLeft,
   CheckSquare,
   ClipboardList,
   Dumbbell,
@@ -31,7 +33,7 @@ import { useTranslation } from "@/lib/i18n/use-translation";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { useUserSettings } from "@/lib/settings/user-settings-context";
 import { ActiveWorkoutIndicator } from "@/components/workouts/active-workout-indicator";
-import { MobileFloatingNav } from "@/components/layout/mobile-floating-nav";
+import { IosMobileHeaderActions, MobileFloatingNav } from "@/components/layout/mobile-floating-nav";
 import { getTrainNavigationTarget } from "@/lib/navigation/mobile-nav";
 import { rememberPreviousActiveWorkoutRoute } from "@/lib/active-workout";
 import { useActiveWorkoutTranslation } from "@/lib/i18n/active-workout";
@@ -91,7 +93,7 @@ const adminItems: NavItem[] = [
 ];
 
 const appShellBottomLayout = {
-  "--mobile-nav-height": "4.5rem",
+  "--mobile-nav-height": "var(--ios-mobile-nav-height, 4.5rem)",
   "--mobile-nav-bottom-offset": "0.75rem",
   "--active-workout-controller-gap": "0.5rem",
   "--active-workout-controller-bottom": "calc(env(safe-area-inset-bottom) + var(--mobile-nav-bottom-offset) + var(--mobile-nav-height) + var(--active-workout-controller-gap))",
@@ -130,6 +132,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { user, profile, isAdmin, signOut } = useAuth();
   const { settings } = useUserSettings();
+  const iosMobile = useIosMobilePresentation();
+  const osReducedMotion = useReducedMotion();
+  const reduceRouteMotion = settings.reduceAnimations || (iosMobile && osReducedMotion);
   const { t, language } = useTranslation();
   const { t: activeWorkoutT } = useActiveWorkoutTranslation();
   const hideProfileDetails = settings.hideProfileDetails || settings.privateProfileMode;
@@ -159,7 +164,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (pathname === "/onboarding") {
     return (
       <div className="premium-page-bg min-h-dvh text-foreground">
-        <main id="main-content" className="mx-auto min-h-dvh w-full max-w-5xl overflow-x-clip px-4 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-5 sm:px-6 sm:py-8">
+        <main id="main-content" data-ios-route={pathname} className="mx-auto min-h-dvh w-full max-w-5xl overflow-x-clip px-4 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-5 sm:px-6 sm:py-8">
           {children}
         </main>
       </div>
@@ -182,11 +187,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const focusedDetail = isCanonicalExerciseDetailRoute(pathname);
+  // Explicit canonical destinations, not inferred browser history.
+  const iosParent = iosMobile && ["/calories/food-hub", "/my-meal-plan", "/my-recipes"].includes(pathname)
+    ? { href: "/calories", label: t("nav.eat") }
+    : iosMobile && ["/hydration", "/habits", "/sleep-recovery", "/supplements", "/daily-fit-tasks"].includes(pathname)
+      ? { href: "/wellness", label: t("nav.wellness") }
+      : null;
 
   return (
     <div className="premium-page-bg min-h-screen text-foreground" data-app-shell data-focused-exercise-detail={focusedDetail ? "true" : undefined} style={focusedDetail ? focusedDetailBottomLayout : appShellBottomLayout}>
       {isOffline ? (
-        <div className={cn("fixed inset-x-3 z-[65] mx-auto max-w-xl rounded-[14px] border border-warning/40 bg-card p-3 text-sm shadow-lg lg:left-72", focusedDetail ? "top-[calc(env(safe-area-inset-top)+0.75rem)] lg:top-[calc(env(safe-area-inset-top)+4.75rem)]" : "top-[calc(env(safe-area-inset-top)+4.75rem)]")} role="status">
+        <div className={cn("fixed inset-x-3 z-[65] mx-auto max-w-xl rounded-[14px] border border-warning/40 bg-card p-3 text-sm shadow-lg lg:left-72", focusedDetail ? "top-[calc(env(safe-area-inset-top)+0.75rem)]" : "top-[calc(env(safe-area-inset-top)+4.75rem)] lg:top-[calc(env(safe-area-inset-top)+0.75rem)]")} role="status">
           <p className="flex items-center justify-center gap-2 font-semibold text-foreground"><WifiOff className="h-4 w-4 text-warning" /> {offlineAppMessage}</p>
         </div>
       ) : null}
@@ -224,24 +235,22 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </aside>
-      <header className={cn("glass-shell sticky top-0 z-30 border-x-0 border-t-0 lg:ml-72", focusedDetail && "hidden lg:block")}>
-        <div className="flex h-16 items-center justify-between px-4 sm:px-6 lg:h-[72px] lg:px-8">
-          <div className="flex min-w-0 items-center gap-3 lg:hidden">
+      <header data-ios-app-header className={cn("glass-shell sticky top-0 z-30 border-x-0 border-t-0 lg:hidden", focusedDetail && "hidden")}>
+        <div className="flex h-16 items-center justify-between px-4 sm:px-6">
+          <div data-ios-mobile-header className="flex min-w-0 items-center gap-3 lg:hidden">
             <MobileMenu pathname={pathname} isAdmin={isAdmin} signOut={signOut} />
-            <Brand href="/dashboard" />
-          </div>
-          <div className="hidden lg:block">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Plaivra</p>
-            {focusedDetail ? <p className="text-base font-semibold text-foreground">{t("nav.tagline")}</p> : <h1 className="text-base font-semibold text-foreground">{t("nav.tagline")}</h1>}
+            {iosParent ? <Link data-ios-parent-link href={iosParent.href} className="ios-mobile-brand ios-glass-material"><ChevronLeft className="h-5 w-5 shrink-0" aria-hidden="true" /><span>{iosParent.label}</span></Link> : <Brand href="/dashboard" className="ios-mobile-brand" />}
+            {!focusedDetail ? <IosMobileHeaderActions pathname={pathname} /> : null}
           </div>
         </div>
       </header>
-      <main id="main-content" className="pb-[var(--app-bottom-reserved-space)] lg:ml-72 lg:pb-[var(--desktop-app-bottom-reserved-space)]">
+      <main id="main-content" data-ios-route={pathname} className="pb-[var(--app-bottom-reserved-space)] lg:ml-72 lg:pb-[var(--desktop-app-bottom-reserved-space)]">
         <motion.div
           key={detailSubtreeAnimationKey(pathname)}
-          initial={settings.reduceAnimations ? false : { opacity: 0, y: 8 }}
+          initial={reduceRouteMotion ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={settings.reduceAnimations ? { duration: 0 } : { duration: 0.22, ease: "easeOut" }}
+          transition={reduceRouteMotion ? { duration: 0 } : { duration: 0.22, ease: "easeOut" }}
+          data-ios-route-content
           className={cn("mx-auto w-full max-w-7xl", focusedDetail ? "px-3 py-0 sm:px-5 sm:py-0 lg:px-8 lg:py-7" : "px-4 py-5 sm:px-6 sm:py-7 lg:px-8")}
         >
           {children}
@@ -265,7 +274,7 @@ function MobileMenu({ pathname, isAdmin, signOut }: { pathname: string; isAdmin:
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="icon" className="h-12 w-12" aria-label={t("nav.more")}><Menu className="h-5 w-5" /></Button>
+        <Button data-mobile-menu-trigger variant="outline" size="icon" className="h-12 w-12" aria-label={t("nav.more")}><Menu data-ios-legacy-menu-icon className="h-5 w-5" /><UserRound data-ios-profile-icon className="hidden h-5 w-5" /></Button>
       </DialogTrigger>
       <DialogContent
         variant="glass"

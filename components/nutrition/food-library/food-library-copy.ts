@@ -1,6 +1,9 @@
 import type { NutritionV1Key } from "@/lib/i18n/nutrition-v1";
 
 export type FoodLibraryExtraKey =
+  | "allFoods"
+  | "clearSearch"
+  | "retrySearch"
   | "createFood"
   | "scanBarcode"
   | "nutritionIsFor"
@@ -31,6 +34,9 @@ type Values = Record<string, string | number>;
 
 const extra: Record<Language, Record<FoodLibraryExtraKey, string>> = {
   en: {
+    allFoods: "All",
+    clearSearch: "Clear search",
+    retrySearch: "Retry",
     createFood: "Create Food",
     scanBarcode: "Scan",
     nutritionIsFor: "Nutrition is for",
@@ -56,6 +62,9 @@ const extra: Record<Language, Record<FoodLibraryExtraKey, string>> = {
     showingAvailableSavedFoods: "Showing available saved foods.",
   },
   de: {
+    allFoods: "Alle",
+    clearSearch: "Suche löschen",
+    retrySearch: "Erneut versuchen",
     createFood: "Lebensmittel erstellen",
     scanBarcode: "Scannen",
     nutritionIsFor: "Nährwerte gelten für",
@@ -81,6 +90,9 @@ const extra: Record<Language, Record<FoodLibraryExtraKey, string>> = {
     showingAvailableSavedFoods: "Verfügbare gespeicherte Lebensmittel werden angezeigt.",
   },
   ar: {
+    allFoods: "الكل",
+    clearSearch: "مسح البحث",
+    retrySearch: "إعادة المحاولة",
     createFood: "إنشاء طعام",
     scanBarcode: "مسح الباركود",
     nutritionIsFor: "القيم الغذائية تخص",
