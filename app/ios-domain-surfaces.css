@@ -504,17 +504,55 @@
     align-items: stretch;
     flex-wrap: wrap;
   }
-  html[data-plaivra-presentation="ios"] [data-ios-library-search] label {
+  html[data-plaivra-presentation="ios"] [data-ios-food-search-field] {
     min-width: 0;
     background: var(--surface);
+    border: 1px solid hsl(var(--border));
     border-radius: 16px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-library-search] label {
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    border-radius: 16px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-food-clear-search] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 44px;
+    min-height: 44px;
+    border-radius: 14px;
+    color: hsl(var(--muted-foreground));
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-food-scopes] button {
+    min-width: 44px;
+    min-height: 44px;
+    max-width: 100%;
+    padding: 8px 14px;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    background: var(--surface);
+    border-color: transparent;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-food-scopes] button[aria-pressed="true"] {
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-food-retry] {
+    min-width: 44px;
+    min-height: 44px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    border-radius: var(--ios-glass-radius);
   }
   html[data-plaivra-presentation="ios"] [data-ios-library-search] input,
   html[data-plaivra-presentation="ios"] [data-ios-recipe-search] input {
     min-width: 0;
     font-size: max(16px, 1rem);
   }
-  html[data-plaivra-presentation="ios"] [data-ios-library-search] label:focus-within {
+  html[data-plaivra-presentation="ios"] [data-ios-food-search-field]:focus-within {
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
   }
@@ -533,9 +571,9 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  html[data-plaivra-presentation="ios"] [data-ios-library-actions] button:last-child {
-    background: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
+  html[data-plaivra-presentation="ios"] [data-ios-library-actions] button {
+    background: var(--primary-soft);
+    color: hsl(var(--foreground));
     border-color: transparent;
   }
   /* Reflow the search and actions when the available width cannot support

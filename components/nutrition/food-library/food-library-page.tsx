@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Filter, Plus, ScanLine, Search, X } from "lucide-react";
 import { useIosMobilePresentation } from "@/lib/platform/use-ios-mobile-presentation";
 
@@ -23,6 +23,7 @@ export function FoodLibraryPage() {
   const { nt: baseNt, language, dir } = useNutritionV1Translation();
   const nt = useCallback((key: FoodLibraryTextKey, values?: Record<string, string | number>) => foodLibraryText(language, baseNt, key, values), [baseNt, language]);
   const [query, setQuery] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [scope, setScope] = useState<QuickScope>("all");
   const [filters, setFilters] = useState<FoodLibraryFilterState>(emptyFoodLibraryFilters);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -51,18 +52,20 @@ export function FoodLibraryPage() {
 
   const load = useCallback(async (cursor?: string | null, append = false, signal?: AbortSignal) => {
     setLoading(true);
+    setError(null);
     try {
       const response = await foodLibraryApi(`/api/nutrition/v1/foods?${params(cursor).toString()}`, { signal, headers: { accept: "application/json" } });
       if (!response.ok) throw new Error(nt("foodLibraryLoadFailed"));
       const data = await response.json() as FoodLibraryResponse;
+      if (signal?.aborted) return;
       setRows((current) => append ? [...current, ...data.items] : data.items);
       setNextCursor(data.nextCursor);
       setError(null);
     } catch (cause) {
-      if (cause instanceof DOMException && cause.name === "AbortError") return;
+      if (signal?.aborted || (cause instanceof DOMException && cause.name === "AbortError")) return;
       setError(cause instanceof Error ? cause.message : nt("foodLibraryLoadFailed"));
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [nt, params]);
 
@@ -135,7 +138,17 @@ export function FoodLibraryPage() {
     <div data-nutrition-page className="mx-auto w-full max-w-6xl px-4 py-5 sm:px-6" dir={dir} lang={language}>
       <header data-ios-library-header className="border-b border-border/70 pb-5">
         {iosMobile ? heading : <div className="flex flex-wrap items-start justify-between gap-3">{heading}{creationActions}</div>}
-        <div data-ios-library-search className="mt-4 flex gap-2"><label className="flex min-h-12 flex-1 items-center gap-2 rounded-xl border border-border bg-background px-3"><Search className="h-4 w-4 text-muted-foreground" /><span className="sr-only">{nt("searchFoods")}</span><input value={query} onChange={(event) => { setQuery(event.target.value); }} placeholder={nt("searchFoods")} className="min-h-11 w-full bg-transparent text-sm outline-none" /></label><button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium hover:bg-muted"><Filter className="h-4 w-4" />{nt("filters")}</button></div>
+        <div data-ios-library-search className="mt-4 flex gap-2">
+          <div data-ios-food-search-field className="flex min-w-0 flex-1 items-stretch">
+            <label className="flex min-h-12 flex-1 items-center gap-2 rounded-xl border border-border bg-background px-3">
+              <Search className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              <span className="sr-only">{nt("searchFoods")}</span>
+              <input ref={searchInputRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={nt("searchFoods")} className="min-h-11 w-full bg-transparent text-sm outline-none" />
+            </label>
+            {iosMobile && query ? <button data-ios-food-clear-search type="button" aria-label={nt("clearSearch")} onClick={() => { setQuery(""); searchInputRef.current?.focus(); }}><X className="h-4 w-4" aria-hidden="true" /></button> : null}
+          </div>
+          <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium hover:bg-muted"><Filter className="h-4 w-4" />{nt("filters")}</button>
+        </div>
         {iosMobile ? creationActions : null}
         {activeFilterChips.length ? <div className="mt-3 flex flex-wrap gap-2" aria-label={nt("filters")}>{activeFilterChips.map((chip) => <button key={chip.key} type="button" onClick={() => removeActiveFilter(chip.key)} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-3 text-sm hover:bg-muted"><bdi dir="auto">{chip.label}</bdi><X className="h-3.5 w-3.5" aria-hidden="true" /></button>)}</div> : null}
       </header>
@@ -143,12 +156,12 @@ export function FoodLibraryPage() {
       {!isOnline ? <div className="mt-4 border-s-2 border-foreground/30 ps-3" role="status"><p className="text-sm font-semibold">{nt("offline")}</p><p className="mt-0.5 text-sm text-muted-foreground">{nt("showingAvailableSavedFoods")}</p></div> : null}
       {filtersOpen ? <div className="mt-4"><FoodFilters value={filters} onChange={setFilters} onClose={() => setFiltersOpen(false)} /></div> : null}
 
-      {!query ? <section className="mt-5 space-y-4" aria-label={nt("quickAccess")}><div><h2 className="text-sm font-semibold">{nt("quickAccess")}</h2><div className="mt-2 flex flex-wrap gap-2"><button type="button" onClick={() => quick("recent")} aria-pressed={scope === "recent"} className="min-h-11 rounded-full border border-border px-4 text-sm aria-pressed:bg-foreground aria-pressed:text-background">{nt("recent")}</button><button type="button" onClick={() => quick("favorites")} aria-pressed={scope === "favorites"} className="min-h-11 rounded-full border border-border px-4 text-sm aria-pressed:bg-foreground aria-pressed:text-background">{nt("favorites")}</button><button type="button" onClick={() => quick("my_food")} aria-pressed={scope === "my_food"} className="min-h-11 rounded-full border border-border px-4 text-sm aria-pressed:bg-foreground aria-pressed:text-background">{nt("myFoods")}</button></div></div>
-        <div data-ios-food-browse-grid className="grid gap-3 sm:grid-cols-2"><div><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{nt("browseByCategory")}</h3><div data-ios-food-browse-options className="mt-2 flex flex-wrap gap-2">{categories.length ? categories.map((item) => <button key={item} type="button" onClick={() => { setCategory(category === item ? "" : item); setScope("all"); }} className="min-h-11 rounded-lg px-3 text-sm underline-offset-4 hover:underline"><bdi dir="auto">{item}</bdi></button>) : <span className="text-sm text-muted-foreground">{nt("categoriesAppear")}</span>}</div></div><div><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{nt("browseByCuisine")}</h3><div data-ios-food-browse-options className="mt-2 flex flex-wrap gap-2">{cuisines.length ? cuisines.map((item) => <button key={item} type="button" onClick={() => { setCuisine(cuisine === item ? "" : item); setScope("all"); }} className="min-h-11 rounded-lg px-3 text-sm underline-offset-4 hover:underline"><bdi dir="auto">{item}</bdi></button>) : <span className="text-sm text-muted-foreground">{nt("cuisineAppears")}</span>}</div></div></div>
+      {(!query || iosMobile) ? <section className="mt-5 space-y-4" aria-label={nt("quickAccess")}><div><h2 className="text-sm font-semibold">{nt("quickAccess")}</h2><div data-ios-food-scopes className="mt-2 flex flex-wrap gap-2">{iosMobile ? <button type="button" onClick={() => quick("all")} aria-pressed={scope === "all" && !category && !cuisine} className="min-h-11 rounded-full border border-border px-4 text-sm aria-pressed:bg-foreground aria-pressed:text-background">{nt("allFoods")}</button> : null}<button type="button" onClick={() => quick("recent")} aria-pressed={scope === "recent"} className="min-h-11 rounded-full border border-border px-4 text-sm aria-pressed:bg-foreground aria-pressed:text-background">{nt("recent")}</button><button type="button" onClick={() => quick("favorites")} aria-pressed={scope === "favorites"} className="min-h-11 rounded-full border border-border px-4 text-sm aria-pressed:bg-foreground aria-pressed:text-background">{nt("favorites")}</button><button type="button" onClick={() => quick("my_food")} aria-pressed={scope === "my_food"} className="min-h-11 rounded-full border border-border px-4 text-sm aria-pressed:bg-foreground aria-pressed:text-background">{nt("myFoods")}</button></div></div>
+        {!query ? <div data-ios-food-browse-grid className="grid gap-3 sm:grid-cols-2"><div><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{nt("browseByCategory")}</h3><div data-ios-food-browse-options className="mt-2 flex flex-wrap gap-2">{categories.length ? categories.map((item) => <button key={item} type="button" onClick={() => { setCategory(category === item ? "" : item); setScope("all"); }} className="min-h-11 rounded-lg px-3 text-sm underline-offset-4 hover:underline"><bdi dir="auto">{item}</bdi></button>) : <span className="text-sm text-muted-foreground">{nt("categoriesAppear")}</span>}</div></div><div><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{nt("browseByCuisine")}</h3><div data-ios-food-browse-options className="mt-2 flex flex-wrap gap-2">{cuisines.length ? cuisines.map((item) => <button key={item} type="button" onClick={() => { setCuisine(cuisine === item ? "" : item); setScope("all"); }} className="min-h-11 rounded-lg px-3 text-sm underline-offset-4 hover:underline"><bdi dir="auto">{item}</bdi></button>) : <span className="text-sm text-muted-foreground">{nt("cuisineAppears")}</span>}</div></div></div> : null}
       </section> : null}
 
-      {error ? <p className="mt-5 rounded-xl border border-destructive/30 p-4 text-sm text-destructive" role="alert">{error}</p> : null}
-      <section className="mt-5" aria-live="polite">{loading && !rows.length ? <div className="space-y-2">{Array.from({ length: 4 }, (_, index) => <div key={index} className="h-[88px] animate-pulse rounded-xl bg-muted" />)}</div> : rows.length ? <div className="grid gap-x-5 lg:grid-cols-2">{rows.map((food) => <FoodRow key={`${food.source}:${food.id}`} food={food} onOpen={() => setSelected({ food, add: false })} onAdd={() => setSelected({ food, add: true })} onFavorite={() => void toggleFavorite(food)} />)}</div> : !loading ? <div className="py-12 text-center"><p className="text-sm font-medium">{nt("noMatchingFoods")}</p><p className="mt-1 text-sm text-muted-foreground">{nt("clearFilterHint")}</p><div className="mt-5 flex flex-wrap justify-center gap-2"><button type="button" onClick={() => setBarcodeOpen(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium"><ScanLine className="h-4 w-4" />{nt("scanBarcode")}</button><button type="button" onClick={() => openWorkspace("create")} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium"><Plus className="h-4 w-4" />{nt("createFood")}</button></div></div> : null}</section>
+      {error ? <div data-ios-food-error className="mt-5 rounded-xl border border-destructive/30 p-4"><p className="text-sm text-destructive" role="alert">{error}</p><button data-ios-food-retry type="button" onClick={() => void load()} className="mt-2 min-h-11 rounded-xl border border-border px-3 text-sm font-medium">{nt("retrySearch")}</button></div> : null}
+      <section className="mt-5" aria-live="polite" aria-busy={loading}>{loading && !rows.length ? <div className="space-y-2">{Array.from({ length: 4 }, (_, index) => <div key={index} className="h-[88px] animate-pulse rounded-xl bg-muted" />)}</div> : rows.length ? <div className="grid gap-x-5 lg:grid-cols-2">{rows.map((food) => <FoodRow key={`${food.source}:${food.id}`} food={food} onOpen={() => setSelected({ food, add: false })} onAdd={() => setSelected({ food, add: true })} onFavorite={() => void toggleFavorite(food)} />)}</div> : !loading && !error ? <div data-ios-food-empty className="py-12 text-center"><p className="text-sm font-medium">{nt("noMatchingFoods")}</p><p className="mt-1 text-sm text-muted-foreground">{nt("clearFilterHint")}</p><div className="mt-5 flex flex-wrap justify-center gap-2"><button type="button" onClick={() => setBarcodeOpen(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium"><ScanLine className="h-4 w-4" />{nt("scanBarcode")}</button><button type="button" onClick={() => openWorkspace("create")} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium"><Plus className="h-4 w-4" />{nt("createFood")}</button></div></div> : null}</section>
       {nextCursor ? <div className="mt-5 flex justify-center"><button type="button" disabled={loading} onClick={() => void load(nextCursor, true)} className="min-h-11 rounded-xl border border-border px-4 text-sm font-medium hover:bg-muted disabled:opacity-50">{loading ? nt("loading") : nt("loadMore")}</button></div> : null}
       {selected ? <FoodDetail food={selected.food} initialAdd={selected.add} onClose={() => setSelected(null)} onFavorite={(food) => void toggleFavorite(food)} onCorrect={(food) => openWorkspace("correction", food)} onEdit={(food) => openWorkspace("edit", food)} onDelete={(food) => openWorkspace("edit", food)} /> : null}
       {workspace ? <CustomFoodWorkspace mode={workspace.mode} food={workspace.food} onClose={() => setWorkspace(null)} onSaved={finishWorkspace} /> : null}

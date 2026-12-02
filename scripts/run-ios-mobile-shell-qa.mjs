@@ -73,6 +73,33 @@ export async function assertCompactTrainingHero(page, heroSelector, disclosureSe
   return metrics;
 }
 
+// Keep search scope visible while typing, and return focus to the search
+// field when its clear action removes itself.
+async function assertIosFoodSearchControls(page) {
+  const search = page.locator("[data-ios-library-search] input");
+  const scopes = page.locator("[data-ios-food-scopes] button");
+  await scopes.first().waitFor();
+  assert.equal(await scopes.count(), 4, "All, Recent, Favorites and My Foods remain available");
+  assert.equal(await scopes.first().getAttribute("aria-pressed"), "true");
+  const request = (q, scope) => page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/api/nutrition/v1/foods" &&
+      url.searchParams.get("q") === q && url.searchParams.get("scope") === scope &&
+      response.ok();
+  });
+  await Promise.all([request("", "recent"), scopes.nth(1).click()]);
+  assert.equal(await scopes.nth(1).getAttribute("aria-pressed"), "true");
+  await Promise.all([request("yogurt", "recent"), search.fill("yogurt")]);
+  assert.equal(await scopes.count(), 4, "scope choices persist during search");
+  await Promise.all([request("yogurt", "all"), scopes.first().click()]);
+  assert.equal(await search.inputValue(), "yogurt", "scope change preserves query");
+  const clear = page.locator("[data-ios-food-clear-search]");
+  await Promise.all([request("", "all"), clear.click()]);
+  assert.equal(await search.inputValue(), "");
+  assert.ok(await search.evaluate(input => document.activeElement === input), "clear restores input focus");
+  await clear.waitFor({ state: "detached" });
+}
+
 // The reference places the hydration metric and progress before its two
 // equally weighted actions. Preserve the actual millilitre log operations.
 export async function assertIosDiaryHydration(page) {
@@ -219,9 +246,9 @@ async function assertScaledHeader(page, evidenceDir, name) {
       };
       const libraryReflow = search && actions ? {
         search: rect(search),
-        label: rect(search.querySelector("label")),
+        label: rect(search.querySelector("[data-ios-food-search-field]")),
         inputFont: parseFloat(getComputedStyle(search.querySelector("input")).fontSize),
-        filter: rect(search.querySelector("button")),
+        filter: rect(search.querySelector(":scope > button")),
         actions: rect(actions),
         creation: Array.from(actions.querySelectorAll("button"), rect)
       } : null;
@@ -610,6 +637,7 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
     if (route === "/calories/food-hub") {
       await page.locator("[data-ios-library-search] input").waitFor();
       await assertDomOrder(page, "[data-ios-library-search] input", "[data-ios-library-actions] button", scene.ios, "food library search reading order");
+      if (scene.ios && scene.actions) await assertIosFoodSearchControls(page);
       if (scene.actions) {
         modalTriggers.push("[data-ios-library-actions] button:last-child");
         modalTriggers.push("[data-ios-library-actions] button:first-child");
