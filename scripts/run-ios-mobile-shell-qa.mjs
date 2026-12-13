@@ -550,6 +550,60 @@ async function assertShellHeader(page, scene) {
   }
 }
 
+// Keep the full week reachable without horizontal scrolling and allow
+// weekday labels to scale independently of the day number.
+async function assertIosMealPlanWeekStrip(page) {
+  const strip = page.locator('[data-ios-route="/my-meal-plan"] .grid:has(> button[aria-current="date"])');
+  await strip.waitFor();
+  const initial = await page.evaluate(() => ({
+    value: document.documentElement.style.getPropertyValue("font-size"),
+    priority: document.documentElement.style.getPropertyPriority("font-size"),
+    size: parseFloat(getComputedStyle(document.documentElement).fontSize)
+  }));
+  try {
+    for (const scale of [1, 2]) {
+      await page.evaluate(size => document.documentElement.style.setProperty("font-size", size + "px", "important"), initial.size * scale);
+      await waitForRootFontLayout(page, initial.size * scale);
+      const metrics = await strip.evaluate(root => {
+        const bounds = root.getBoundingClientRect();
+        const buttons = [...root.querySelectorAll(":scope > button")];
+        return {
+          count: buttons.length,
+          selected: buttons.filter(button => button.getAttribute("aria-current") === "date").length,
+          overflow: root.scrollWidth - root.clientWidth,
+          font: parseFloat(getComputedStyle(document.documentElement).fontSize),
+          controls: buttons.map(button => {
+            const box = button.getBoundingClientRect();
+            const label = button.firstElementChild;
+            const range = document.createRange();
+            range.selectNodeContents(label);
+            const text = range.getBoundingClientRect();
+            return {
+              width: box.width, height: box.height,
+              contained: box.left >= bounds.left - .5 && box.right <= bounds.right + .5,
+              labelContained: text.left >= box.left - .5 && text.right <= box.right + .5,
+              font: parseFloat(getComputedStyle(label).fontSize),
+            };
+          }),
+        };
+      });
+      assert.equal(metrics.count, 7, "all seven days remain available");
+      assert.equal(metrics.selected, 1, "one selected day");
+      assert.ok(metrics.overflow <= 1, "week strip does not require horizontal scrolling: " + JSON.stringify(metrics));
+      for (const control of metrics.controls) {
+        assert.ok(control.width >= 44 && control.height >= 44 && control.contained, "reachable week day: " + JSON.stringify(control));
+        assert.ok(control.labelContained && control.font >= metrics.font * .6875 - .1, "readable scaled weekday: " + JSON.stringify(control));
+      }
+    }
+  } finally {
+    await page.evaluate(({ value, priority }) => {
+      if (value) document.documentElement.style.setProperty("font-size", value, priority);
+      else document.documentElement.style.removeProperty("font-size");
+    }, initial);
+    await waitForRootFontLayout(page, initial.size);
+  }
+}
+
 async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
   const routes = ["/my-workout/plans", "/calories", "/my-meal-plan", "/calories/food-hub", "/my-recipes", "/settings", "/settings/nutrition-targets", "/wellness"];
   for (const route of routes) {
@@ -607,6 +661,7 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
         const navTop = (await page.locator("[data-ios-mobile-nav]").boundingBox())?.y;
         const summaryTop = (await page.locator(summary).boundingBox())?.y;
         assert.ok(navTop !== undefined && summaryTop !== undefined && summaryTop < navTop, "planned nutrition headline above floating navigation");
+        await assertIosMealPlanWeekStrip(page);
       }
     }
     if (route === "/settings") {
