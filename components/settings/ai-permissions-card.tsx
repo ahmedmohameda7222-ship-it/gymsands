@@ -159,7 +159,7 @@ export function AiPermissionsCard() {
 
   if (isLoading) {
     return (
-      <Card className="border-border/70">
+      <Card data-ios-connection-permissions className="border-border/70">
         <CardContent className="flex items-center gap-3 py-6">
           <Loader2 className="h-5 w-5 animate-spin text-primary" />
           <p className="text-sm text-muted-foreground">Loading AI permissions...</p>
@@ -171,7 +171,7 @@ export function AiPermissionsCard() {
   return (
     <div className="space-y-4">
       {confirmDialog}
-      <Card className="border-border/70">
+      <Card data-ios-connection-permissions className="border-border/70">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Shield className="h-5 w-5 text-primary" /> AI Permissions
@@ -211,6 +211,7 @@ export function AiPermissionsCard() {
             <button
               type="button"
               onClick={selectFullAccess}
+              aria-pressed={config.accessMode === "full"}
               disabled={controlsDisabled}
               className={`flex min-h-12 items-start gap-3 rounded-2xl border p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-60 ${
                 config?.accessMode === "full"
@@ -236,6 +237,7 @@ export function AiPermissionsCard() {
             <button
               type="button"
               onClick={selectCustomAccess}
+              aria-pressed={config.accessMode === "custom"}
               disabled={controlsDisabled}
               className={`flex min-h-12 items-start gap-3 rounded-2xl border p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-60 ${
                 config?.accessMode === "custom"
@@ -294,17 +296,18 @@ export function AiPermissionsCard() {
                   const perms = config.sections[section];
                   const details = AI_PERMISSION_SECTION_DETAILS[section];
                   return (
-                    <div key={section} className="rounded-2xl border bg-card p-4 space-y-3">
+                    <div key={section} data-ios-permission-area className="rounded-2xl border bg-card p-4 space-y-3">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                           <p className="text-sm font-semibold">{details.label}</p>
                           {details.sensitive ? <p className="mt-1 text-xs font-medium text-amber-700">Contains sensitive fitness or wellness data</p> : null}
                         </div>
-                        <div className="grid grid-cols-2 gap-2">
+                        <div data-ios-permission-actions className="grid grid-cols-2 gap-2">
                           <button
                             type="button"
                             onClick={() => toggleRead(section)}
                             aria-pressed={perms.read}
+                            aria-label={`${details.label}: View ${perms.read ? "ON" : "OFF"}`}
                             disabled={controlsDisabled}
                             className={`inline-flex min-h-12 items-center gap-1 rounded-xl border-2 px-3 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
                               perms.read
@@ -319,6 +322,7 @@ export function AiPermissionsCard() {
                             type="button"
                             onClick={() => toggleWrite(section)}
                             aria-pressed={perms.write}
+                            aria-label={`${details.label}: Change ${perms.write ? "ON" : "OFF"}`}
                             disabled={controlsDisabled}
                             className={`inline-flex min-h-12 items-center gap-1 rounded-xl border-2 px-3 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
                               perms.write

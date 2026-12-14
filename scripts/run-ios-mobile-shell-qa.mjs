@@ -1157,6 +1157,82 @@ async function checkIosCoachingAndFoodPreferences(page, scene, baseUrl, evidence
 }
 
 // Exercise actual progress editing and named photo controls without a write.
+// Use synthetic read-only status/activity; never save permissions or revoke a real connection.
+async function checkIosConnections(page, scene, baseUrl, evidenceDir) {
+  let valid = false;
+  let writes = 0;
+  const connection = { id: "qa-connection", scopes: [], is_active: true, created_at: "2026-01-01T10:00:00Z", last_used_at: null, revoked_at: null };
+  const activity = { id: "qa-activity", timestamp: connection.created_at, action: "QA-" + "LongUnbrokenActivity".repeat(5), category: "read", status: "allowed", summary: "Fixture-only activity", connectionLabel: "ChatGPT" };
+  const pattern = url => ["/api/mcp/connections", "/api/mcp/activity"].includes(url.pathname);
+  const handler = async route => {
+    if (route.request().method() !== "GET") { writes++; return route.abort(); }
+    const body = !valid ? {} : new URL(route.request().url()).pathname.endsWith("/connections") ? { connections: [connection] } : { activities: [activity] };
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  };
+  await page.route(pattern, handler);
+  const cards = "[data-ios-connection-hero], [data-ios-connection-status], [data-ios-connection-activity], [data-ios-connection-setup], [data-ios-connection-manual], [data-ios-connection-permissions]";
+  const geometry = async (name, scale) => {
+    await page.evaluate(scale => document.documentElement.style.setProperty("font-size", scale + "%", "important"), scale);
+    await waitForRootFontLayout(page, scale === 200 ? 32 : 16);
+    for (const card of await page.locator(cards).all()) {
+      const metrics = await card.evaluate(element => {
+        const box = element.getBoundingClientRect();
+        const controls = [...element.querySelectorAll("button, a")].map(node => {
+          const r = node.getBoundingClientRect();
+          return { width: r.width, height: r.height, contained: r.left >= box.left - 1 && r.right <= box.right + 1, name: node.getAttribute("aria-label") || node.textContent.trim() };
+        }).filter(control => control.width && control.height);
+        return { controls, overflow: document.documentElement.scrollWidth > innerWidth + 1 };
+      });
+      assert.ok(metrics.controls.every(control => control.name && control.width >= 44 && control.height >= 44 && control.contained) && !metrics.overflow, "connection controls and reflow: " + JSON.stringify(metrics));
+    }
+    await captureSettledRoute(page, evidenceDir, scene.id + "-" + name + "-" + scale, { top: true });
+  };
+  try {
+    await page.goto(baseUrl + "/settings/connections", { waitUntil: "networkidle", timeout: 30000 });
+    const hero = page.locator("[data-ios-connection-hero]");
+    const status = page.locator("[data-ios-connection-status]");
+    const history = page.locator("[data-ios-connection-activity]");
+    await status.getByRole("alert").waitFor(); await history.getByRole("alert").waitFor();
+    await hero.getByText("Connection unknown", { exact: true }).waitFor();
+    assert.equal(await status.getByRole("button", { name: "Revoke connection" }).isDisabled(), true);
+    assert.equal(await status.getByText("Not connected", { exact: true }).count(), 0);
+    assert.equal(await history.getByText("No ChatGPT activity has been recorded yet.").count(), 0);
+    await captureSettledRoute(page, evidenceDir, scene.id + "-connections-unverified", { top: true });
+    valid = true;
+    for (const card of [hero, status, history]) await card.getByRole("button", { name: "Refresh", exact: true }).click();
+    await status.locator("[data-ios-connection-dates]").waitFor(); await history.locator("[data-ios-connection-activity-row]").waitFor();
+    assert.equal(await status.getByRole("button", { name: "Revoke connection" }).isDisabled(), false);
+    const permissions = page.locator("[data-ios-connection-permissions]");
+    await permissions.getByRole("button", { name: "Choose specific areas", exact: false }).waitFor();
+    const switches = permissions.locator("[data-ios-permission-actions] button");
+    if (await switches.count()) {
+      assert.equal(await switches.count(), 16);
+      const names = await switches.evaluateAll(nodes => nodes.map(node => node.getAttribute("aria-label")));
+      assert.equal(new Set(names).size, 16, "scope controls identify their area and action");
+    }
+    for (const scale of [100, 200]) await geometry("connections", scale);
+    valid = false;
+    await status.getByRole("button", { name: "Refresh", exact: true }).click(); await history.getByRole("button", { name: "Refresh", exact: true }).click();
+    await status.getByRole("alert").waitFor(); await history.getByRole("alert").waitFor();
+    assert.equal(await status.locator("[data-ios-connection-dates]").count(), 0);
+    assert.equal(await history.locator("[data-ios-connection-activity-row]").count(), 0);
+    valid = true;
+    for (const [alias, target, name] of [["/settings/ai-imports", "/settings/connections", "connection-alias"], ["/settings/ai-imports/chatgpt-setup", "/settings/connections/chatgpt", "connection-setup-alias"]]) {
+      await page.goto(baseUrl + alias, { waitUntil: "networkidle", timeout: 30000 });
+      await page.waitForURL(url => url.pathname === target);
+      await captureSettledRoute(page, evidenceDir, scene.id + "-" + name, { top: true });
+      await writeFile(path.join(evidenceDir, scene.id + "-" + name + "-redirect.json"), JSON.stringify({ requestedRoute: alias, resolvedRoute: target }, null, 2));
+    }
+    await page.goto(baseUrl + "/settings/connections/chatgpt", { waitUntil: "networkidle", timeout: 30000 });
+    const setup = page.locator("[data-ios-connection-setup], [data-ios-connection-manual]"); await setup.waitFor();
+    if (await setup.locator("button").filter({ hasText: "Open ChatGPT" }).count()) assert.equal(await setup.getByRole("button", { name: "Open ChatGPT", exact: true }).isDisabled(), true);
+    for (const scale of [100, 200]) await geometry("connection-setup", scale);
+    assert.equal(writes, 0, "connection route QA is read-only");
+  } finally {
+    await page.evaluate(() => document.documentElement.style.removeProperty("font-size")); await page.unroute(pattern, handler);
+  }
+}
+
 async function checkIosProgressForms(page, scene, baseUrl, evidenceDir) {
   const date = "2026-12-01";
   const records = {
@@ -1390,6 +1466,7 @@ export async function runIosMobileShellQa({ browser, createContext, baseUrl, evi
       if (scene.ios) await checkIosSubscriptionAccess(page, scene, baseUrl, evidenceDir);
       if (scene.ios) await checkIosProfileEditor(page, scene, baseUrl, evidenceDir);
       if (scene.ios) await checkIosCoachingAndFoodPreferences(page, scene, baseUrl, evidenceDir);
+      if (scene.ios) await checkIosConnections(page, scene, baseUrl, evidenceDir);
       if (scene.ios) await checkIosProgressForms(page, scene, baseUrl, evidenceDir);
       if (scene.ios) await checkIosPersonalRecords(page, scene, baseUrl, evidenceDir);
       await checkPlanEditorScope(page, scene, baseUrl, evidenceDir);

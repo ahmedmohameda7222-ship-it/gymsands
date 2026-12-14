@@ -1874,4 +1874,47 @@
   html[data-plaivra-presentation="ios"] [data-ios-plan-exercise-context] dl { gap: 0; margin-top: 12px; }
   html[data-plaivra-presentation="ios"] [data-ios-plan-exercise-context] dl > div { padding-block: 10px; min-width: 0; }
   html[data-plaivra-presentation="ios"] [data-ios-plan-exercise-context] dl > div + div { border-top: 1px solid var(--border); }
+  /* Keep connection status, scopes, and activity readable without changing permissions. */
+  html[data-plaivra-presentation="ios"] :is([data-ios-connection-hero], [data-ios-connection-status], [data-ios-connection-activity], [data-ios-connection-setup], [data-ios-connection-manual], [data-ios-connection-permissions]) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-connection-hero], [data-ios-connection-status], [data-ios-connection-activity], [data-ios-connection-setup], [data-ios-connection-manual], [data-ios-connection-permissions]) :is(button, a) {
+    min-width: 44px;
+    min-height: 44px;
+    height: auto;
+    max-width: 100%;
+    white-space: normal;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-connection-hero], [data-ios-connection-status], [data-ios-connection-activity], [data-ios-connection-setup], [data-ios-connection-manual], [data-ios-connection-permissions]) svg {
+    flex-shrink: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-permission-area] {
+    min-width: 0;
+    padding-inline: 0;
+    border-inline: 0;
+    border-radius: 0;
+    border-block-end: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-permission-actions] {
+    min-width: 0;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-connection-activity-row] {
+    min-width: 0;
+    padding-inline: 0;
+    border-inline: 0;
+    border-block-end: 0;
+    border-radius: 0;
+    background: transparent;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-connection-activity-badges] {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-connection-setup] :is(button, a) {
+    min-height: 52px;
+  }
+
 }
