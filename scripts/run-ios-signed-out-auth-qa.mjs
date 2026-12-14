@@ -146,10 +146,24 @@ try {
           });
           return { inViewport: box.left >= -1 && box.right <= innerWidth + 1, buttons };
         });
-        return { headings: [...main.querySelectorAll("h1")].filter(visible).length, root, fields, passwordFields, languageSwitchers, viewport: innerWidth, scroll: document.documentElement.scrollWidth };
+        const headingGeometry = [...main.querySelectorAll("h1")].filter(visible).map(heading => {
+          const bounds = heading.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(heading);
+          const lines = [...range.getClientRects()].filter(rect => rect.width > 1);
+          return {
+            text: heading.textContent?.trim(),
+            width: bounds.width,
+            font: parseFloat(getComputedStyle(heading).fontSize),
+            lineWidths: lines.map(rect => rect.width),
+            textFits: lines.length > 0 && lines.every(rect => rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1),
+          };
+        });
+        return { headings: headingGeometry.length, headingGeometry, root, fields, passwordFields, languageSwitchers, viewport: innerWidth, scroll: document.documentElement.scrollWidth };
       });
       await writeFile(path.join(evidence, `${profile.id}-${name}-geometry.json`), JSON.stringify(metrics, null, 2));
       assert.equal(metrics.headings, 1, "one visible page heading is required");
+      assert.ok(metrics.headingGeometry.every(heading => heading.textFits && heading.font >= metrics.root * 1.5 - .5), `heading must retain text scale and fit its reading measure: ${JSON.stringify(metrics.headingGeometry)}`);
       assert.ok(Math.abs(metrics.root - profile.scale * .16) < .5, "synthetic root scale applied");
       assert.ok(metrics.scroll <= metrics.viewport + 1, "document overflow");
       assert.ok(metrics.fields.length && metrics.fields.every(field => field.labelled && field.font >= metrics.root - .5), "form fields must have labels and follow text scale");

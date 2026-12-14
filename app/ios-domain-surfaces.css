@@ -683,6 +683,16 @@
 
   /* 16 — Authentication and onboarding: original forms, focus,
      validation and recovery actions; larger readable input text. */
+  /* Preserve public-auth reading measure at enlarged root text. */
+  @media (max-width: 639px) {
+    html[data-plaivra-presentation="ios"] [data-ios-auth] {
+      padding-inline: min(1rem, 16px);
+    }
+    html[data-plaivra-presentation="ios"] [data-ios-auth] [data-ios-content-card] > div {
+      padding-inline: min(1rem, 16px);
+      min-width: 0;
+    }
+  }
   html[data-plaivra-presentation="ios"] [data-ios-auth] [data-ios-language-switcher] {
     gap: 4px;
     padding: 4px;
