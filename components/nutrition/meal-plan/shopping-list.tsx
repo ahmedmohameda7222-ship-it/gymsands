@@ -11,15 +11,14 @@ import { useNutritionV1Translation } from "@/lib/i18n/nutrition-v1";
 import { localeWeekStartDay, parseMealPlanWeekStartOverride, startOfMealPlanWeek, weekStartOverrideKey, type MealPlanWeekStartOverride } from "@/lib/nutrition-v1/week-start";
 import type { ShoppingNeed, MealPlanWeekRow } from "@/services/nutrition-v1/server/meal-plan";
 import { mealPlanApi } from "./meal-plan-api";
-
-type ShoppingState = "Needed" | "Purchased" | "Don't need";
+import { shoppingNeedKey as keyFor, summarizeShoppingProgress, type ShoppingState } from "./shopping-progress";
+import { useIosMobilePresentation } from "@/lib/platform/use-ios-mobile-presentation";
 type ManualItem = { id: string; name: string; quantity: number; unit: string; state: ShoppingState; notes: string };
 type DerivedEdit = { quantity: number | null; notes: string };
 type ShoppingOverride = { states: Record<string, ShoppingState>; manualItems: ManualItem[]; derivedEdits: Record<string, DerivedEdit>; };
 type ApiResponse = { week: MealPlanWeekRow | null; shoppingNeeds: ShoppingNeed[] };
 
 function shift(date: string, days: number) { const value = new Date(`${date}T12:00:00Z`); value.setUTCDate(value.getUTCDate() + days); return value.toISOString().slice(0, 10); }
-function keyFor(need: ShoppingNeed) { return `${need.foodId}|${need.unit}|${need.qualifier ?? ""}`; }
 function object(value: unknown): Record<string, unknown> { return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {}; }
 function normalizeState(value: unknown): ShoppingState { return value === "Purchased" || value === "Don't need" ? value : "Needed"; }
 function shoppingExcludedOccurrenceIds(week: MealPlanWeekRow | null) { const raw = object(week?.week_override_json).shoppingExcludedOccurrenceIds; return Array.isArray(raw) ? raw.filter((id): id is string => typeof id === "string" && id.length > 0) : []; }
@@ -37,7 +36,8 @@ export function ShoppingList() {
   const params = useSearchParams();
   const { user } = useAuth();
   const today = useTodayDate();
-  const { nt, locale, dir } = useNutritionV1Translation();
+  const { nt, locale, dir, language } = useNutritionV1Translation();
+  const iosMobile = useIosMobilePresentation();
   const [weekStartOverride, setWeekStartOverride] = useState<MealPlanWeekStartOverride>("locale");
   const localeFirstDay = localeWeekStartDay(locale);
   const effectiveFirstDay = weekStartOverride === "locale" ? localeFirstDay : weekStartOverride;
@@ -60,6 +60,12 @@ export function ShoppingList() {
 
   const shoppingOverride = useMemo(() => shoppingFromWeek(data?.week ?? null), [data]);
   const excludedOccurrenceIds = useMemo(() => shoppingExcludedOccurrenceIds(data?.week ?? null), [data]);
+  const progress = useMemo(() => summarizeShoppingProgress(data?.shoppingNeeds ?? [], shoppingOverride.states, shoppingOverride.manualItems), [data, shoppingOverride]);
+  const showProgress = iosMobile && !error && data?.week?.week_start_date === weekStart && progress.total > 0;
+  const progressLabel = language === "ar" ? "تم شراؤها من العناصر المطلوبة" : language === "de" ? "Gekaufte von benötigten Einträgen" : "Purchased of required items";
+  const progressTitle = language === "ar" ? "تقدم التسوق" : language === "de" ? "Einkaufsfortschritt" : "Shopping progress";
+  const noRequired = language === "ar" ? "لا توجد عناصر مطلوبة للشراء" : language === "de" ? "Keine Einkäufe erforderlich" : "No purchases required";
+  const formatCount = (value: number) => new Intl.NumberFormat(locale).format(value);
 
   async function saveShopping(next: ShoppingOverride) {
     if (busy) return; setBusy(true);
@@ -99,6 +105,18 @@ export function ShoppingList() {
       {notice ? <p role="status" className="mt-4 rounded-xl bg-muted p-3 text-sm">{notice}</p> : null}
       {error ? <p role="alert" className="mt-4 text-sm text-destructive">{error}</p> : null}
       {excludedOccurrenceIds.length ? <p role="status" className="mt-4 rounded-xl border border-border p-3 text-sm text-muted-foreground">{nt("reviewedSkippedSources", { count: excludedOccurrenceIds.length })}</p> : null}
+
+      {showProgress ? <section data-ios-shopping-summary aria-labelledby="shopping-progress-heading" className="space-y-3">
+        <h2 id="shopping-progress-heading" className="text-sm font-semibold">{progressTitle}</h2>
+        {progress.required > 0 ? <div>
+          <p data-ios-shopping-purchased className="text-2xl font-semibold tabular-nums" dir="auto">{formatCount(progress.purchased)} / {formatCount(progress.required)}</p>
+          <p className="text-sm text-muted-foreground">{progressLabel}</p>
+          <progress data-ios-shopping-progress className="mt-3 block h-2 w-full" value={progress.purchased} max={progress.required} aria-label={progressLabel} aria-valuetext={`${formatCount(progress.purchased)} / ${formatCount(progress.required)}`} />
+        </div> : <p className="text-sm font-medium">{noRequired}</p>}
+        <dl data-ios-shopping-counts className="grid gap-2 text-sm">
+          {([["Needed", progress.needed], ["Purchased", progress.purchased], ["Don't need", progress.notNeeded]] as const).map(([state, count]) => <div key={state}><dt className="text-muted-foreground">{stateLabel(state)}</dt><dd className="font-semibold tabular-nums" data-shopping-count={state}>{formatCount(count)}</dd></div>)}
+        </dl>
+      </section> : null}
 
       <section className="py-5" aria-labelledby="derived-shopping">
         <h2 id="derived-shopping" className="font-semibold">{nt("fromThisWeek")}</h2><p className="mt-1 text-sm text-muted-foreground">{nt("aggregationDescription")}</p>

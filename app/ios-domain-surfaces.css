@@ -212,7 +212,7 @@
     background: var(--surface);
     padding: 14px 16px;
   }
-  html[data-plaivra-presentation="ios"] [data-ios-meal-plan-progress] {
+  html[data-plaivra-presentation="ios"] :is([data-ios-meal-plan-progress], [data-ios-shopping-progress]) {
     appearance: none;
     -webkit-appearance: none;
     border: 0;
@@ -222,15 +222,15 @@
     accent-color: hsl(var(--primary));
     overflow: hidden;
   }
-  html[data-plaivra-presentation="ios"] [data-ios-meal-plan-progress]::-webkit-progress-bar {
+  html[data-plaivra-presentation="ios"] :is([data-ios-meal-plan-progress], [data-ios-shopping-progress])::-webkit-progress-bar {
     border-radius: 999px;
     background: hsl(var(--muted));
   }
-  html[data-plaivra-presentation="ios"] [data-ios-meal-plan-progress]::-webkit-progress-value {
+  html[data-plaivra-presentation="ios"] :is([data-ios-meal-plan-progress], [data-ios-shopping-progress])::-webkit-progress-value {
     border-radius: 999px;
     background: hsl(var(--primary));
   }
-  html[data-plaivra-presentation="ios"] [data-ios-meal-plan-progress]::-moz-progress-bar {
+  html[data-plaivra-presentation="ios"] :is([data-ios-meal-plan-progress], [data-ios-shopping-progress])::-moz-progress-bar {
     border-radius: 999px;
     background: hsl(var(--primary));
   }
@@ -303,6 +303,23 @@
     border: 0;
     border-radius: var(--ios-card-radius);
     background: var(--surface);
+  }
+
+  html[data-plaivra-presentation="ios"] [data-ios-shopping-counts] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.5rem), 1fr));
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/my-meal-plan/shopping"] main {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/my-meal-plan/shopping"] main :is(select, input, button) {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/my-meal-plan/shopping"] main button {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   /* 12 — Recipes and cooking: one content surface per task,

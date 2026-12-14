@@ -53,6 +53,7 @@ export const NUTRITION_V1_QA_SCENARIOS = Object.freeze([
   scenario("meal-plan-tablet", "/my-meal-plan", "768x1024"),
   scenario("meal-plan-rtl-large-text", "/my-meal-plan", "430x932", { direction: "rtl", language: "ar", largeText: true }),
   scenario("shopping-list-three-states", "/my-meal-plan/shopping", "390x844"),
+  scenario("shopping-list-three-states-ios", `/my-meal-plan/shopping?week=${MEAL_PLAN_QA_WEEK_START}&date=${MEAL_PLAN_QA_WEEK_START}`, "390x844", { ios: true }),
   scenario("meal-plan-skip-review-remove", "/my-meal-plan", "390x844"),
   scenario("meal-plan-chatgpt-review-stale", "/my-meal-plan", "1024x768"),
   scenario("meal-plan-offline-conflict-partial-estimated", `/my-meal-plan?date=2026-08-26&week=${MEAL_PLAN_QA_WEEK_START}`, "430x932", { offline: true }),
@@ -189,7 +190,7 @@ function mealPlanOfflineQueueFixture(item) {
 
 function mealPlanFixture(item, date = "2026-08-26") {
   const occurrence = { id: "33333333-3333-4333-8333-333333333333", week_id: "44444444-4444-4444-8444-444444444444", user_id: MOCK_AUTH_USER_ID, plan_date: date, meal_slot_key: "Lunch", position: 0, source_type: "food", source_id: "11111111-1111-4111-8111-111111111111", source_version_id: null, resolved_quantity: 1, resolved_serving_label: "1 bowl", frozen_name: item.language === "ar" ? "وعاء أرز بالدجاج" : "Chicken rice bowl", frozen_snapshot: { nutrition: { calories: 540, protein_g: 48, carbs_g: 63, fat_g: 12 }, shoppingIngredients: [{ foodId: "55555555-5555-4555-8555-555555555555", name: item.language === "ar" ? "صدر دجاج" : "Chicken breast", quantity: 400, unit: "g", qualifier: null }] }, status: item.name.includes("skip") ? "skipped" : "planned", completed_at: null, actual_log_group_id: null };
-  const weekOverride = item.name === "shopping-list-three-states" ? { shopping: { states: {}, derivedEdits: {}, manualItems: [{ id: "shopping-purchased", name: "Sparkling water", quantity: 2, unit: "bottles", state: "Purchased", notes: "" }, { id: "shopping-dont-need", name: "Napkins", quantity: 1, unit: "pack", state: "Don't need", notes: "Already at home" }] } } : {};
+  const weekOverride = item.name.startsWith("shopping-list-three-states") ? { shopping: { states: {}, derivedEdits: {}, manualItems: [{ id: "shopping-purchased", name: "Sparkling water", quantity: 2, unit: "bottles", state: "Purchased", notes: "" }, { id: "shopping-dont-need", name: "Napkins", quantity: 1, unit: "pack", state: "Don't need", notes: "Already at home" }] } } : {};
   return { week: { id: occurrence.week_id, user_id: occurrence.user_id, week_start_date: MEAL_PLAN_QA_WEEK_START, revision: 3, week_override_json: weekOverride }, occurrences: mealPlanOfflineEvidenceOccurrences(item, occurrence), target: { available: true, effective_from: MEAL_PLAN_QA_WEEK_START, effective_to: null, values: { calories: 2200, protein_g: 160, carbs_g: 240, fat_g: 70, water_ml: 2500 }, source: "rendered_qa_fixture", source_evidence: { authority: "rendered_qa" }, reason: "effective_target" }, pendingChangeRequests: item.name.includes("chatgpt") ? [{ id: "66666666-6666-4666-8666-666666666666", base_revision: 2, proposal_json: { summary: "Move lunch later" }, state: item.name.includes("stale") ? "stale" : "pending" }] : [], shoppingNeeds: [{ foodId: "55555555-5555-4555-8555-555555555555", name: item.language === "ar" ? "صدر دجاج" : "Chicken breast", quantity: 400, unit: "g", qualifier: null, sourceOccurrenceIds: [occurrence.id] }] };
 }
 
@@ -324,7 +325,7 @@ export async function installNutritionV1ApiFixtures(context, item) {
 
 async function createContext(browser, item) {
   const browserLocale = item.language === "ar" ? "ar-EG" : item.language === "de" ? "de-DE" : "en-GB";
-  const context = await browser.newContext({ viewport: { width: item.viewport.width, height: item.viewport.height }, reducedMotion: "reduce", colorScheme: "light", locale: browserLocale });
+  const context = await browser.newContext({ viewport: { width: item.viewport.width, height: item.viewport.height }, reducedMotion: "reduce", colorScheme: "light", locale: browserLocale, ...(item.ios ? { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1", isMobile: true, hasTouch: true } : {}) });
   const mealPlanQueue = mealPlanOfflineQueueFixture(item);
   await context.addInitScript(({ direction, language, largeText, offline, recipeId, cooking, mealPlanQueue, mockAuthUserId, mealPlanWeekStart }) => {
     try { localStorage.setItem("plaivra.language.v1", language); } catch { /* origin may not be available yet */ }
@@ -504,7 +505,9 @@ async function collectMetrics(page) {
       disabled: element.matches(":disabled"),
       options: Array.from(element.options, option => ({ value: option.value, label: option.label, disabled: option.matches(":disabled") }))
     }));
-    return { shoppingStateControls, horizontalOverflowPx: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth), unnamedInteractiveElements, compactInteractiveTargets: compact.length, compactTargetDetails: compact.slice(0, 16), interactiveElements: interactive.length, h1: document.querySelector("h1")?.textContent?.trim() || null, direction: document.documentElement.dir || getComputedStyle(document.documentElement).direction, htmlLanguage: document.documentElement.lang || null, bodyText: String(document.body?.innerText || "").slice(0, 12000) };
+    const shoppingProgress = document.querySelector("[data-ios-shopping-progress]");
+    const shoppingCounts = Object.fromEntries([...document.querySelectorAll("[data-shopping-count]")].map(node => [node.getAttribute("data-shopping-count"), node.textContent]));
+    return { shoppingStateControls, shoppingProgress: shoppingProgress instanceof HTMLProgressElement && visible(shoppingProgress) ? { value: shoppingProgress.value, max: shoppingProgress.max, label: shoppingProgress.getAttribute("aria-label") } : null, shoppingCounts, horizontalOverflowPx: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth), unnamedInteractiveElements, compactInteractiveTargets: compact.length, compactTargetDetails: compact.slice(0, 16), interactiveElements: interactive.length, h1: document.querySelector("h1")?.textContent?.trim() || null, direction: document.documentElement.dir || getComputedStyle(document.documentElement).direction, htmlLanguage: document.documentElement.lang || null, bodyText: String(document.body?.innerText || "").slice(0, 12000) };
   });
 }
 
@@ -527,7 +530,7 @@ export function localizedAssertions(item, metrics) {
   const failures = [];
   const body = metrics.bodyText || "";
   if (/Please sign in before using (?:Meal Plan|My Recipes)\./i.test(body)) failures.push("rendered authenticated state fell back to sign-in error");
-  if (item.name === "shopping-list-three-states") {
+  if (item.name.startsWith("shopping-list-three-states")) {
     const expected = [
       { name: "Shopping state for Chicken breast", section: "derived-shopping", value: "Needed" },
       { name: "Shopping state for Sparkling water", section: "manual-shopping", value: "Purchased" },
@@ -535,6 +538,10 @@ export function localizedAssertions(item, metrics) {
     ];
     const controls = metrics.shoppingStateControls ?? [];
     const choices = ["Needed", "Purchased", "Don't need"];
+    if (item.ios) {
+      if (metrics.shoppingProgress?.value !== 1 || metrics.shoppingProgress?.max !== 2 || !metrics.shoppingProgress?.label) failures.push("iOS shopping progress must count one purchased of two required");
+      for (const state of choices) if (metrics.shoppingCounts?.[state] !== "1") failures.push("incorrect iOS shopping count: " + state);
+    } else if (metrics.shoppingProgress) failures.push("Shopping progress must remain iOS-only");
     if (controls.length !== expected.length) failures.push(`expected 3 visible Shopping state controls, received ${controls.length}`);
     for (const { name, section, value } of expected) {
       const matches = controls.filter(control => control.name === name && control.section === section);
