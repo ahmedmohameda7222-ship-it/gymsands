@@ -921,6 +921,60 @@ async function checkIosSettingsChildren(page, scene, baseUrl, evidenceDir) {
   }
 }
 
+// Exercise actual progress editing and named photo controls without a write.
+async function checkIosProgressForms(page, scene, baseUrl, evidenceDir) {
+  const date = "2026-12-01";
+  const records = {
+    progress_entries: [{ id: "00000000-0000-4000-8000-000000000044", user_id: "00000000-0000-4000-8000-000000000001", entry_date: date, body_weight_kg: 75.5, waist_cm: 80, notes: "QA note before edit", created_at: `${date}T08:00:00Z`, updated_at: `${date}T08:00:00Z` }],
+    body_measurements: [],
+    progress_photos: []
+  };
+  const pattern = url => url.hostname.endsWith(".supabase.co") && Object.hasOwn(records, url.pathname.split("/").at(-1));
+  const handler = async route => {
+    assert.equal(route.request().method(), "GET", "read-only progress QA must not mutate private data");
+    const key = new URL(route.request().url()).pathname.split("/").at(-1);
+    await route.fulfill({ status: 200, contentType: "application/json", headers: { "x-plaivra-qa-fixture": "progress-read-only" }, body: JSON.stringify(records[key]) });
+  };
+  await page.route(pattern, handler);
+  try {
+    const response = await page.goto(baseUrl + "/progress", { waitUntil: "networkidle", timeout: 30000 });
+    assert.equal(response?.status(), 200);
+    const link = page.locator("[data-ios-progress-records]");
+    await link.waitFor();
+    assert.equal(await link.getAttribute("href"), "/personal-records");
+    assert.ok((await link.boundingBox())?.height >= 56, "records navigation target");
+    await page.getByRole("button", { name: `Edit progress entry from ${date}` }).click();
+    const editor = page.locator("[data-ios-progress-edit]");
+    await editor.waitFor();
+    assert.equal(await page.getByRole("tab", { name: "History", exact: true }).getAttribute("aria-selected"), "true");
+    const note = editor.getByRole("textbox", { name: "Notes", exact: true });
+    assert.equal(await note.inputValue(), "QA note before edit");
+    await note.fill("QA unsaved text, not a number");
+    for (const scale of [100, 200]) {
+      await page.evaluate(scale => document.documentElement.style.setProperty("font-size", scale + "%", "important"), scale);
+      await waitForRootFontLayout(page, scale === 200 ? 32 : 16);
+      const metrics = await editor.locator("input").evaluateAll(nodes => nodes.map(node => ({ name: [...(node.labels || [])].map(label => label.textContent.trim()).join(" "), type: node.type, width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height, size: parseFloat(getComputedStyle(node).fontSize), rootSize: parseFloat(getComputedStyle(document.documentElement).fontSize) })));
+      assert.equal(metrics.length, 15, "all edit fields remain available");
+      assert.ok(metrics.every(field => field.name && field.width >= 44 && field.height >= 44 && field.size >= field.rootSize - .5), "progress edit labels and geometry: " + JSON.stringify(metrics));
+      assert.equal(await note.inputValue(), "QA unsaved text, not a number");
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "progress editor horizontal overflow");
+      await captureSettledRoute(page, evidenceDir, scene.id + "-progress-edit-" + scale, { top: true });
+    }
+    await editor.getByRole("button", { name: "Cancel", exact: true }).click();
+    await editor.waitFor({ state: "detached" });
+    await page.getByRole("tab", { name: "Photos", exact: true }).click();
+    const photos = page.locator("[data-ios-progress-photos]");
+    await photos.waitFor();
+    for (const label of ["Photo file", "Type", "Date", "Before", "After"]) assert.equal(await photos.getByLabel(label, { exact: true }).count(), 1, "named private photo field: " + label);
+    assert.equal(await photos.locator("[data-ios-progress-comparison]").count(), 0, "no invented photo comparison");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "progress photos horizontal overflow");
+    await captureSettledRoute(page, evidenceDir, scene.id + "-progress-photos-200", { top: true });
+  } finally {
+    await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+    await page.unroute(pattern, handler);
+  }
+}
+
 // Browser emulation on the actual Next.js target; not real-device Safari certification.
 export async function runIosMobileShellQa({ browser, createContext, baseUrl, evidenceDir }) {
   const cases = [
@@ -1043,6 +1097,7 @@ export async function runIosMobileShellQa({ browser, createContext, baseUrl, evi
       await checkDomainHierarchy(page, scene, baseUrl, evidenceDir);
       if (scene.ios) await checkIosWellnessRoutes(page, scene, baseUrl, evidenceDir);
       if (scene.ios) await checkIosSettingsChildren(page, scene, baseUrl, evidenceDir);
+      if (scene.ios) await checkIosProgressForms(page, scene, baseUrl, evidenceDir);
       await checkPlanEditorScope(page, scene, baseUrl, evidenceDir);
       const welcome = await page.goto(`${baseUrl}/welcome`, { waitUntil: "networkidle", timeout: 30_000 });
       assert.equal(welcome?.status(), 200);
