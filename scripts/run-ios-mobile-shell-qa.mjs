@@ -788,9 +788,13 @@ async function assertAdaptivePageHeading(page, evidenceDir, name) {
       const lines = new Set([...range.getClientRects()].filter(rect => rect.width > 0).map(rect => Math.round(rect.top)));
       if (lines.size > 1) broken.push(word[0]);
     }
-    return { text: element.textContent, broken, size: parseFloat(getComputedStyle(element).fontSize), rootSize: parseFloat(getComputedStyle(document.documentElement).fontSize), width: element.clientWidth, scrollWidth: element.scrollWidth };
+    const content = element.closest('[data-ios-route-content="standard"]');
+    const gutter = content ? parseFloat(getComputedStyle(content).paddingInlineStart) : null;
+    return { text: element.textContent, broken, size: parseFloat(getComputedStyle(element).fontSize), rootSize: parseFloat(getComputedStyle(document.documentElement).fontSize), width: element.clientWidth, scrollWidth: element.scrollWidth, gutter, viewport: innerWidth };
   });
   assert.ok(metrics.broken.length === 0 && metrics.size >= 1.375 * metrics.rootSize - .1 && metrics.scrollWidth <= metrics.width + 1, "adaptive heading readability: " + JSON.stringify(metrics));
+  const maxGutter = metrics.viewport >= 640 ? 24 : metrics.viewport <= 355 ? 16 : 20;
+  assert.ok(metrics.gutter !== null && metrics.gutter <= maxGutter + .1, "adaptive content inset: " + JSON.stringify(metrics));
   await writeFile(path.join(evidenceDir, name + "-heading.json"), JSON.stringify(metrics, null, 2));
 }
 

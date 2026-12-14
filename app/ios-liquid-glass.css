@@ -28,6 +28,17 @@
     font-family: var(--ios-font);
   }
 
+  /* Text scales; the compact content inset must not consume the extra
+     reading measure. Preserve normal-size gutters and focused layouts. */
+  html[data-plaivra-presentation="ios"] [data-ios-route-content="standard"] {
+    padding-inline: min(1rem, var(--ios-gutter));
+  }
+  @media (min-width: 640px) {
+    html[data-plaivra-presentation="ios"] [data-ios-route-content="standard"] {
+      padding-inline: min(1.5rem, 24px);
+    }
+  }
+
   /* Material is opt-in. Do not apply blur to content cards or data tables. */
   html[data-plaivra-presentation="ios"] .ios-glass-material,
   html[data-plaivra-presentation="ios"] [data-mobile-floating-nav] > nav {

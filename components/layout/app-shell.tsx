@@ -250,7 +250,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           initial={reduceRouteMotion ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={reduceRouteMotion ? { duration: 0 } : { duration: 0.22, ease: "easeOut" }}
-          data-ios-route-content
+          data-ios-route-content={focusedDetail ? "focused" : "standard"}
           className={cn("mx-auto w-full max-w-7xl", focusedDetail ? "px-3 py-0 sm:px-5 sm:py-0 lg:px-8 lg:py-7" : "px-4 py-5 sm:px-6 sm:py-7 lg:px-8")}
         >
           {children}
