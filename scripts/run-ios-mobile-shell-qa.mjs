@@ -1131,7 +1131,7 @@ async function checkIosCoachingAndFoodPreferences(page, scene, baseUrl, evidence
             const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
             const controls = [...element.querySelectorAll("input, textarea, button")].map(node => {
               const r = node.getBoundingClientRect();
-              return { field: node.matches("input,textarea"), name: node.getAttribute("aria-label") || (node.labels ? [...node.labels].map(label => label.textContent.trim()).join(" ") : node.textContent.trim()), width: r.width, height: r.height, size: parseFloat(getComputedStyle(node).fontSize), contained: r.left >= box.left - 1 && r.right <= box.right + 1 };
+              return { field: node.matches("input,textarea"), name: node.getAttribute("aria-label") || [...(node.labels ?? [])].map(label => label.textContent.trim()).filter(Boolean).join(" ") || node.textContent.trim(), width: r.width, height: r.height, size: parseFloat(getComputedStyle(node).fontSize), contained: r.left >= box.left - 1 && r.right <= box.right + 1 };
             });
             return { root, controls, overflow: document.documentElement.scrollWidth > innerWidth + 1 };
           });

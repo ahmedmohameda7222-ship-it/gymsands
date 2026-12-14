@@ -59,6 +59,7 @@ for (const [label, Page, load, save, stored, selector, saveLabel] of [
       await render(Page);
       expect(field()).toBeNull();
       expect(host.querySelector('[role="alert"]')).not.toBeNull();
+      if (label !== "fitness") expect(host.querySelector('[role="alert"]')?.textContent?.match(/Food preferences could not be loaded\./g)).toHaveLength(1);
       load.mockResolvedValueOnce(stored);
       await act(async () => button("Retry").click());
       expect(field().value).toBe("Stored context");

@@ -147,7 +147,7 @@ function FoodPreferencesEditor({ userId }: { userId?: string }) {
   }
 
   if (state.phase === "load-error") {
-    return <div data-ios-food-preferences-form className="space-y-5" dir={dir}><p className="max-w-3xl text-sm leading-6 text-muted-foreground">{c.intro}</p><div className="rounded-[18px] border border-destructive/30 bg-destructive/10 p-4" role="alert"><div className="flex items-center gap-2 font-semibold"><AlertTriangle className="h-5 w-5" />{c.loadError}</div><p className="mt-2 text-sm text-muted-foreground">{state.loadError}</p><p className="mt-1 text-sm text-muted-foreground">{c.loadErrorHelp}</p><Button className="mt-4 min-h-11" disabled={!userId} onClick={() => void loadPreferences()}><RefreshCw className="h-4 w-4" />{c.retry}</Button></div></div>;
+    return <div data-ios-food-preferences-form className="space-y-5" dir={dir}><p className="max-w-3xl text-sm leading-6 text-muted-foreground">{c.intro}</p><div className="rounded-[18px] border border-destructive/30 bg-destructive/10 p-4" role="alert"><div className="flex items-center gap-2 font-semibold"><AlertTriangle className="h-5 w-5" />{c.loadError}</div>{state.loadError && state.loadError !== c.loadError ? <p className="mt-2 text-sm text-muted-foreground">{state.loadError}</p> : null}<p className="mt-1 text-sm text-muted-foreground">{c.loadErrorHelp}</p><Button className="mt-4 min-h-11" disabled={!userId} onClick={() => void loadPreferences()}><RefreshCw className="h-4 w-4" />{c.retry}</Button></div></div>;
   }
 
   const form = state.form!;
