@@ -29,7 +29,7 @@ test("declared compatibility marker remains distinct from applied Plan 9 schema 
   assert.equal(resolved.expectedDatabaseMigrationVersion, "20260724232734");
   assert.equal(resolved.latestAppliedMigrationVersion, "20261013070122");
   assert.ok(resolved.latestAppliedMigrationVersion.localeCompare(resolved.expectedDatabaseMigrationVersion) > 0);
-  assert.deepEqual(pendingEntries.map((entry) => entry.localFile), []);
+  assert.deepEqual(pendingEntries.map((entry) => entry.localFile), ["20261214130000_mcp_food_catalog_lock_volatility.sql"]);
   assert.equal(plan4.state, "applied_version_alias");
   assert.equal(plan5.state, "applied_version_alias");
   assert.equal(correction.state, "applied_version_alias");
@@ -39,23 +39,23 @@ test("declared compatibility marker remains distinct from applied Plan 9 schema 
   assert.equal(plan6Correction.state, "applied_version_alias");
   assert.equal(plan6Correction.productionVersion, "20260910071241");
   assert.equal(plan6Correction.productionName, "food_catalog_governance_gtin_lock_exactness");
-  assert.equal(resolved.migrationLedgerReconciliationState, "reconciled");
-  assert.equal(ledger.pendingCount, 0);
-  assert.equal(resolved.pendingMigrationCount, 0);
+  assert.equal(resolved.migrationLedgerReconciliationState, "pending");
+  assert.equal(ledger.pendingCount, 1);
+  assert.equal(resolved.pendingMigrationCount, 1);
   assert.equal(resolved.schemaAppliedUntrackedCount, 0);
-  assert.equal(resolved.unresolvedMigrationCount, 0);
+  assert.equal(resolved.unresolvedMigrationCount, 1);
 });
 
-test("Next build metadata preserves the declared marker after Plan 9 schema-hardening reconciliation", async () => {
+test("Next build metadata preserves the declared marker and reports the pending MCP migration", async () => {
   const { releaseMetadata } = await import("../next.config.mjs");
 
   assert.equal(releaseMetadata.schemaCompatibilityVersion, "2");
   assert.equal(releaseMetadata.expectedDatabaseMigrationVersion, "20260724232734");
   assert.equal(releaseMetadata.latestAppliedMigrationVersion, "20261013070122");
-  assert.equal(releaseMetadata.migrationLedgerReconciliationState, "reconciled");
-  assert.equal(releaseMetadata.pendingMigrationCount, "0");
+  assert.equal(releaseMetadata.migrationLedgerReconciliationState, "pending");
+  assert.equal(releaseMetadata.pendingMigrationCount, "1");
   assert.equal(releaseMetadata.schemaAppliedUntrackedCount, "0");
-  assert.equal(releaseMetadata.unresolvedMigrationCount, "0");
+  assert.equal(releaseMetadata.unresolvedMigrationCount, "1");
 });
 
 test("rejects a marker that is not represented by a resolved Production migration", () => {
