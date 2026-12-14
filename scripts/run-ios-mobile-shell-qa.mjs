@@ -775,6 +775,93 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
   }
 }
 
+// Read-only tracker evidence on actual routes. The seeded records exist only
+// inside this mock-auth browser context and never reach production storage.
+async function checkIosWellnessRoutes(page, scene, baseUrl, evidenceDir) {
+  const longName = "Wellness tracking entry — " + "LongUnbrokenLabel".repeat(4);
+  const date = await page.evaluate(() => new Date().toLocaleDateString("en-CA"));
+  const stamped = { id: "00000000-0000-4000-8000-000000000033", user_id: "00000000-0000-4000-8000-000000000001", created_at: `${date}T08:00:00Z`, updated_at: `${date}T08:00:00Z` };
+  const records = {
+    fitness_habits: { ...stamped, habit_date: date, name: longName, notes: "QA only", completed: false },
+    supplement_logs: { ...stamped, supplement_date: date, name: longName, dose: "User-entered dose", time: "08:00", reminder: "QA only", taken_today: false },
+    daily_fit_tasks: { ...stamped, task_date: date, title: longName, notes: "QA only", completed: false },
+    sleep_recovery_logs: { ...stamped, log_date: date, hours_slept: 7, sleep_quality: "good", recovery_level: "3", fatigue_level: "2", soreness_level: "2", notes: longName },
+    water_logs: { ...stamped, log_date: date, amount_ml: 1250 }
+  };
+  const pattern = url => url.hostname.endsWith(".supabase.co") && Object.hasOwn(records, url.pathname.split("/").at(-1));
+  const handler = async route => {
+    const request = route.request();
+    assert.equal(request.method(), "GET", "read-only wellness QA must not mutate tracker records");
+    const key = new URL(request.url()).pathname.split("/").at(-1);
+    await route.fulfill({ status: 200, contentType: "application/json", headers: { "content-range": "0-0/1", "x-plaivra-qa-fixture": "wellness-read-only" }, body: JSON.stringify([records[key]]) });
+  };
+  await page.route(pattern, handler);
+  try {
+    for (const [route, fieldCount] of [["/hydration", 1], ["/habits", 2], ["/supplements", 4], ["/sleep-recovery", 10], ["/daily-fit-tasks", 2]]) {
+      const response = await page.goto(baseUrl + route, { waitUntil: "networkidle", timeout: 30000 });
+      assert.equal(response?.status(), 200);
+      assert.equal(new URL(page.url()).pathname, route);
+      const root = page.locator("[data-ios-route]");
+      const hydration = route === "/hydration";
+      const selector = hydration ? "[data-ios-hydration-content]" : "[data-ios-wellness-tracker]";
+      const form = root.locator(selector);
+      await form.locator("input").first().waitFor();
+      const fieldSelector = hydration ? "[data-ios-hydration-manual] input" : "[data-ios-wellness-field] :is(input, select)";
+      assert.equal(await form.locator(fieldSelector).count(), fieldCount, route + " form fields retained");
+      if (!hydration) await form.locator("[data-ios-wellness-row-card]").first().waitFor();
+      for (const scale of [100, 200]) {
+        await page.evaluate(scale => document.documentElement.style.setProperty("font-size", scale + "%", "important"), scale);
+        await waitForRootFontLayout(page, scale === 200 ? 32 : 16);
+        const metrics = await form.evaluate((element, selector) => {
+          const box = element.getBoundingClientRect();
+          const rootSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
+          const fields = [...element.querySelectorAll(selector)].map(field => {
+            const r = field.getBoundingClientRect();
+            return { name: field.getAttribute("aria-label") || [...(field.labels || [])].map(label => label.textContent.trim()).join(" "), width: r.width, height: r.height, size: parseFloat(getComputedStyle(field).fontSize), contained: r.left >= box.left - 1 && r.right <= box.right + 1 };
+          });
+          const week = [...element.querySelectorAll("[data-ios-hydration-week]")].find(node => node.getBoundingClientRect().width > 0);
+          return { rootSize, fields, week: week ? { count: week.children.length, width: week.clientWidth, scrollWidth: week.scrollWidth, contained: [...week.children].every(node => node.getBoundingClientRect().left >= week.getBoundingClientRect().left - 1 && node.getBoundingClientRect().right <= week.getBoundingClientRect().right + 1) } : null };
+        }, fieldSelector);
+        assert.ok(metrics.fields.every(field => field.name && field.width >= 44 && field.height >= 44 && field.size >= metrics.rootSize - .5 && field.contained), route + " field association/geometry: " + JSON.stringify(metrics));
+        if (hydration) {
+          assert.ok(metrics.week?.count === 7 && metrics.week.contained && metrics.week.scrollWidth <= metrics.week.width + 1, "all seven hydration days reflow: " + JSON.stringify(metrics.week));
+          const buttons = form.locator("[data-ios-hydration-quick] button");
+          assert.equal(await buttons.count(), 4);
+          for (const button of await buttons.all()) {
+            const b = await button.boundingBox();
+            assert.ok(b && b.width >= 44 && b.height >= 56, "quick add target");
+          }
+        } else {
+          const row = form.locator("[data-ios-wellness-row-card]").first();
+          const menu = row.locator("details");
+          if (await menu.count()) {
+            await menu.locator("summary").click();
+            const edit = menu.getByRole("button", { name: "Edit", exact: true });
+            const remove = menu.getByRole("button", { name: "Delete", exact: true });
+            for (const button of [edit, remove]) {
+              await button.scrollIntoViewIfNeeded();
+              assert.ok(await button.evaluate(node => {
+                const r = node.getBoundingClientRect(), parent = node.closest("[data-ios-wellness-row-card]").getBoundingClientRect();
+                return r.width >= 44 && r.height >= 44 && r.left >= parent.left - 1 && r.right <= parent.right + 1 && r.bottom <= parent.bottom + 1;
+              }), route + " inline menu remains within row");
+            }
+            await menu.locator("summary").click();
+          }
+        }
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), route + " horizontal page overflow");
+        const name = scene.id + "-wellness-" + route.slice(1) + "-" + scale;
+        await captureSettledRoute(page, evidenceDir, name, { top: true });
+        await writeFile(path.join(evidenceDir, name + "-geometry.json"), JSON.stringify(metrics, null, 2));
+      }
+      await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+      await waitForRootFontLayout(page, 16);
+    }
+  } finally {
+    await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+    await page.unroute(pattern, handler);
+  }
+}
+
 // Browser emulation on the actual Next.js target; not real-device Safari certification.
 export async function runIosMobileShellQa({ browser, createContext, baseUrl, evidenceDir }) {
   const cases = [
@@ -895,6 +982,7 @@ export async function runIosMobileShellQa({ browser, createContext, baseUrl, evi
       // Keep navigation fixtures intact; only the additional nutrition domain checks need this API contract.
       await installNutritionV1ApiFixtures(context, { name: "ios-shell-domain-hierarchy", language: "en", route: "/calories/food-hub" });
       await checkDomainHierarchy(page, scene, baseUrl, evidenceDir);
+      if (scene.ios) await checkIosWellnessRoutes(page, scene, baseUrl, evidenceDir);
       await checkPlanEditorScope(page, scene, baseUrl, evidenceDir);
       const welcome = await page.goto(`${baseUrl}/welcome`, { waitUntil: "networkidle", timeout: 30_000 });
       assert.equal(welcome?.status(), 200);

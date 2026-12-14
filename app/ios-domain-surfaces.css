@@ -497,6 +497,111 @@
     box-shadow: none;
   }
 
+  /* Tracker forms and log rows reflow within their content area. */
+  html[data-plaivra-presentation="ios"] :is([data-ios-wellness-tracker], [data-ios-hydration-content]) {
+    --ios-form-font-size: max(16px, 1rem);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-wellness-tracker], [data-ios-hydration-content]) :is(input, select) {
+    min-width: 0;
+    min-height: 44px;
+    height: auto;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-wellness-field] {
+    min-width: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-wellness-items] {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-wellness-row-card] {
+    min-width: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    padding-inline: 0;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-wellness-row-card] + [data-ios-wellness-row-card] {
+    border-block-start: 1px solid hsl(var(--border));
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-wellness-row-header] {
+    flex-wrap: wrap;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-wellness-row-header] > div:first-child {
+    flex: 1 1 9rem;
+    min-width: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-wellness-row-actions] {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-wellness-row-actions] > button {
+    flex: 1 1 7rem;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-wellness-tracker], [data-ios-hydration-content]) :is(button, summary) {
+    min-width: 44px;
+    min-height: 44px;
+    max-width: 100%;
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-wellness-tracker], [data-ios-hydration-content]) :is(button, summary) svg {
+    flex: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-wellness-row-actions] > details {
+    margin: 0;
+    margin-inline-start: auto;
+    max-width: 100%;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-wellness-row-actions] > details[open] {
+    flex-basis: 100%;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-wellness-row-actions] > details > div {
+    position: static;
+    width: 100%;
+    min-width: 0;
+    box-shadow: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-hydration-quick] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-hydration-quick] > button {
+    min-height: 56px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-hydration-manual] {
+    flex-wrap: wrap;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-hydration-manual] input {
+    flex: 1 1 7rem;
+    width: auto;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-hydration-manual] button {
+    flex: 1 1 4rem;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-hydration-week] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
+    min-width: 0;
+    overflow: visible;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-hydration-week] > div {
+    min-width: 0;
+    padding: 8px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-hydration-week] > div > p {
+    font-size: .75rem;
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 639px) {
+    html[data-plaivra-presentation="ios"] [data-ios-hydration-week]:not(.hidden) {
+      display: grid;
+    }
+  }
+
   /* 15 — Settings: inset list groups with native row rhythm.
      Preserve explicit status text, safety disclosures and existing switches. */
   html[data-plaivra-presentation="ios"] [data-ios-route="/settings"] section > .space-y-3 {

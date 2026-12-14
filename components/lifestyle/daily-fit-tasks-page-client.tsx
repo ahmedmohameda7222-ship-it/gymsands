@@ -168,7 +168,7 @@ export function DailyFitTasksPageClient() {
   const nextOpenTask = items.find((item) => !item.completed);
 
   return (
-    <Card className="shadow-luxe">
+    <Card data-ios-wellness-tracker className="shadow-luxe">
       {dialog}
       <CardHeader className="p-4 pb-0 sm:p-5 sm:pb-0">
         <CardTitle>Daily Fit Tasks</CardTitle>
@@ -232,10 +232,10 @@ export function DailyFitTasksPageClient() {
         ) : null}
 
         {!loadError ? (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div data-ios-wellness-items className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {items.map((item) => (
-              <div key={item.id} className="solid-row p-3">
-                <div className="flex items-start justify-between gap-2">
+              <div key={item.id} data-ios-wellness-row-card className="solid-row p-3">
+                <div data-ios-wellness-row-header className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-semibold text-sm sm:text-base">{item.title}</p>
                     <p className="mt-1 text-sm text-muted-foreground">{item.notes || "Today"}</p>
@@ -245,7 +245,7 @@ export function DailyFitTasksPageClient() {
                   </span>
                 </div>
                 {rowError?.id === item.id ? <p className="mt-3 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-sm text-destructive">{rowError.message}</p> : null}
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div data-ios-wellness-row-actions className="mt-3 flex flex-wrap gap-2">
                   <Button type="button" className="h-12" variant={item.completed ? "outline" : "default"} onClick={() => toggleTask(item)} disabled={pendingToggleId === item.id || removingId === item.id}>
                     <CheckCircle2 className="h-4 w-4" /> {pendingToggleId === item.id ? "Saving" : item.completed ? "Reopen" : "Mark done"}
                   </Button>
@@ -267,7 +267,7 @@ export function DailyFitTasksPageClient() {
 
 function Field({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (
-    <label className="grid gap-1 text-sm font-medium">
+    <label data-ios-wellness-field className="grid gap-1 text-sm font-medium">
       {label}
       <Input value={value} onChange={(event) => onChange(event.target.value)} className="h-12" />
     </label>
