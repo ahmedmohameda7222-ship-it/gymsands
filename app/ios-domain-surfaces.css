@@ -1749,6 +1749,33 @@
   html[data-plaivra-presentation="ios"] [data-ios-profile-avatar] { width: 56px; height: 56px; border-radius: 50%; box-shadow: none; }
   html[data-plaivra-presentation="ios"] [data-ios-profile-identity] > :last-child { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
   html[data-plaivra-presentation="ios"] [data-ios-profile-email] { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  html[data-plaivra-presentation="ios"] [data-ios-profile-editor] {
+    --ios-form-font-size: max(16px, 1rem);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-profile-editor] input {
+    min-width: 0;
+    min-height: 48px;
+    height: auto;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-profile-editor-actions] > *, [data-ios-profile-fitness-link]) {
+    min-height: 52px;
+    height: auto;
+    max-width: 100%;
+    white-space: normal;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-profile-safety-notes] > div {
+    border: 0;
+    border-radius: 0;
+    padding-inline: 0;
+    background: transparent;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-profile-safety-notes] > div + div {
+    margin-block-start: 0;
+    border-block-start: 1px solid hsl(var(--border));
+  }
   html[data-plaivra-presentation="ios"] [data-ios-plan-exercise-state] { overflow-wrap: anywhere; }
   html[data-plaivra-presentation="ios"] [data-ios-plan-exercise-heading] { margin-top: 12px; padding-bottom: 16px; }
   html[data-plaivra-presentation="ios"] [data-ios-plan-exercise-heading] h1 { line-height: 1.15; }

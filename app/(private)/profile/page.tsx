@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { CheckCircle2, ExternalLink, Save, ShieldCheck, UserRound } from "lucide-react";
 import { PageHeading } from "@/components/layout/page-heading";
 import { Button } from "@/components/ui/button";
@@ -10,47 +10,66 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useToast } from "@/components/ui/toaster";
+import { userSafeError } from "@/lib/error-formatting";
 import { updateProfile } from "@/services/database/profile";
 
 export default function ProfilePage() {
   const { profile, refreshProfile } = useAuth();
   const { toast } = useToast();
+  const savedName = (profile?.full_name ?? "").trim();
   const [fullName, setFullName] = useState(profile?.full_name ?? "");
   const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<{ message: string; invalidName: boolean } | null>(null);
+  const pending = useRef(false);
+  const activeProfile = useRef(profile?.id);
+  const nameInput = useRef<HTMLInputElement>(null);
   const trimmedName = fullName.trim();
-  const hasChanges = useMemo(() => trimmedName !== (profile?.full_name ?? "").trim(), [profile?.full_name, trimmedName]);
+  const hasChanges = trimmedName !== savedName;
   const initials = useMemo(() => {
-    const source = trimmedName || profile?.email || "PL";
+    const source = savedName || profile?.email || "PL";
     return source
       .split(/[\s@.]+/)
       .filter(Boolean)
       .slice(0, 2)
       .map((part) => part[0]?.toUpperCase())
       .join("") || "PL";
-  }, [profile?.email, trimmedName]);
+  }, [profile?.email, savedName]);
 
   useEffect(() => {
     setFullName(profile?.full_name ?? "");
-  }, [profile?.full_name]);
+    setError(null);
+  }, [profile?.id, profile?.full_name]);
 
-  async function saveProfile() {
-    if (!profile?.id) {
-      toast({ title: "Profile is still loading", description: "Try again in a moment." });
-      return;
-    }
+  useEffect(() => {
+    activeProfile.current = profile?.id;
+    return () => { activeProfile.current = undefined; };
+  }, [profile?.id]);
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!profile?.id || pending.current || !hasChanges) return;
     if (trimmedName.length < 2) {
-      toast({ title: "Enter your name", description: "Use at least two characters." });
+      setError({ message: "Enter at least two characters for your name.", invalidName: true });
+      nameInput.current?.focus();
       return;
     }
 
+    const ownerId = profile.id;
+    pending.current = true;
+    setIsSaving(true);
+    setError(null);
+    let saved = false;
     try {
-      setIsSaving(true);
-      await updateProfile(profile.id, { fullName: trimmedName });
+      await updateProfile(ownerId, { fullName: trimmedName });
+      saved = true;
+      if (activeProfile.current !== ownerId) return;
       await refreshProfile();
+      if (activeProfile.current !== ownerId) return;
       toast({ title: "Profile saved", description: "Your profile is up to date." });
-    } catch (error) {
-      toast({ title: "Profile update failed", description: error instanceof Error ? error.message : "Please try again." });
+    } catch (failure) {
+      if (activeProfile.current === ownerId) setError({ message: saved ? "Your name was saved, but the profile could not be refreshed. Reload the page to verify it." : userSafeError(failure, "Profile update failed. Please try again. Your typed name has been kept."), invalidName: false });
     } finally {
+      pending.current = false;
       setIsSaving(false);
     }
   }
@@ -67,11 +86,11 @@ export default function ProfilePage() {
             </div>
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Plaivra member</p>
-              <h2 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">{trimmedName || "Complete your profile"}</h2>
+              <h2 data-ios-profile-name className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl"><bdi>{savedName || "Complete your profile"}</bdi></h2>
               <p data-ios-profile-email className="mt-1 truncate text-sm text-muted-foreground"><bdi>{profile?.email ?? "Email loading..."}</bdi></p>
             </div>
           </div>
-          <Button asChild variant="secondary">
+          <Button data-ios-profile-fitness-link asChild variant="secondary">
             <Link href="/onboarding?edit=true&returnTo=%2Fprofile">
               Edit fitness profile
               <ExternalLink className="h-4 w-4" />
@@ -89,24 +108,27 @@ export default function ProfilePage() {
             </CardTitle>
             <CardDescription>Your name is shown across the app. Email comes from your signed-in account.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="profile-email">Email</Label>
-              <Input id="profile-email" value={profile?.email ?? ""} disabled placeholder="Email" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="profile-name">Full name</Label>
-              <Input id="profile-name" value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="Your name, e.g. Ahmed" />
-            </div>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Button onClick={saveProfile} disabled={isSaving || !hasChanges} className="min-h-12">
-                <Save className="h-4 w-4" />
-                {isSaving ? "Saving..." : "Save profile"}
-              </Button>
-              <Button asChild variant="outline" className="min-h-12">
-                <Link href="/settings">Open settings</Link>
-              </Button>
-            </div>
+          <CardContent>
+            <form data-ios-profile-editor className="space-y-4" onSubmit={saveProfile} aria-busy={isSaving}>
+              <div className="space-y-2">
+                <Label htmlFor="profile-email">Email</Label>
+                <Input id="profile-email" type="email" autoComplete="email" value={profile?.email ?? ""} disabled placeholder="Email" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="profile-name">Full name</Label>
+                <Input ref={nameInput} id="profile-name" autoComplete="name" value={fullName} disabled={!profile?.id || isSaving} onChange={(event) => { setFullName(event.target.value); setError(null); }} placeholder="Your name, e.g. Ahmed" aria-invalid={Boolean(error?.invalidName)} aria-describedby={error ? "profile-save-error" : undefined} />
+                {error ? <p id="profile-save-error" role="alert" className="text-sm text-destructive">{error.message}</p> : null}
+              </div>
+              <div data-ios-profile-editor-actions className="flex flex-col gap-2 sm:flex-row">
+                <Button type="submit" disabled={!profile?.id || isSaving || !hasChanges} className="min-h-12">
+                  <Save className="h-4 w-4" />
+                  {isSaving ? "Saving..." : "Save profile"}
+                </Button>
+                <Button asChild variant="outline" className="min-h-12">
+                  <Link href="/settings">Open settings</Link>
+                </Button>
+              </div>
+            </form>
           </CardContent>
         </Card>
 
@@ -115,7 +137,7 @@ export default function ProfilePage() {
             <CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-success" /> Safety and data notes</CardTitle>
             <CardDescription>Clear rules for a responsible pre-launch fitness app.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3 text-sm text-foreground">
+          <CardContent data-ios-profile-safety-notes className="space-y-3 text-sm text-foreground">
             {[
               "This app is for general fitness tracking only.",
               "It is not medical advice. Speak with a doctor if you have medical conditions.",

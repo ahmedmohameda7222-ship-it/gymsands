@@ -1017,6 +1017,71 @@ async function checkIosSubscriptionAccess(page, scene, baseUrl, evidenceDir) {
   }
 }
 
+// Profile identity is authoritative, while unsaved edits stay in the form.
+async function checkIosProfileEditor(page, scene, baseUrl, evidenceDir) {
+  let writes = 0;
+  const pattern = url => url.hostname.endsWith(".supabase.co") && url.pathname.endsWith("/profiles");
+  const handler = async route => {
+    if (route.request().method() === "GET") return route.fallback();
+    writes++;
+    await route.abort();
+  };
+  await page.route(pattern, handler);
+  try {
+    assert.equal((await page.goto(baseUrl + "/profile", { waitUntil: "networkidle", timeout: 30000 }))?.status(), 200);
+    const form = page.locator("[data-ios-profile-editor]");
+    const name = form.getByLabel("Full name", { exact: true });
+    const email = form.getByLabel("Email", { exact: true });
+    const identity = page.locator("[data-ios-profile-name]");
+    const save = form.getByRole("button", { name: "Save profile", exact: true });
+    await name.waitFor();
+    await page.waitForFunction(() => { const input = document.getElementById("profile-name"); return input && !input.disabled && input.value.length > 1; });
+    const savedName = await name.inputValue();
+    const savedIdentity = await identity.textContent();
+    assert.equal(await email.isDisabled(), true);
+    assert.equal(await name.getAttribute("autocomplete"), "name");
+    assert.equal(await save.isDisabled(), true);
+    assert.equal(await page.locator("[data-ios-profile-fitness-link]").getAttribute("href"), "/onboarding?edit=true&returnTo=%2Fprofile");
+    await name.fill("QA Unsaved Long Name");
+    assert.equal(await identity.textContent(), savedIdentity, "draft does not replace confirmed identity");
+    for (const scale of [100, 200]) {
+      await page.evaluate(scale => document.documentElement.style.setProperty("font-size", scale + "%", "important"), scale);
+      await waitForRootFontLayout(page, scale === 200 ? 32 : 16);
+      const metrics = await form.evaluate(element => {
+        const box = element.getBoundingClientRect();
+        const rootSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const controls = [...element.querySelectorAll("input, button, a")].map(node => {
+          const rect = node.getBoundingClientRect();
+          return { name: node.tagName === "INPUT" ? [...node.labels].map(label => label.textContent.trim()).join(" ") : node.textContent.trim(), tag: node.tagName, width: rect.width, height: rect.height, size: parseFloat(getComputedStyle(node).fontSize), contained: rect.left >= box.left - 1 && rect.right <= box.right + 1 };
+        });
+        return { controls, rootSize, overflow: document.documentElement.scrollWidth > innerWidth + 1 };
+      });
+      assert.equal(metrics.controls.length, 4);
+      assert.ok(metrics.controls.every(control => control.name && control.width >= 44 && control.height >= 44 && control.contained && (control.tag !== "INPUT" || control.size >= metrics.rootSize - .5)) && !metrics.overflow, "profile field and action geometry: " + JSON.stringify(metrics));
+      assert.equal(await name.inputValue(), "QA Unsaved Long Name");
+      await form.scrollIntoViewIfNeeded();
+      const evidence = scene.id + "-profile-draft-" + scale;
+      await captureSettledRoute(page, evidenceDir, evidence, { top: false });
+      await writeFile(path.join(evidenceDir, evidence + "-geometry.json"), JSON.stringify(metrics, null, 2));
+    }
+    await name.fill("X");
+    await name.press("Enter");
+    await form.getByRole("alert").waitFor();
+    assert.equal(await name.getAttribute("aria-invalid"), "true");
+    assert.ok(await name.evaluate(element => element === document.activeElement));
+    assert.equal(await identity.textContent(), savedIdentity);
+    await captureSettledRoute(page, evidenceDir, scene.id + "-profile-validation-200", { top: false });
+    await name.fill(savedName);
+    assert.equal(await save.isDisabled(), true);
+    assert.equal(await form.getByRole("alert").count(), 0);
+    assert.equal(writes, 0, "invalid draft never writes profile data");
+  } finally {
+    await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+    await page.unroute(pattern, handler);
+    await waitForRootFontLayout(page, 16);
+  }
+}
+
 // Exercise actual progress editing and named photo controls without a write.
 async function checkIosProgressForms(page, scene, baseUrl, evidenceDir) {
   const date = "2026-12-01";
@@ -1249,6 +1314,7 @@ export async function runIosMobileShellQa({ browser, createContext, baseUrl, evi
       if (scene.ios) await checkIosWellnessRoutes(page, scene, baseUrl, evidenceDir);
       if (scene.ios) await checkIosSettingsChildren(page, scene, baseUrl, evidenceDir);
       if (scene.ios) await checkIosSubscriptionAccess(page, scene, baseUrl, evidenceDir);
+      if (scene.ios) await checkIosProfileEditor(page, scene, baseUrl, evidenceDir);
       if (scene.ios) await checkIosProgressForms(page, scene, baseUrl, evidenceDir);
       if (scene.ios) await checkIosPersonalRecords(page, scene, baseUrl, evidenceDir);
       await checkPlanEditorScope(page, scene, baseUrl, evidenceDir);
