@@ -1082,6 +1082,79 @@ async function checkIosProfileEditor(page, scene, baseUrl, evidenceDir) {
   }
 }
 
+// Both entry points must render the same authoritative food preference form.
+async function checkIosCoachingAndFoodPreferences(page, scene, baseUrl, evidenceDir) {
+  const longTag = "QA-" + "LongUnbrokenCuisine".repeat(5);
+  const stored = { weekly_food_budget: 80, budget_currency: "EUR", max_cooking_time_minutes: 30, meal_prep_days: [], cooking_skill: null, kitchen_equipment: [], preferred_cuisines: [longTag], disliked_foods: [], allergies: "QA stored allergy", repeat_tolerance: null, meals_per_day: 3, ingredient_reuse_preference: null, grocery_style_preference: null };
+  let available = false;
+  let writes = 0;
+  const pattern = url => url.hostname.endsWith(".supabase.co") && url.pathname.endsWith("/user_nutrition_preference_profiles");
+  const handler = async route => {
+    if (route.request().method() !== "GET") { writes++; return route.abort(); }
+    await route.fulfill({ status: available ? 200 : 503, contentType: "application/json", body: JSON.stringify(available ? [stored] : { message: "QA preference request unavailable" }) });
+  };
+  await page.route(pattern, handler);
+  try {
+    for (const [route, name] of [["/settings/coaching-profile", "coaching-profile"], ["/my-meal-plan/food-preferences?date=2026-12-01", "food-preferences"]]) {
+      available = false;
+      assert.equal((await page.goto(baseUrl + route, { waitUntil: "networkidle", timeout: 30000 }))?.status(), 200);
+      const form = page.locator("[data-ios-food-preferences-form]");
+      await form.getByRole("alert").waitFor();
+      assert.equal(await form.locator("input").count(), 0, "failed read cannot expose an editable default profile");
+      await form.scrollIntoViewIfNeeded();
+      await captureSettledRoute(page, evidenceDir, scene.id + "-" + name + "-unavailable", { top: false });
+      available = true;
+      await form.getByRole("button", { name: "Retry", exact: true }).click();
+      const allergy = form.getByLabel("Allergies", { exact: true });
+      await allergy.waitFor();
+      assert.equal(await allergy.inputValue(), "QA stored allergy");
+      const save = form.getByRole("button", { name: "Save changes", exact: true });
+      assert.equal(await save.isDisabled(), true);
+      await allergy.fill("QA unsaved draft");
+      const budget = form.getByLabel("Weekly budget", { exact: true });
+      await budget.fill("-1");
+      assert.equal(await budget.getAttribute("aria-invalid"), "true");
+      assert.equal(await save.isDisabled(), true);
+      await budget.fill("80");
+      assert.equal(await save.isDisabled(), false);
+      const fitness = page.locator("[data-ios-coaching-fitness]");
+      if (name === "coaching-profile") {
+        await fitness.getByLabel("Movements or activities to avoid", { exact: true }).waitFor();
+        assert.equal(await fitness.getByRole("button", { name: "Save fitness constraints", exact: true }).isDisabled(), true);
+      }
+      for (const scale of [100, 200]) {
+        await page.evaluate(scale => document.documentElement.style.setProperty("font-size", scale + "%", "important"), scale);
+        await waitForRootFontLayout(page, scale === 200 ? 32 : 16);
+        for (const section of [form, ...(name === "coaching-profile" ? [fitness] : [])]) {
+          const metrics = await section.evaluate(element => {
+            const box = element.getBoundingClientRect();
+            const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+            const controls = [...element.querySelectorAll("input, textarea, button")].map(node => {
+              const r = node.getBoundingClientRect();
+              return { field: node.matches("input,textarea"), name: node.getAttribute("aria-label") || (node.labels ? [...node.labels].map(label => label.textContent.trim()).join(" ") : node.textContent.trim()), width: r.width, height: r.height, size: parseFloat(getComputedStyle(node).fontSize), contained: r.left >= box.left - 1 && r.right <= box.right + 1 };
+            });
+            return { root, controls, overflow: document.documentElement.scrollWidth > innerWidth + 1 };
+          });
+          assert.ok(metrics.controls.length && metrics.controls.every(control => control.name && control.width >= 44 && control.height >= 44 && control.contained && (!control.field || control.size >= metrics.root - .5)) && !metrics.overflow, "context controls and text: " + JSON.stringify(metrics));
+          const suffix = section === fitness ? "fitness" : "food";
+          await writeFile(path.join(evidenceDir, scene.id + "-" + name + "-" + suffix + "-" + scale + "-geometry.json"), JSON.stringify(metrics, null, 2));
+        }
+        assert.equal(await allergy.inputValue(), "QA unsaved draft");
+        await form.locator("[data-ios-tag-chip]").first().scrollIntoViewIfNeeded();
+        await captureSettledRoute(page, evidenceDir, scene.id + "-" + name + "-" + scale, { top: false });
+      }
+      await allergy.fill("QA stored allergy");
+      assert.equal(await save.isDisabled(), true);
+      await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+      await waitForRootFontLayout(page, 16);
+    }
+    assert.equal(writes, 0, "read-only QA never updates the preference profile");
+  } finally {
+    await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+    await page.unroute(pattern, handler);
+  }
+}
+
 // Exercise actual progress editing and named photo controls without a write.
 async function checkIosProgressForms(page, scene, baseUrl, evidenceDir) {
   const date = "2026-12-01";
@@ -1315,6 +1388,7 @@ export async function runIosMobileShellQa({ browser, createContext, baseUrl, evi
       if (scene.ios) await checkIosSettingsChildren(page, scene, baseUrl, evidenceDir);
       if (scene.ios) await checkIosSubscriptionAccess(page, scene, baseUrl, evidenceDir);
       if (scene.ios) await checkIosProfileEditor(page, scene, baseUrl, evidenceDir);
+      if (scene.ios) await checkIosCoachingAndFoodPreferences(page, scene, baseUrl, evidenceDir);
       if (scene.ios) await checkIosProgressForms(page, scene, baseUrl, evidenceDir);
       if (scene.ios) await checkIosPersonalRecords(page, scene, baseUrl, evidenceDir);
       await checkPlanEditorScope(page, scene, baseUrl, evidenceDir);

@@ -1744,6 +1744,57 @@
   html[data-plaivra-presentation="ios"] [data-ios-catalog-intro],
   html[data-plaivra-presentation="ios"] [data-ios-catalog-candidate] { padding: 16px; min-width: 0; border-radius: var(--ios-card-radius); box-shadow: none; }
   html[data-plaivra-presentation="ios"] [data-ios-catalog-intro] button { min-height: 44px; }
+  /* Coaching and Meal Plan share the same adaptive context editor. */
+  html[data-plaivra-presentation="ios"] :is([data-ios-coaching-fitness], [data-ios-food-preferences-form]) {
+    --ios-form-font-size: max(16px, 1rem);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-coaching-fitness], [data-ios-food-preferences-form]) [data-ios-context-section] {
+    min-width: 0;
+    padding-inline: 0;
+    border-inline: 0;
+    border-block-end: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-coaching-fitness], [data-ios-food-preferences-form]) :is(input, textarea) {
+    min-width: 0;
+    min-height: 44px;
+    height: auto;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-coaching-fitness], [data-ios-food-preferences-form]) textarea {
+    min-height: 96px;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-coaching-fitness], [data-ios-food-preferences-form]) button {
+    min-width: 44px;
+    min-height: 44px;
+    height: auto;
+    max-width: 100%;
+    white-space: normal;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-coaching-fitness], [data-ios-food-preferences-form]) [data-ios-tag-chip] {
+    flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-coaching-fitness], [data-ios-food-preferences-form]) [data-ios-tag-entry] {
+    flex-wrap: wrap;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-coaching-fitness], [data-ios-food-preferences-form]) [data-ios-tag-entry] input {
+    flex: 1 1 7rem;
+    width: auto;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-coaching-fitness], [data-ios-food-preferences-form]) [data-ios-context-actions] {
+    position: static;
+    min-width: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-coaching-fitness], [data-ios-food-preferences-form]) [data-ios-context-actions] button {
+    min-height: 52px;
+  }
   html[data-plaivra-presentation="ios"] [data-ios-profile-content] { padding: 16px; gap: 16px; }
   html[data-plaivra-presentation="ios"] [data-ios-profile-identity] { align-items: flex-start; flex-wrap: wrap; gap: 12px; min-width: 0; }
   html[data-plaivra-presentation="ios"] [data-ios-profile-avatar] { width: 56px; height: 56px; border-radius: 50%; box-shadow: none; }
