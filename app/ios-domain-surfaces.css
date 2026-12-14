@@ -318,6 +318,7 @@
     min-height: 44px;
   }
   html[data-plaivra-presentation="ios"] [data-ios-route="/my-meal-plan/shopping"] main button {
+    min-width: 44px;
     white-space: normal;
     overflow-wrap: anywhere;
   }
@@ -410,6 +411,9 @@
   html[data-plaivra-presentation="ios"] [data-ios-recipe-ingredient] > span:last-child {
     flex-shrink: 1;
     max-width: 100%;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-editor] {
+    --ios-form-font-size: max(16px, 1rem);
   }
   html[data-plaivra-presentation="ios"] [data-ios-recipe-editor] :is(input:not([type="file"]), textarea, select) {
     min-width: 0;

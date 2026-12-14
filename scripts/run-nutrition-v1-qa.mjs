@@ -469,7 +469,7 @@ async function prepareScenario(page, item) {
       await page.locator("[data-ios-recipe-editor]").waitFor();
       await page.evaluate(() => document.documentElement.style.setProperty("font-size", "200%", "important"));
       const inputs = await page.locator("[data-ios-recipe-editor] input:not([type=file]), [data-ios-recipe-editor] textarea").evaluateAll(nodes => nodes.filter(node => node.getBoundingClientRect().width > 0).map(node => ({ width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height, size: parseFloat(getComputedStyle(node).fontSize), rootSize: parseFloat(getComputedStyle(document.documentElement).fontSize) })));
-      if (!inputs.length || inputs.some(input => input.width < 44 || input.height < 44 || input.size < input.rootSize - .5)) throw new Error("recipe editor fields must remain reachable and respect text scaling");
+      if (!inputs.length || inputs.some(input => input.width < 44 || input.height < 44 || input.size < input.rootSize - .5)) throw new Error("recipe editor fields must remain reachable and respect text scaling: " + JSON.stringify(inputs));
       if ((await page.locator("[data-ios-recipe-save]").boundingBox())?.height < 52) throw new Error("Save Recipe primary target below 52px");
       break;
     }
