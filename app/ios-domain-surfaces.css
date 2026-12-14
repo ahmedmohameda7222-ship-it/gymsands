@@ -341,6 +341,133 @@
     background: var(--surface);
   }
 
+  html[data-plaivra-presentation="ios"] :is([data-ios-recipe-detail], [data-ios-recipe-editor], [data-ios-cooking-mode]) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-placeholder] {
+    display: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-detail-heading] {
+    flex-wrap: wrap;
+    align-items: baseline;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-detail-heading] h1 {
+    flex: 1 1 12rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-detail-heading] svg {
+    flex: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-detail-actions] {
+    min-width: 0;
+    width: 100%;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-detail-actions] > :is(a, details) {
+    flex: 1 1 7rem;
+    min-width: 0;
+    max-width: 100%;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-primary],
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-save] {
+    min-height: 52px;
+    height: auto;
+    justify-content: center;
+    white-space: normal;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-add-to][open] {
+    flex-basis: 100%;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-add-to] > summary {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-add-to] > div {
+    position: static;
+    width: 100%;
+    min-width: 0;
+    box-shadow: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-add-to] a {
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-facts] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-ingredient] {
+    flex-wrap: wrap;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-ingredient] > span:first-child {
+    flex: 1 1 8rem;
+    min-width: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-ingredient] > span:last-child {
+    flex-shrink: 1;
+    max-width: 100%;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-editor] :is(input:not([type="file"]), textarea, select) {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    font-size: max(16px, 1rem);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-editor] input:not([type="file"]) {
+    height: auto;
+    padding-block: 8px;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-recipe-detail], [data-ios-recipe-editor], [data-ios-cooking-mode]) :is(button, a, summary) {
+    min-width: 44px;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-recipe-detail], [data-ios-recipe-editor], [data-ios-cooking-mode]) :is(button, a, summary) svg {
+    flex: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-editor-section-heading] {
+    flex-wrap: wrap;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-editor-section-heading] > :first-child {
+    min-width: 0;
+    flex: 1 1 9rem;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-instruction-row] {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-instruction-row] > :first-child {
+    width: 44px;
+    height: 44px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-cooking-mode] {
+    container: ios-cooking / inline-size;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-cooking-header] > bdi {
+    overflow-wrap: anywhere;
+  }
+  @container ios-cooking (max-width: 18rem) {
+    html[data-plaivra-presentation="ios"] [data-ios-cooking-header] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    html[data-plaivra-presentation="ios"] [data-ios-cooking-header] > button {
+      justify-content: center;
+    }
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-cooking-actions] > button {
+    flex: 1 1 7rem;
+    justify-content: center;
+    height: auto;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-cooking-done] {
+    min-height: 56px;
+  }
+
   /* 13–14 — Wellness, hydration, progress and records use real metrics.
      Opaque readable surfaces keep charts, logs and photos legible. */
   html[data-plaivra-presentation="ios"] :is(

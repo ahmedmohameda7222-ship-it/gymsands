@@ -105,6 +105,9 @@ export const NUTRITION_V1_QA_SCENARIOS = Object.freeze([
   scenario("recipes-rtl-cooking-mobile", `/my-recipes/${RECIPE_ID}/cook`, "390x844", { direction: "rtl", language: "ar", cookingState: "normal", interaction: "resume-cooking" }),
   scenario("recipes-large-text-cooking", `/my-recipes/${RECIPE_ID}/cook`, "430x932", { largeText: true, cookingState: "normal", interaction: "resume-cooking" }),
   scenario("recipes-long-name-action", `/my-recipes/${RECIPE_ID}`, "390x844"),
+  scenario("recipes-long-name-action-ios", `/my-recipes/${RECIPE_ID}`, "390x844", { ios: true, largeText: true, interaction: "ios-recipe-detail-adaptive" }),
+  scenario("recipes-ios-editor-adaptive", `/my-recipes/${RECIPE_ID}/edit`, "390x844", { ios: true, largeText: true, interaction: "ios-recipe-editor-adaptive" }),
+  scenario("recipes-ios-cooking-adaptive", `/my-recipes/${RECIPE_ID}/cook`, "390x844", { ios: true, largeText: true, cookingState: "normal", interaction: "ios-recipe-cooking-adaptive" }),
   scenario("recipes-recently-deleted", "/my-recipes", "1024x768"),
 ]);
 
@@ -198,13 +201,13 @@ function mealPlanFixture(item, date = "2026-08-26") {
 function recipeRows(item) {
   if (item.name === "recipes-mobile-home-empty") return [];
   return [
-    { recipeId: RECIPE_ID, latestVersionId: RECIPE_VERSION_ID, name: item.language === "ar" ? "وعاء دجاج Chicken bowl" : item.name === "recipes-long-name-action" ? "Roasted Mediterranean Vegetable and Lemon Herb Chicken Grain Bowl with Toasted Seeds" : "Chicken bowl", status: "published", favorite: true, totalTimeMinutes: 35, cuisine: "Mediterranean", lastUsedAt: "2026-08-26T06:30:00.000Z", nutritionPerServing: { calories: 540, protein_g: 48, carbs_g: 63, fat_g: 12 } },
+    { recipeId: RECIPE_ID, latestVersionId: RECIPE_VERSION_ID, name: item.language === "ar" ? "وعاء دجاج Chicken bowl" : item.name.startsWith("recipes-long-name-action") ? "Roasted Mediterranean Vegetable and Lemon Herb Chicken Grain Bowl with Toasted Seeds" : "Chicken bowl", status: "published", favorite: true, totalTimeMinutes: 35, cuisine: "Mediterranean", lastUsedAt: "2026-08-26T06:30:00.000Z", nutritionPerServing: { calories: 540, protein_g: 48, carbs_g: 63, fat_g: 12 } },
     { recipeId: "77777777-7777-4777-8777-777777777777", latestVersionId: null, name: "Working Draft soup", status: "draft", favorite: false, totalTimeMinutes: null, cuisine: null, lastUsedAt: null, nutritionPerServing: null },
   ];
 }
 
 function recipeDetail(item) {
-  const long = item.name === "recipes-long-name-action";
+  const long = item.name.startsWith("recipes-long-name-action");
   const name = item.language === "ar" ? "وعاء دجاج Chicken bowl" : long ? "Roasted Mediterranean Vegetable and Lemon Herb Chicken Grain Bowl with Toasted Seeds" : "Chicken bowl";
   return {
     root: { id: RECIPE_ID, name, is_favorite: true, cover_path: null },
@@ -443,6 +446,41 @@ async function prepareScenario(page, item) {
       if (await input.count()) await input.fill("4006381333931");
       await clickFirst(page, [/lookup/i]);
       await page.waitForTimeout(160);
+      break;
+    }
+    case "ios-recipe-detail-adaptive": {
+      await page.locator("[data-ios-recipe-detail]").waitFor();
+      await page.evaluate(() => document.documentElement.style.setProperty("font-size", "200%", "important"));
+      await page.locator("[data-ios-recipe-add-to] > summary").click();
+      const links = page.locator("[data-ios-recipe-add-to] a");
+      if (await links.count() !== 3) throw new Error("all existing recipe destinations must remain available");
+      const targets = await links.evaluateAll(nodes => nodes.map(node => {
+        const rect = node.getBoundingClientRect();
+        const href = new URL(node.href);
+        return { width: rect.width, height: rect.height, left: rect.left, right: rect.right, viewport: innerWidth, recipeId: href.searchParams.get("recipeId"), version: href.searchParams.get("recipeVersionId"), destination: href.searchParams.get("destination"), route: href.pathname };
+      }));
+      if (targets.some(target => target.height < 44 || target.width < 44 || target.left < -1 || target.right > target.viewport + 1 || target.recipeId !== RECIPE_ID || target.version !== RECIPE_VERSION_ID)) throw new Error("recipe destination target or authority changed");
+      if (!targets.some(target => target.route === "/my-meal-plan") || !targets.some(target => target.destination === "saved_meal") || !targets.some(target => target.route === "/calories" && !target.destination)) throw new Error("recipe destinations changed");
+      if (await page.locator("[data-ios-recipe-placeholder]").isVisible()) throw new Error("decorative placeholder obscures iOS recipe identity");
+      if ((await page.locator("[data-ios-recipe-primary]").boundingBox())?.height < 52) throw new Error("Start Cooking primary target below 52px");
+      break;
+    }
+    case "ios-recipe-editor-adaptive": {
+      await page.locator("[data-ios-recipe-editor]").waitFor();
+      await page.evaluate(() => document.documentElement.style.setProperty("font-size", "200%", "important"));
+      const inputs = await page.locator("[data-ios-recipe-editor] input:not([type=file]), [data-ios-recipe-editor] textarea").evaluateAll(nodes => nodes.filter(node => node.getBoundingClientRect().width > 0).map(node => ({ width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height, size: parseFloat(getComputedStyle(node).fontSize), rootSize: parseFloat(getComputedStyle(document.documentElement).fontSize) })));
+      if (!inputs.length || inputs.some(input => input.width < 44 || input.height < 44 || input.size < input.rootSize - .5)) throw new Error("recipe editor fields must remain reachable and respect text scaling");
+      if ((await page.locator("[data-ios-recipe-save]").boundingBox())?.height < 52) throw new Error("Save Recipe primary target below 52px");
+      break;
+    }
+    case "ios-recipe-cooking-adaptive": {
+      await clickFirst(page, [/resume/i, /استئناف/]);
+      await page.locator("[data-ios-cooking-mode]").waitFor();
+      await page.evaluate(() => document.documentElement.style.setProperty("font-size", "200%", "important"));
+      const metrics = await page.locator("[data-ios-cooking-header]").evaluate(header => ({ titleWidth: header.querySelector("bdi").getBoundingClientRect().width, targets: [...header.querySelectorAll("button")].map(button => ({ width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })) }));
+      if (metrics.titleWidth < 44 || metrics.targets.some(target => target.width < 44 || target.height < 44)) throw new Error("cooking header collapses at enlarged text");
+      await page.locator("[data-ios-cooking-done]").waitFor();
+      if ((await page.locator("[data-ios-cooking-done]").boundingBox())?.height < 56) throw new Error("Done primary target below 56px");
       break;
     }
     case "recipe-load-recovery": {
