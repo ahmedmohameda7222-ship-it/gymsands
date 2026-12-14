@@ -452,6 +452,19 @@ async function prepareScenario(page, item) {
     case "ios-recipe-detail-adaptive": {
       await page.locator("[data-ios-recipe-detail]").waitFor();
       await page.evaluate(() => document.documentElement.style.setProperty("font-size", "200%", "important"));
+      const title = await page.locator("[data-ios-recipe-detail-heading] h1").evaluate(element => {
+        const node = element.querySelector("bdi").firstChild;
+        const broken = [];
+        for (const word of node.textContent.matchAll(/\S+/g)) {
+          const range = document.createRange();
+          range.setStart(node, word.index);
+          range.setEnd(node, word.index + word[0].length);
+          const lines = new Set([...range.getClientRects()].filter(rect => rect.width > 0).map(rect => Math.round(rect.top)));
+          if (lines.size > 1) broken.push(word[0]);
+        }
+        return { broken, size: parseFloat(getComputedStyle(element).fontSize), rootSize: parseFloat(getComputedStyle(document.documentElement).fontSize) };
+      });
+      if (title.broken.length || title.size < 1.375 * title.rootSize - .1) throw new Error("recipe title readability: " + JSON.stringify(title));
       await page.locator("[data-ios-recipe-add-to] > summary").click();
       const links = page.locator("[data-ios-recipe-add-to] a");
       if (await links.count() !== 3) throw new Error("all existing recipe destinations must remain available");

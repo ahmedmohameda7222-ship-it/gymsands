@@ -775,6 +775,25 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
   }
 }
 
+// Whole-word readability for ordinary route titles, not merely page overflow.
+async function assertAdaptivePageHeading(page, evidenceDir, name) {
+  const heading = page.locator("[data-ios-page-heading] h1");
+  const metrics = await heading.evaluate(element => {
+    const node = element.firstChild;
+    const broken = [];
+    for (const word of node.textContent.matchAll(/\S+/g)) {
+      const range = document.createRange();
+      range.setStart(node, word.index);
+      range.setEnd(node, word.index + word[0].length);
+      const lines = new Set([...range.getClientRects()].filter(rect => rect.width > 0).map(rect => Math.round(rect.top)));
+      if (lines.size > 1) broken.push(word[0]);
+    }
+    return { text: element.textContent, broken, size: parseFloat(getComputedStyle(element).fontSize), rootSize: parseFloat(getComputedStyle(document.documentElement).fontSize), width: element.clientWidth, scrollWidth: element.scrollWidth };
+  });
+  assert.ok(metrics.broken.length === 0 && metrics.size >= 1.375 * metrics.rootSize - .1 && metrics.scrollWidth <= metrics.width + 1, "adaptive heading readability: " + JSON.stringify(metrics));
+  await writeFile(path.join(evidenceDir, name + "-heading.json"), JSON.stringify(metrics, null, 2));
+}
+
 // Read-only tracker evidence on actual routes. The seeded records exist only
 // inside this mock-auth browser context and never reach production storage.
 async function checkIosWellnessRoutes(page, scene, baseUrl, evidenceDir) {
@@ -850,6 +869,7 @@ async function checkIosWellnessRoutes(page, scene, baseUrl, evidenceDir) {
         }
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), route + " horizontal page overflow");
         const name = scene.id + "-wellness-" + route.slice(1) + "-" + scale;
+        if (route === "/supplements") await assertAdaptivePageHeading(page, evidenceDir, name);
         await captureSettledRoute(page, evidenceDir, name, { top: true });
         await writeFile(path.join(evidenceDir, name + "-geometry.json"), JSON.stringify(metrics, null, 2));
       }
@@ -911,6 +931,7 @@ async function checkIosSettingsChildren(page, scene, baseUrl, evidenceDir) {
         await page.evaluate(dir => { if (dir === null) document.documentElement.removeAttribute("dir"); else document.documentElement.dir = dir; }, initialDir);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), route + " horizontal page overflow");
         const name = scene.id + "-settings-child-" + route.split("/").at(-1) + "-" + scale;
+        if (route === "/settings/preferences") await assertAdaptivePageHeading(page, evidenceDir, name);
         await captureSettledRoute(page, evidenceDir, name, { top: true });
         await writeFile(path.join(evidenceDir, name + "-geometry.json"), JSON.stringify(metrics, null, 2));
       }
