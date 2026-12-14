@@ -83,6 +83,7 @@ export const NUTRITION_V1_QA_SCENARIOS = Object.freeze([
 
   scenario("recipes-mobile-home-populated", "/my-recipes"),
   scenario("recipes-mobile-home-empty", "/my-recipes"),
+  scenario("recipes-mobile-load-recovery", "/my-recipes", "390x844", { ios: true, interaction: "recipe-load-recovery" }),
   scenario("recipes-mobile-all-search", "/my-recipes", "390x844", { interaction: "recipe-search" }),
   scenario("recipes-mobile-active-filters", "/my-recipes", "430x932", { interaction: "recipe-filters" }),
   scenario("recipes-mobile-no-results", "/my-recipes", "390x844", { interaction: "recipe-no-results" }),
@@ -235,6 +236,7 @@ async function fulfillJson(route, body, status = 200, fixture = "nutrition-v1") 
 
 // Reuse the canonical nutrition API fixtures for cross-domain browser QA.
 export async function installNutritionV1ApiFixtures(context, item) {
+  let recipeRecoveryAttempts = 0;
   await context.route("**/api/billing/entitlements", (route) => fulfillJson(route, { entitlements: [] }, 200, "empty-entitlements-v1"));
   await context.route("**/api/food/open-food-facts**", async (route) => {
     if (item.name === "food-library-mobile-barcode-fallback") {
@@ -300,6 +302,10 @@ export async function installNutritionV1ApiFixtures(context, item) {
       return;
     }
     if (pathname === "/api/nutrition/v1/recipes" && method === "GET") {
+      if (item.name === "recipes-mobile-load-recovery" && url.searchParams.get("q") === "Chicken" && ++recipeRecoveryAttempts === 1) {
+        await fulfillJson(route, { error: "Rendered QA recipe search unavailable" }, 503, `nutrition-${item.name}`);
+        return;
+      }
       await fulfillJson(route, { recipes: recipeRows(item) }, 200, `nutrition-${item.name}`);
       return;
     }
@@ -437,6 +443,26 @@ async function prepareScenario(page, item) {
       if (await input.count()) await input.fill("4006381333931");
       await clickFirst(page, [/lookup/i]);
       await page.waitForTimeout(160);
+      break;
+    }
+    case "recipe-load-recovery": {
+      const input = page.getByPlaceholder("Search recipes");
+      const favorites = page.locator("[data-ios-recipe-search] button").filter({ hasText: "Favorites" });
+      await favorites.click();
+      await input.fill("Chicken");
+      await page.locator("[data-ios-recipe-error]").waitFor();
+      if (await page.locator("#all-recipes-heading").count()) throw new Error("load failure must not present an empty search result");
+      const retryResponse = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname === "/api/nutrition/v1/recipes" && url.searchParams.get("q") === "Chicken" && response.ok();
+      });
+      await Promise.all([retryResponse, page.locator("[data-ios-recipe-retry]").click()]);
+      await page.locator("[data-ios-recipe-error]").waitFor({ state: "detached" });
+      await page.locator("[data-ios-recipe-row]").first().waitFor();
+      if (await input.inputValue() !== "Chicken" || await favorites.getAttribute("aria-pressed") !== "true") throw new Error("retry must retain query and selected filter");
+      if (await page.getByText("Working Draft soup", { exact: true }).count()) throw new Error("filtered draft leaked into a recipe section");
+      const rowStyles = await page.locator("[data-ios-recipe-row] h3").evaluateAll(nodes => nodes.map(node => ({ whiteSpace: getComputedStyle(node).whiteSpace, overflow: getComputedStyle(node).overflowX })));
+      if (!rowStyles.length || rowStyles.some(style => style.whiteSpace !== "normal" || style.overflow !== "visible")) throw new Error("iOS recipe names must wrap rather than clip");
       break;
     }
     case "recipe-search": {
@@ -600,7 +626,8 @@ export async function runNutritionV1Qa(options = {}) {
         const text = message.text();
         const expectedAutosaveFailure = item.recipeAutosaveStatus === 503 && /Failed to load resource.*503/i.test(text);
         const expectedBarcodeFailure = item.name === "food-library-mobile-barcode-fallback" && /Failed to load resource.*503/i.test(text);
-        if (!expectedAutosaveFailure && !expectedBarcodeFailure && !/favicon|Failed to load resource.*404/i.test(text)) consoleErrors.push(sanitizedText(text, 800));
+        const expectedRecipeRecoveryFailure = item.name === "recipes-mobile-load-recovery" && /Failed to load resource.*503/i.test(text);
+        if (!expectedAutosaveFailure && !expectedBarcodeFailure && !expectedRecipeRecoveryFailure && !/favicon|Failed to load resource.*404/i.test(text)) consoleErrors.push(sanitizedText(text, 800));
       });
       let response = null;
       let navigationError = null;

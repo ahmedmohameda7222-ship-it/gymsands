@@ -754,6 +754,7 @@
   }
   html[data-plaivra-presentation="ios"] [data-ios-recipe-home] {
     padding-inline: 0;
+    container: ios-recipe-home / inline-size;
   }
   html[data-plaivra-presentation="ios"] [data-ios-recipe-home] > header {
     border: 0;
@@ -779,6 +780,64 @@
   }
   html[data-plaivra-presentation="ios"].large-text [data-ios-recipe-search] {
     grid-template-columns: minmax(0, 1fr);
+  }
+  @container ios-recipe-home (max-width: 16rem) {
+    html[data-plaivra-presentation="ios"] [data-ios-recipe-search] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-search] button,
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-retry] {
+    min-width: 44px;
+    min-height: 44px;
+    max-width: 100%;
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-list] {
+    gap: 0;
+    grid-template-columns: minmax(0, 1fr);
+    background: var(--surface);
+    border-radius: var(--ios-card-radius);
+    padding-inline: 12px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-list] [data-ios-recipe-row] {
+    min-height: 64px;
+    min-width: 0;
+    padding: 10px 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-list] [data-ios-recipe-row] + [data-ios-recipe-row] {
+    border-block-start: 1px solid hsl(var(--border));
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-thumbnail] {
+    width: 48px;
+    height: 48px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-thumbnail] svg {
+    width: 24px;
+    height: 24px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-row-heading] {
+    flex-wrap: wrap;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-row-heading] h3 {
+    min-width: 0;
+    font-size: .9375rem;
+    line-height: 1.35;
+    flex: 1 1 7rem;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-row-heading] svg {
+    flex: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-recipe-row] :is(h3, p) {
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
   }
 
   /* Settings: keep setup, privacy, permissions, descriptions and recovery
