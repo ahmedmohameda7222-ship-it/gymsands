@@ -658,6 +658,16 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
       await page.locator(summary).waitFor();
       await assertDomOrder(page, summary, "[data-ios-meal-plan-week-management]", scene.ios, "planned nutrition before week utilities");
       await assertDomOrder(page, summary, "[data-ios-meal-plan-day-actions]", scene.ios, "planned nutrition before day utilities");
+      const slots = "[data-ios-meal-plan-slots]";
+      await page.locator(slots).waitFor();
+      await assertDomOrder(page, slots, "[data-ios-meal-plan-week-management]", scene.ios, "iOS meal slots before secondary week management");
+      assert.ok(await page.locator(slots + " [data-ios-meal-slot]").count() >= 4, "core meal slots remain available");
+      if (scene.ios) {
+        const labels = await page.locator(slots + " [data-ios-meal-slot-copy] > p:first-child").evaluateAll(nodes =>
+          nodes.map(node => ({ whiteSpace: getComputedStyle(node).whiteSpace, overflow: getComputedStyle(node).overflowX })));
+        assert.ok(labels.length > 0, "populated meal fixture");
+        assert.ok(labels.every(label => label.whiteSpace === "normal" && label.overflow === "visible"), "planned meal names can wrap without clipping");
+      }
       assert.equal(await page.locator("[data-ios-meal-plan-week-management] select").count(), 1);
       assert.equal(await page.locator("[data-ios-meal-plan-week-management] button").count(), 1);
       const planProgress = page.locator("[data-ios-meal-plan-progress]");

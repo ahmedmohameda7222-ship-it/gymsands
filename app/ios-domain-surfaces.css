@@ -246,6 +246,57 @@
   html[data-plaivra-presentation="ios"] [data-ios-route="/my-meal-plan"] main > section[dir] article + article {
     border-top: 1px solid hsl(var(--border));
   }
+  /* Meal slots are a single content group, not separate decorative cards. */
+  html[data-plaivra-presentation="ios"] [data-ios-meal-plan-slots] {
+    min-width: 0;
+    margin-block-start: 16px;
+    background: var(--surface);
+    border-radius: var(--ios-card-radius);
+    padding-inline: 16px;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-slot] {
+    padding-block: 10px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-slot]:last-child {
+    border-block-end: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-slot] > div:first-child {
+    flex-wrap: wrap;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-slot] > div:first-child > h2 {
+    flex: 1 1 7rem;
+    min-width: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-slot-copy] {
+    flex: 1 1 9rem;
+    min-width: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-slot-copy] > p {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-slot-copy] > p:first-child {
+    font-size: .9375rem;
+    line-height: 1.35;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-slot-actions] {
+    min-width: 0;
+    max-width: 100%;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-slot] button {
+    min-width: 44px;
+    min-height: 44px;
+    height: auto;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-slot] button svg {
+    flex: none;
+  }
   html[data-plaivra-presentation="ios"] [data-ios-route="/my-meal-plan/shopping"] main > section {
     padding: 16px;
     margin-block: 12px;
