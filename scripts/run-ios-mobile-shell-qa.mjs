@@ -660,7 +660,15 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
       await assertDomOrder(page, summary, "[data-ios-meal-plan-day-actions]", scene.ios, "planned nutrition before day utilities");
       assert.equal(await page.locator("[data-ios-meal-plan-week-management] select").count(), 1);
       assert.equal(await page.locator("[data-ios-meal-plan-week-management] button").count(), 1);
+      const planProgress = page.locator("[data-ios-meal-plan-progress]");
+      assert.equal(await planProgress.count(), scene.ios ? 1 : 0, "planned target progress is iOS-only for the complete fixture");
       if (scene.ios) {
+        const progress = await planProgress.evaluate(element => ({
+          value: element.value, max: element.max, text: element.getAttribute("aria-valuetext"),
+          width: element.getBoundingClientRect().width
+        }));
+        assert.ok(progress.max > 0 && progress.value >= 0 && progress.value <= progress.max && progress.width > 0, "planned progress uses a finite target and valid fill");
+        assert.equal(progress.text, await page.locator(summary).textContent(), "accessible progress preserves planned energy headline");
         const navTop = (await page.locator("[data-ios-mobile-nav]").boundingBox())?.y;
         const summaryTop = (await page.locator(summary).boundingBox())?.y;
         assert.ok(navTop !== undefined && summaryTop !== undefined && summaryTop < navTop, "planned nutrition headline above floating navigation");

@@ -212,6 +212,37 @@
     background: var(--surface);
     padding: 14px 16px;
   }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-plan-progress] {
+    appearance: none;
+    -webkit-appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: hsl(var(--muted));
+    color: hsl(var(--primary));
+    accent-color: hsl(var(--primary));
+    overflow: hidden;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-plan-progress]::-webkit-progress-bar {
+    border-radius: 999px;
+    background: hsl(var(--muted));
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-plan-progress]::-webkit-progress-value {
+    border-radius: 999px;
+    background: hsl(var(--primary));
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-plan-progress]::-moz-progress-bar {
+    border-radius: 999px;
+    background: hsl(var(--primary));
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-plan-macros] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.5rem), 1fr));
+    gap: 8px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-plan-macros] > div,
+  html[data-plaivra-presentation="ios"] [data-ios-route="/my-meal-plan"] [aria-labelledby="planned-nutrition-heading"] {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   html[data-plaivra-presentation="ios"] [data-ios-route="/my-meal-plan"] main > section[dir] article + article {
     border-top: 1px solid hsl(var(--border));
   }

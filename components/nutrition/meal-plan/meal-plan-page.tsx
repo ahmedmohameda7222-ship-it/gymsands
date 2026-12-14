@@ -627,7 +627,7 @@ export function MealPlanPage() {
       {loading && !data ? <div className="mt-5 space-y-3"><div className="h-24 animate-pulse rounded-2xl bg-muted" /><div className="h-36 animate-pulse rounded-2xl bg-muted" /></div> : null}
       {data ? <>
         <div data-ios-meal-plan-selected-day className="py-5"><div className="flex flex-wrap items-baseline justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{language === "ar" ? "اليوم المحدد" : language === "de" ? "Ausgewählter Tag" : "Selected day"}</p><h2 className="mt-1 text-xl font-semibold">{label(selectedDate, { weekday: "long", month: "long", day: "numeric" }, locale)}</h2></div>{!iosMobile ? dayActions : null}</div></div>
-        <PlannedNutritionSummary occurrences={selectedOccurrences} target={target} />
+        <PlannedNutritionSummary occurrences={selectedOccurrences} target={target} showProgress={iosMobile} />
         {iosMobile ? dayActions : null}
         {prioritizePlan ? weekManagement : null}
         <PendingChangeReview requests={data.pendingChangeRequests} stale={staleProposal} onApprove={(id) => void approve(id)} onCancel={(id) => void cancel(id)} />
