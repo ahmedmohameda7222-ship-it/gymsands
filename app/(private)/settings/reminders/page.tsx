@@ -36,15 +36,15 @@ function ReminderSelectRow({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="group flex min-h-[56px] items-center justify-between gap-3 rounded-2xl border bg-card p-3 transition-colors hover:border-primary/40 hover:bg-muted/45">
-      <span className="flex min-w-0 items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+    <div data-ios-settings-select-row className="group flex min-h-[56px] items-center justify-between gap-3 rounded-2xl border bg-card p-3 transition-colors hover:border-primary/40 hover:bg-muted/45">
+      <span data-ios-settings-select-copy className="flex min-w-0 items-center gap-3">
+        <span data-ios-settings-select-icon className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <Icon className="h-5 w-5" />
         </span>
         <span className="min-w-0 font-semibold text-foreground">{label}</span>
       </span>
-      <div className={`${widthClass} shrink-0`}>
-        <Select value={value} onChange={onChange} options={options} placeholder={t("common.select")} />
+      <div data-ios-settings-select-control className={`${widthClass} shrink-0`}>
+        <Select aria-label={label} value={value} onChange={onChange} options={options} placeholder={t("common.select")} />
       </div>
     </div>
   );

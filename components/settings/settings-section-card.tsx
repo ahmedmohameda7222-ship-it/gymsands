@@ -29,16 +29,17 @@ export function SettingsSectionCard({
           <p className="text-sm text-muted-foreground">{description}</p>
         ) : null}
       </CardHeader>
-      <CardContent className="space-y-2">
+      <CardContent data-ios-settings-child-links className="space-y-2">
         {rows.map((row) => {
           const Icon = row.icon;
           return (
             <Link
               key={row.title}
               href={row.href}
+              data-ios-settings-child-link
               className="solid-row group flex min-h-[56px] items-center justify-between gap-3 p-3 transition-colors hover:border-primary/40 hover:bg-muted/45"
             >
-              <span className="flex min-w-0 items-start gap-3">
+              <span data-ios-settings-child-copy className="flex min-w-0 items-start gap-3">
                 <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <Icon className="h-5 w-5" />
                 </span>
@@ -51,7 +52,7 @@ export function SettingsSectionCard({
                   </span>
                 </span>
               </span>
-              <span className="inline-flex min-h-12 shrink-0 items-center rounded-full border px-3 py-1 text-xs font-medium text-muted-foreground group-hover:border-primary/40 group-hover:text-primary">
+              <span data-ios-settings-child-action className="inline-flex min-h-12 shrink-0 items-center rounded-full border px-3 py-1 text-xs font-medium text-muted-foreground group-hover:border-primary/40 group-hover:text-primary">
                 {row.action}
               </span>
             </Link>

@@ -1131,6 +1131,85 @@
     letter-spacing: .06em;
   }
 
+  /* Settings child rows use semantic controls and logical inline alignment. */
+  html[data-plaivra-presentation="ios"] [data-ios-settings-child-content] {
+    --ios-form-font-size: max(16px, 1rem);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-settings-child-content] :is([data-ios-settings-select-row], [data-ios-settings-toggle-row], [data-ios-settings-child-link]) {
+    min-width: 0;
+    min-height: 56px;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    padding-inline: 0;
+    overflow-wrap: anywhere;
+    text-align: start;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-settings-child-content] :is([data-ios-settings-select-row], [data-ios-settings-toggle-row], [data-ios-settings-child-link]) + :is([data-ios-settings-select-row], [data-ios-settings-toggle-row], [data-ios-settings-child-link]) {
+    margin-block-start: 0;
+    border-block-start: 1px solid hsl(var(--border));
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-settings-select-row] {
+    flex-flow: row wrap;
+    align-items: center;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-settings-select-copy] {
+    flex: 1 1 11rem;
+    min-width: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-settings-select-icon] {
+    width: 40px;
+    height: 40px;
+    flex: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-settings-select-control] {
+    flex: 1 1 9rem;
+    min-width: 0;
+    max-width: 100%;
+    width: auto;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-settings-select-control] select {
+    min-width: 0;
+    min-height: 44px;
+    height: auto;
+    padding-block: 8px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-settings-toggle-track] {
+    width: 48px;
+    height: 28px;
+    padding: 4px;
+    justify-content: flex-start;
+    flex: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-settings-toggle-row][aria-pressed="true"] [data-ios-settings-toggle-track] {
+    justify-content: flex-end;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-settings-toggle-thumb] {
+    width: 20px;
+    height: 20px;
+    transform: none;
+    flex: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-settings-child-link] {
+    flex-wrap: wrap;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-settings-child-copy] {
+    flex: 1 1 10rem;
+    min-width: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-settings-child-action] {
+    min-height: 0;
+    max-width: 100%;
+    border: 0;
+    padding: 0;
+    margin-inline-start: auto;
+    flex-shrink: 1;
+  }
+
   /* Wellness: one calm group; status and warning semantics remain in text. */
   html[data-plaivra-presentation="ios"] [data-ios-wellness-group] {
     grid-template-columns: minmax(0, 1fr);

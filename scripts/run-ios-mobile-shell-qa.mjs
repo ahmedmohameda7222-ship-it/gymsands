@@ -862,6 +862,65 @@ async function checkIosWellnessRoutes(page, scene, baseUrl, evidenceDir) {
   }
 }
 
+// Exercise the real read-only settings controls, including logical switch
+// alignment, without changing any persisted preference or account state.
+async function checkIosSettingsChildren(page, scene, baseUrl, evidenceDir) {
+  for (const [route, selectCount] of [["/settings/preferences", 10], ["/settings/reminders", 7], ["/settings/account", 0]]) {
+    const response = await page.goto(baseUrl + route, { waitUntil: "networkidle", timeout: 30000 });
+    assert.equal(response?.status(), 200);
+    assert.equal(new URL(page.url()).pathname, route);
+    const content = page.locator("[data-ios-settings-child-content]");
+    await content.waitFor();
+    const selects = content.locator("[data-ios-settings-select-row] select");
+    if (selectCount) await selects.first().waitFor();
+    assert.equal(await selects.count(), selectCount, route + " settings select count");
+    if (route === "/settings/account") {
+      const links = content.locator("[data-ios-settings-child-link]");
+      await links.first().waitFor();
+      assert.deepEqual(await links.evaluateAll(nodes => nodes.map(node => node.getAttribute("href"))), ["/profile", "/onboarding?edit=true&returnTo=%2Fsettings%2Faccount"], "account navigation destinations unchanged");
+    } else await content.locator("[data-ios-settings-toggle-row]").first().waitFor();
+    const initialDir = await page.evaluate(() => document.documentElement.getAttribute("dir"));
+    try {
+      for (const scale of [100, 200]) {
+        await page.evaluate(scale => document.documentElement.style.setProperty("font-size", scale + "%", "important"), scale);
+        await waitForRootFontLayout(page, scale === 200 ? 32 : 16);
+        const metrics = await content.evaluate(element => {
+          const box = element.getBoundingClientRect();
+          const rootSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
+          const controls = [...element.querySelectorAll("[data-ios-settings-select-row] select, [data-ios-settings-child-link]")].map(node => {
+            const r = node.getBoundingClientRect();
+            return { tag: node.tagName, name: node.tagName === "SELECT" ? node.getAttribute("aria-label") : node.textContent.trim(), width: r.width, height: r.height, size: parseFloat(getComputedStyle(node).fontSize), contained: r.left >= box.left - 1 && r.right <= box.right + 1 };
+          });
+          return { rootSize, controls };
+        });
+        assert.ok(metrics.controls.every(control => control.name && control.width >= 44 && control.height >= 44 && control.contained && (control.tag !== "SELECT" || control.size >= metrics.rootSize - .5)), route + " settings control geometry: " + JSON.stringify(metrics));
+        for (const direction of ["ltr", "rtl"]) {
+          await page.evaluate(direction => { document.documentElement.dir = direction; }, direction);
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+          const knobs = await content.locator("[data-ios-settings-toggle-row]").evaluateAll(nodes => nodes.map(node => {
+            const track = node.querySelector("[data-ios-settings-toggle-track]").getBoundingClientRect();
+            const thumb = node.querySelector("[data-ios-settings-toggle-thumb]").getBoundingClientRect();
+            const row = node.getBoundingClientRect();
+            const rtl = document.documentElement.dir === "rtl";
+            const on = node.getAttribute("aria-pressed") === "true";
+            const shouldBeRight = on !== rtl;
+            return { on, rtl, contained: thumb.left >= track.left && thumb.right <= track.right, correctSide: shouldBeRight === (thumb.left + thumb.width / 2 > track.left + track.width / 2), target: row.width >= 44 && row.height >= 44 };
+          }));
+          assert.ok(knobs.every(knob => knob.rtl === (direction === "rtl") && knob.contained && knob.correctSide && knob.target), route + " settings toggle alignment: " + JSON.stringify(knobs));
+        }
+        await page.evaluate(dir => { if (dir === null) document.documentElement.removeAttribute("dir"); else document.documentElement.dir = dir; }, initialDir);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), route + " horizontal page overflow");
+        const name = scene.id + "-settings-child-" + route.split("/").at(-1) + "-" + scale;
+        await captureSettledRoute(page, evidenceDir, name, { top: true });
+        await writeFile(path.join(evidenceDir, name + "-geometry.json"), JSON.stringify(metrics, null, 2));
+      }
+    } finally {
+      await page.evaluate(dir => { document.documentElement.style.removeProperty("font-size"); if (dir === null) document.documentElement.removeAttribute("dir"); else document.documentElement.dir = dir; }, initialDir);
+      await waitForRootFontLayout(page, 16);
+    }
+  }
+}
+
 // Browser emulation on the actual Next.js target; not real-device Safari certification.
 export async function runIosMobileShellQa({ browser, createContext, baseUrl, evidenceDir }) {
   const cases = [
@@ -983,6 +1042,7 @@ export async function runIosMobileShellQa({ browser, createContext, baseUrl, evi
       await installNutritionV1ApiFixtures(context, { name: "ios-shell-domain-hierarchy", language: "en", route: "/calories/food-hub" });
       await checkDomainHierarchy(page, scene, baseUrl, evidenceDir);
       if (scene.ios) await checkIosWellnessRoutes(page, scene, baseUrl, evidenceDir);
+      if (scene.ios) await checkIosSettingsChildren(page, scene, baseUrl, evidenceDir);
       await checkPlanEditorScope(page, scene, baseUrl, evidenceDir);
       const welcome = await page.goto(`${baseUrl}/welcome`, { waitUntil: "networkidle", timeout: 30_000 });
       assert.equal(welcome?.status(), 200);

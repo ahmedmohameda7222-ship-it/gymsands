@@ -34,6 +34,7 @@ export function SettingsToggleRow({ label, description, defaultOn = false, disab
       onClick={toggle}
       disabled={disabled}
       aria-pressed={on}
+      data-ios-settings-toggle-row
       className="solid-row flex min-h-[56px] w-full items-center justify-between gap-3 p-3 text-left transition-colors hover:border-primary/40 hover:bg-muted/45 disabled:cursor-not-allowed disabled:opacity-70"
     >
       <span className="min-w-0">
@@ -49,6 +50,7 @@ export function SettingsToggleRow({ label, description, defaultOn = false, disab
         ) : null}
       </span>
       <span
+        data-ios-settings-toggle-track
         className={cn(
           "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-1 transition-colors",
           on ? "bg-primary" : "bg-muted"
@@ -56,6 +58,7 @@ export function SettingsToggleRow({ label, description, defaultOn = false, disab
         aria-hidden="true"
       >
         <span
+          data-ios-settings-toggle-thumb
           className={cn(
             "h-5 w-5 rounded-full bg-white shadow transition-transform",
             on ? "translate-x-5" : "translate-x-0"

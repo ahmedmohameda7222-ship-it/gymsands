@@ -76,9 +76,9 @@ function SelectPreferenceRow({
   widthClass?: string;
 }) {
   return (
-    <div className="group flex min-h-[64px] flex-col gap-3 rounded-2xl border bg-card p-3 transition-colors hover:border-primary/40 hover:bg-muted/45 sm:flex-row sm:items-center sm:justify-between">
-      <span className="flex min-w-0 items-center gap-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+    <div data-ios-settings-select-row className="group flex min-h-[64px] flex-col gap-3 rounded-2xl border bg-card p-3 transition-colors hover:border-primary/40 hover:bg-muted/45 sm:flex-row sm:items-center sm:justify-between">
+      <span data-ios-settings-select-copy className="flex min-w-0 items-center gap-3">
+        <span data-ios-settings-select-icon className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <Icon className="h-5 w-5" />
         </span>
         <span className="min-w-0">
@@ -90,7 +90,7 @@ function SelectPreferenceRow({
           ) : null}
         </span>
       </span>
-      <div className={`min-w-0 shrink-0 ${widthClass}`}>
+      <div data-ios-settings-select-control className={`min-w-0 shrink-0 ${widthClass}`}>
         <Select aria-label={label} value={value} onChange={onChange} options={options} disabled={disabled} />
       </div>
     </div>

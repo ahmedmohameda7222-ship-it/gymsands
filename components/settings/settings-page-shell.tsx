@@ -30,7 +30,7 @@ export function SettingsPageShell({ title, description, backHref = "/settings", 
 
       <PageHeading title={title} description={description} />
 
-      <div className="space-y-4">{children}</div>
+      <div data-ios-settings-child-content className="space-y-4">{children}</div>
 
       <div className="h-24 lg:hidden" />
     </>
