@@ -32,10 +32,15 @@ export function summarizeNavigationSamples(samples) {
   return Array.from(groups.values(), ({ samples: group, ...identity }) => {
     const successful = group.filter((sample) => sample.outcome === "ok");
     const result = { ...identity, attempted: group.length, failed: group.length - successful.length };
-    for (const key of ["feedbackMs", "commitMs", "headingMs"]) {
-      const values = successful.map((sample) => sample[key]).filter((n) => Number.isFinite(n) && n >= 0).sort((a, b) => a - b);
+    const summarize = (key, source) => {
+      const values = source.map((sample) => sample[key]).filter((n) => Number.isFinite(n) && n >= 0).sort((a, b) => a - b);
       const percentile = (q) => values.length ? values[Math.ceil(values.length * q) - 1] : null;
-      result[key] = { count: values.length, missing: successful.length - values.length, p50: percentile(.5), p75: percentile(.75), p95: percentile(.95) };
+      return { count: values.length, missing: source.length - values.length, p50: percentile(.5), p75: percentile(.75), p95: percentile(.95) };
+    };
+    for (const key of ["feedbackMs", "commitMs", "headingMs"]) result[key] = summarize(key, successful);
+    // Initial document observations remain valid if the subsequent tap fails.
+    if (identity.mode === "first-visit") {
+      for (const key of ["initialHeadingObservedMs", "initialNextJsRequests", "initialNextJsEncodedBytes"]) result[key] = summarize(key, group);
     }
     return result;
   });
@@ -51,6 +56,22 @@ async function waitForRoute(page, target) {
       && !main.querySelector("[data-private-route-loading]") && rect?.width > 0 && rect.height > 0
       && (target !== "/progress" || heading.textContent.trim() === "Progress Tracker");
   }, { target, selector: headings[target], link: linkSelector(target) }, { timeout: 15_000 });
+}
+
+async function captureInitialDocument(page) {
+  return page.evaluate(() => {
+    const initialHeadingObservedMs = performance.now();
+    const scripts = performance.getEntriesByType("resource").filter((entry) => {
+      const url = new URL(entry.name);
+      return url.origin === location.origin && url.pathname.startsWith("/_next/static/") && url.pathname.endsWith(".js");
+    });
+    const completeSizes = scripts.length > 0 && scripts.every((entry) => Number.isFinite(entry.encodedBodySize) && entry.encodedBodySize > 0);
+    return {
+      initialHeadingObservedMs,
+      initialNextJsRequests: scripts.length,
+      initialNextJsEncodedBytes: completeSizes ? scripts.reduce((sum, entry) => sum + entry.encodedBodySize, 0) : null,
+    };
+  });
 }
 
 async function measure(page, target) {
@@ -107,19 +128,31 @@ export async function runMobileNavigationBenchmark({ engines, createContext, bas
           try {
             for (let iteration = 0; iteration < count; iteration++) {
               const identity = { engine, mode, from, to, iteration: iteration + 1 };
+              let initial = {};
+              let stage = "context";
               try {
                 if (!context) {
                   context = await createContext(browser, viewport, contextOptions);
                   page = await context.newPage();
+                  stage = "initial-route";
                   await page.goto(baseUrl + from, { waitUntil: "domcontentloaded", timeout: 30_000 });
                   await waitForRoute(page, from);
-                  if (mode === "warm") { await measure(page, to); await measure(page, from); }
+                  if (mode === "first-visit") {
+                    stage = "startup-metrics";
+                    initial = await captureInitialDocument(page);
+                  } else {
+                    stage = "warm-prime";
+                    await measure(page, to);
+                    await measure(page, from);
+                  }
                 } else {
+                  stage = "return-to-source";
                   await measure(page, from);
                 }
-                samples.push({ ...identity, outcome: "ok", ...await measure(page, to) });
+                stage = "target-navigation";
+                samples.push({ ...identity, ...initial, outcome: "ok", ...await measure(page, to) });
               } catch {
-                samples.push({ ...identity, outcome: "failed" });
+                samples.push({ ...identity, ...initial, outcome: "failed", failureStage: stage });
                 // Re-prime rather than count a fresh document as warm.
                 await context?.close(); context = undefined; page = undefined;
               } finally {
@@ -137,6 +170,9 @@ export async function runMobileNavigationBenchmark({ engines, createContext, bas
       feedbackMs: "pointerdown handler to first animation-frame observation of active, pending or selected tab state; not a pixel-paint measurement",
       commitMs: "pointerdown handler to matching pathname, app shell and selected tab observed in an animation frame",
       headingMs: "pointerdown handler to visible matching route heading without private route loading shell; not data-ready",
+      initialHeadingObservedMs: "document time origin to the Playwright observation after matching initial route heading; includes observer scheduling, not isolated auth bootstrap",
+      initialNextJsRequests: "completed same-origin Next static JS resource entries observed at initial heading; excludes requests still in flight",
+      initialNextJsEncodedBytes: "sum of encoded body bytes of those entries, null if any size is unavailable or no script was observed; not total bundle size or transfer bytes",
       firstVisit: "fresh browser context; ordinary Next prefetch can occur before tap",
       warm: "revisited route in same document; fixture routing disables browser HTTP cache",
     },

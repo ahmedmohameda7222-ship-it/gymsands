@@ -321,7 +321,8 @@ async function createDeterministicContext(browser, viewport, overrides = {}) {
 // Explicit standalone measurement mode; ordinary CI still runs all rendered gates.
 if (process.argv.includes("--navigation-benchmark")) {
   if (process.env.QA_MOCK_AUTH_BUILD_VALUE !== "true") throw new Error("Explicit local mock-auth QA build required for navigation benchmark.");
-  const report = await runMobileNavigationBenchmark({ engines: { chromium, webkit }, createContext: createDeterministicContext, baseUrl, evidenceDir, headSha });
+  const sampleCounts = process.argv.includes("--navigation-benchmark-smoke") ? { firstVisitCount: 1, warmCount: 1 } : {};
+  const report = await runMobileNavigationBenchmark({ engines: { chromium, webkit }, createContext: createDeterministicContext, baseUrl, evidenceDir, headSha, ...sampleCounts });
   console.log(`Navigation benchmark: ${report.samples.length} attempts, ${report.failed} failures.`);
   process.exit(report.failed ? 1 : 0);
 }

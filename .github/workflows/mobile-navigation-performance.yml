@@ -1,0 +1,103 @@
+name: Mobile Navigation Performance
+run-name: Mobile Navigation Performance / ${{ github.event.pull_request.head.sha || github.sha }}
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'components/**'
+      - 'lib/**'
+      - 'services/**'
+      - 'scripts/measure-mobile-navigation*'
+      - 'scripts/run-rendered-qa.mjs'
+      - '.github/workflows/mobile-navigation-performance.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-navigation-performance-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmark:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.event.pull_request.head.ref, 'perf/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-public-key-long-enough
+      SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-service-role-key-long-enough
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      NEXT_PUBLIC_USE_MOCK_AUTH: "true"
+      NEXT_PUBLIC_PLAIVRA_PRODUCTION_QA: "true"
+      PLAIVRA_MCP_BASE_URL: http://localhost:3000/api/mcp
+      PLAIVRA_MCP_TOKEN_SECRET: ci-placeholder-token-secret-that-is-long-enough
+      PLAIVRA_CHATGPT_REDIRECT_URIS: https://chatgpt.com/connector_platform_oauth_redirect
+      PLAIVRA_CIMD_ALLOWED_ORIGINS: https://chatgpt.com
+      PLAIVRA_RELEASE_ENVIRONMENT: ci
+      PLAIVRA_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      PLAIVRA_SCHEMA_COMPATIBILITY_VERSION: "2"
+      PLAIVRA_ACTIVITY_CATALOG_MODE: library_v2_with_legacy_fallback
+      PLAIVRA_ACTIVITY_CATALOG_BASE_URL: http://127.0.0.1:9
+      PLAIVRA_ACTIVITY_CATALOG_API_KEY: ci-placeholder-catalog-key-long-enough
+      DO_NOT_TRACK: "1"
+      QA_SERVER_MODE: production
+      QA_MOCK_AUTH_BUILD_VALUE: "true"
+      QA_BASE_URL: http://localhost:3000
+      QA_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      QA_WORKFLOW_RUN_ID: ${{ github.run_id }}
+    steps:
+      - name: Checkout exact benchmark head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium and WebKit
+        run: npx playwright install --with-deps chromium webkit
+      - name: Build mock-auth QA application
+        run: npm run build
+      - name: Start isolated QA server
+        run: |
+          mkdir -p ci-reports
+          npm run start > ci-reports/navigation-benchmark-server.log 2>&1 &
+          echo "$!" > /tmp/plaivra-navigation-benchmark.pid
+      - name: Wait for QA server
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://localhost:3000/ > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat ci-reports/navigation-benchmark-server.log
+          exit 1
+      - name: Smoke every engine and route pair
+        env:
+          QA_EVIDENCE_DIR: ci-reports/navigation-benchmark-smoke
+        run: node scripts/run-rendered-qa.mjs --navigation-benchmark --navigation-benchmark-smoke
+      - name: Measure 400 first-visit and warm attempts
+        env:
+          QA_EVIDENCE_DIR: ci-reports/navigation-benchmark-full
+        run: node scripts/run-rendered-qa.mjs --navigation-benchmark
+      - name: Stop isolated QA server
+        if: always()
+        run: |
+          if [ -f /tmp/plaivra-navigation-benchmark.pid ]; then
+            kill "$(cat /tmp/plaivra-navigation-benchmark.pid)" 2>/dev/null || true
+          fi
+      - name: Upload benchmark evidence, including failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-navigation-performance-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ci-reports/navigation-benchmark*
+          if-no-files-found: warn
+          retention-days: 14

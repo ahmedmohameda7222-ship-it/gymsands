@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { MCP_CATALOG_VERSION, MCP_IDEMPOTENT_WRITE_TOOL_NAMES, mcpTools } from "@/lib/mcp/public-surface";
+import { MCP_PUBLIC_TOOL_NAMES, MCP_PUBLIC_TOOL_RISK, MCP_PUBLIC_WRITE_TOOL_NAMES } from "@/lib/mcp/public-tool-capabilities";
 
 describe("versioned public MCP catalog", () => {
   it("matches the reviewed manifest exactly", async () => {
@@ -13,6 +14,16 @@ describe("versioned public MCP catalog", () => {
     expect(manifest.catalogVersion).toBe(MCP_CATALOG_VERSION);
     expect(manifest.publicToolCount).toBe(mcpTools.length);
     expect(mcpTools.map((tool) => tool.name).sort()).toEqual([...manifest.publicTools].sort());
+  });
+
+  it("derives all public tool risks and annotations from the same client-safe allowlist", () => {
+    expect(mcpTools.map((tool) => tool.name)).toEqual([...MCP_PUBLIC_TOOL_NAMES]);
+    expect(mcpTools.map((tool) => [tool.name, tool.risk])).toEqual(Object.entries(MCP_PUBLIC_TOOL_RISK));
+    expect(mcpTools.filter((tool) => tool.risk !== "read" && !tool.annotations.readOnlyHint).map((tool) => tool.name)).toEqual([...MCP_PUBLIC_WRITE_TOOL_NAMES]);
+    for (const tool of mcpTools) {
+      expect(tool.annotations.readOnlyHint, tool.name).toBe(tool.risk === "read");
+      expect(tool.annotations.destructiveHint, tool.name).toBe(tool.risk === "high");
+    }
   });
 
   it("keeps broad reads, queues, aliases, admin tools, internal CRUD, and Daily Check-in out", () => {
