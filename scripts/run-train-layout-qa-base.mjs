@@ -988,6 +988,7 @@ async function openScenario({
         const { clientWidth, scrollWidth, clientHeight, scrollHeight } = element;
         return {
           text, clientWidth, scrollWidth, clientHeight, scrollHeight,
+          fontSize: parseFloat(getComputedStyle(element).fontSize),
           unclipped: Boolean(text) && clientWidth > 0 && clientHeight > 0 &&
             scrollWidth <= clientWidth + 1 && scrollHeight <= clientHeight + 1 && boxes.length > 0 &&
             boxes.every(box => box.left >= c.left - 1 && box.right <= c.right + 1 &&
@@ -996,15 +997,17 @@ async function openScenario({
       };
       const metadata = textFit("[data-active-workout-minimized-meta]");
       const timer = textFit("[data-active-workout-minimized-timer]");
+      const action = textFit("[data-ios-button-size]");
       const rootFont = parseFloat(getComputedStyle(document.documentElement).fontSize);
       const reserved = parseFloat(getComputedStyle(main).paddingBottom);
       return {
-        scaleKind: "synthetic-root-font", rootFont, expected, controls, metadata, timer,
+        scaleKind: "synthetic-root-font", rootFont, expected, controls, metadata, timer, action,
         controller: c.toJSON(), nav: n.toJSON(), reserved,
         passed: Math.abs(rootFont - expected) < .1 && c.top >= 0 && c.bottom <= n.top + .5 &&
           reserved >= innerHeight - c.top - .5 && document.documentElement.scrollWidth <= innerWidth + 1 &&
           controls.length === 2 && controls.every(a => a.label && a.width >= 44 && a.height >= 44 && a.withinViewport && a.hit) &&
-          metadata?.unclipped === true && timer?.unclipped === true
+          metadata?.unclipped === true && timer?.unclipped === true &&
+          action?.unclipped === true && action.fontSize >= expected * .8125 - .5
       };
     }, targetSize);
   }

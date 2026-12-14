@@ -887,6 +887,16 @@
     gap: 4px;
     white-space: nowrap;
   }
+  /* Small shared buttons use a fixed 13px label on legacy web. The iOS
+     controller action must follow the user's text scale as its status does. */
+  html[data-plaivra-presentation="ios"] [data-active-workout-minimized-bar] > div:first-child > [data-ios-button-size] {
+    font-size: .8125rem;
+    height: auto;
+    min-height: max(44px, 2.75rem);
+    max-inline-size: 55%;
+    padding-inline: 12px;
+    padding-block: 8px;
+  }
   @container ios-workout-controller (max-width: 11rem) {
     html[data-plaivra-presentation="ios"] [data-active-workout-minimized-bar] > div:first-child {
       display: grid;
@@ -897,6 +907,9 @@
       min-width: 0;
       min-height: var(--ios-touch-target);
       width: 100%;
+    }
+    html[data-plaivra-presentation="ios"] [data-active-workout-minimized-bar] > div:first-child > [data-ios-button-size] {
+      max-inline-size: 100%;
     }
   }
   html[data-plaivra-presentation="ios"] [data-aw-exercise-navigator] {
