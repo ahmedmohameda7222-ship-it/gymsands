@@ -55,7 +55,7 @@ select pg_temp.plan7_expand_assert(
      'public.food_catalog_get_current_personal_override_for_mcp_v1(uuid,uuid)'::regprocedure,
      'public.search_food_catalog_v2_for_mcp_v1(uuid,text,text,text,text,text,integer,text,text,text,jsonb)'::regprocedure
    ))
-   and (select provolatile='s' from pg_proc where oid='private.food_catalog_search_v2_for_owner_v1(uuid,text,text,text,text,integer,text,text,text,jsonb)'::regprocedure),
+   and (select provolatile='s' from pg_proc where oid='private.food_catalog_search_v2_for_owner_v1(uuid,text,text,text,text,text,integer,text,text,text,jsonb)'::regprocedure),
   'lock-acquiring Food Catalog functions must be VOLATILE; pure search must remain STABLE'
 );
 
