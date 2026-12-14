@@ -44,6 +44,21 @@ select pg_temp.plan7_expand_assert(
   'required shared/public/MCP function surface is incomplete'
 );
 
+-- Lock-acquiring wrappers must allow PostgreSQL row-lock commands; retain the
+-- pure owner search's stable snapshot semantics and existing ACL checks below.
+select pg_temp.plan7_expand_assert(
+  (select count(*)=5 and bool_and(provolatile='v' and prosecdef)
+   from pg_proc where oid in (
+     'private.food_catalog_owner_for_mcp_connection_v1(uuid)'::regprocedure,
+     'private.food_catalog_get_current_personal_override_for_owner_v1(uuid,uuid)'::regprocedure,
+     'public.food_catalog_get_current_personal_override_v1(uuid)'::regprocedure,
+     'public.food_catalog_get_current_personal_override_for_mcp_v1(uuid,uuid)'::regprocedure,
+     'public.search_food_catalog_v2_for_mcp_v1(uuid,text,text,text,text,text,integer,text,text,text,jsonb)'::regprocedure
+   ))
+   and (select provolatile='s' from pg_proc where oid='private.food_catalog_search_v2_for_owner_v1(uuid,text,text,text,text,integer,text,text,text,jsonb)'::regprocedure),
+  'lock-acquiring Food Catalog functions must be VOLATILE; pure search must remain STABLE'
+);
+
 select pg_temp.plan7_expand_assert(
   pg_get_function_identity_arguments('public.search_food_catalog_v2(text,text,text,text,text,integer,text,text,text,jsonb)'::regprocedure)
     = 'p_query text, p_language_tag text, p_script_code text, p_market_scope_code text, p_cursor text, p_limit integer, p_category text, p_cuisine text, p_scope text, p_filters jsonb',
