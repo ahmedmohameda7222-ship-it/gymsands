@@ -903,17 +903,23 @@
     justify-content: center;
   }
   html[data-plaivra-presentation="ios"] [data-ios-diary-destinations] {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 6px;
   }
   html[data-plaivra-presentation="ios"] [data-ios-diary-destinations] a {
+    flex: 1 1 max-content;
+    min-width: 0;
+    max-width: 100%;
     padding: 8px 6px;
     text-align: center;
     overflow-wrap: anywhere;
   }
+  html[data-plaivra-presentation="ios"] [data-ios-diary-destinations] svg {
+    flex-shrink: 0;
+  }
   html[data-plaivra-presentation="ios"].large-text [data-ios-diary-destinations] {
-    grid-template-columns: minmax(0, 1fr);
+    flex-direction: column;
   }
   html[data-plaivra-presentation="ios"] [data-ios-diary-date] {
     flex-wrap: wrap;

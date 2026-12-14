@@ -91,6 +91,44 @@ export async function runRemainingIosRoutesQa({ browser, createContext, baseUrl,
           assert.ok(Math.abs(metrics.rootSize - scale * .16) < .5, "root text scale applied");
           assert.ok(metrics.scrollWidth <= metrics.viewport + 1, "horizontal overflow: " + JSON.stringify(metrics));
           assert.ok(metrics.mainCount === 1, "single main landmark");
+          if (pattern === "/calories/weekly-overview") {
+            const links = await page.locator("[data-ios-diary-destinations] a").evaluateAll(nodes => nodes.map(link => {
+              const box = link.getBoundingClientRect(), parent = link.parentElement.getBoundingClientRect();
+              const style = getComputedStyle(link), icon = link.querySelector("svg").getBoundingClientRect();
+              const ctx = document.createElement("canvas").getContext("2d");
+              ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+              const available = parent.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - icon.width - parseFloat(style.columnGap);
+              const brokenWords = [];
+              const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
+              for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                for (const word of node.textContent.matchAll(/\S+/gu)) {
+                  const range = document.createRange(); range.setStart(node, word.index); range.setEnd(node, word.index + word[0].length);
+                  const lines = new Set([...range.getClientRects()].filter(rect => rect.width > 0).map(rect => Math.round(rect.top)));
+                  if (lines.size > 1 && (ctx.measureText(word[0]).width <= available + 1 || box.width < parent.width - 1)) brokenWords.push(word[0]);
+                }
+              }
+              return { href: link.getAttribute("href"), height: box.height, brokenWords, fits: box.left >= parent.left - 1 && box.right <= parent.right + 1 && link.scrollWidth <= link.clientWidth + 1 };
+            }));
+            item.captures.at(-1).diaryDestinations = links;
+            assert.deepEqual(links.map(link => link.href), ["/my-meal-plan", "/calories/food-hub", "/my-recipes"]);
+            assert.ok(links.every(link => link.height >= 44 && link.fits && !link.brokenWords.length), "Diary destination text and targets must fit: " + JSON.stringify(links));
+          }
+          if (["/my-workout/day/[dayId]", "/my-workout/day/[dayId]/add-exercise"].includes(pattern)) {
+            const footer = main().locator("[data-train-editor] [data-train-sticky-footer]");
+            const position = await footer.evaluate(node => getComputedStyle(node).position);
+            if (scale === 200) {
+              assert.equal(position, "static", "large-text editor save footer must not cover the form");
+              const save = footer.getByRole("button", { name: "Save changes", exact: true });
+              await save.scrollIntoViewIfNeeded();
+              const visible = await save.evaluate(node => {
+                const box = node.getBoundingClientRect(), nav = document.querySelector("[data-ios-mobile-nav]")?.getBoundingClientRect();
+                return box.top >= 0 && box.bottom <= (nav?.top ?? innerHeight) + 1 && box.left >= 0 && box.right <= innerWidth + 1;
+              });
+              assert.ok(visible, "in-flow save must remain reachable above the tab bar");
+              await page.evaluate(() => window.scrollTo(0, 0));
+            }
+            item.captures.at(-1).editorFooterPosition = position;
+          }
         }
         assert.equal(errors.length, 0, "uncaught page errors: " + errors.join(","));
         assert.equal(state.blockedWrites, 0, "audit must not attempt account mutations");

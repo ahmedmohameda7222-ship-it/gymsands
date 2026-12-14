@@ -747,6 +747,17 @@
     display: block;
     overflow: visible;
   }
+  /* Keep the complete save action reachable without covering the editor when
+     the available reading measure shrinks at larger text sizes. */
+  html[data-plaivra-presentation="ios"] [data-train-editor] {
+    container: ios-plan-editor / inline-size;
+  }
+  @container ios-plan-editor (max-width: 15rem) {
+    html[data-plaivra-presentation="ios"] [data-train-editor] [data-train-sticky-footer] {
+      position: static;
+      margin-inline: 0;
+    }
+  }
   html[data-plaivra-presentation="ios"] :is([data-train-builder], [data-train-editor]) textarea {
     font-size: max(16px, 1rem);
     border-radius: 16px;
