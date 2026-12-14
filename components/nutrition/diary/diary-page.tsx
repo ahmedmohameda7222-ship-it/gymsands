@@ -1,18 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { useAuth } from "@/components/auth/auth-provider";
+import { canonicalDiaryHref, createDiaryReadAuthority } from "@/components/nutrition/diary/diary-read-authority";
 import { LoggingSession } from "@/components/nutrition/diary/logging-session";
 import { isIsoDate } from "@/lib/date-utils";
 import { useTodayDate } from "@/lib/hooks/use-today-date";
 import { useEatTranslation } from "@/lib/i18n/eat";
 import { useNutritionV1Translation } from "@/lib/i18n/nutrition-v1";
 import { resolveWaterLogIntent, type WaterLogIntent } from "@/lib/nutrition-v1/water-log-retry";
-import type { DiaryActualLog, DiaryProjection } from "@/services/nutrition-v1/server/diary";
+import type { DiaryActualLog, DiaryPlannedOccurrence, DiaryProjection } from "@/services/nutrition-v1/server/diary";
 
 const standardMeals = ["Breakfast", "Lunch", "Dinner", "Snack"] as const;
 const diaryCopy = {
@@ -72,6 +73,11 @@ function mealLogs(logs: DiaryActualLog[], meal: string) {
 
 export function DiaryPage() {
   const { session } = useAuth();
+  return <DiaryOwnerPage key={session?.user.id ?? "signed-out"} />;
+}
+
+function DiaryOwnerPage() {
+  const { session } = useAuth();
   const token = session?.access_token;
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -82,30 +88,59 @@ export function DiaryPage() {
   const rawDate = searchParams.get("date");
   const plannedOccurrenceId = searchParams.get("plannedOccurrence");
   const date = rawDate && isIsoDate(rawDate) ? rawDate : today;
-  const [projection, setProjection] = useState<DiaryProjection | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [loggingMeal, setLoggingMeal] = useState<string | null>(null);
+  const [authority] = useState(createDiaryReadAuthority);
+  const [view, setView] = useState<{ date: string; projection: DiaryProjection | null; loading: boolean; error: string }>({
+    date, projection: null, loading: true, error: "",
+  });
+  const projection = token && view.date === date ? view.projection : null;
+  const loading = Boolean(token) && (view.date !== date || view.loading);
+  const error = token && view.date === date ? view.error : "";
+  const [loggingIntent, setLoggingIntent] = useState<{ date: string; meal: string; occurrence: DiaryPlannedOccurrence | null } | null>(null);
+  const loggingMeal = token && loggingIntent?.date === date ? loggingIntent.meal : null;
   const [waterPending, setWaterPending] = useState(false);
   const waterIntentRef = useRef<WaterLogIntent | null>(null);
   const [planPending, setPlanPending] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const response = await fetch(`/api/nutrition/v1/diary?date=${encodeURIComponent(date)}`, { headers: headers(token) });
-      if (!response.ok) throw new Error(copy.loadFailed);
-      setProjection(await response.json() as DiaryProjection);
-      setError("");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : copy.loadFailed);
-    } finally {
-      setLoading(false);
-    }
-  }, [copy.loadFailed, date, token]);
+  const setError = useCallback((message: string) => {
+    if (!authority.isActiveDate(date)) return;
+    setView((current) => current.date === date ? { ...current, error: message } : current);
+  }, [authority, date]);
 
-  useEffect(() => { void load(); }, [load]);
-  useEffect(() => { if (rawDate !== date) router.replace(`/calories?date=${encodeURIComponent(date)}`, { scroll: false }); }, [date, rawDate, router]);
+  const load = useCallback((force = false) => authority.read(date, (event) => {
+    if (event.status === "unauthorized") setLoggingIntent(null);
+    setView((current) => ({
+      date: event.date,
+      projection: event.status === "loaded" ? event.projection : event.status === "unauthorized" ? null : current.date === event.date ? current.projection : null,
+      loading: event.status === "loading",
+      error: event.status === "failed" || event.status === "unauthorized" ? copy.loadFailed : "",
+    }));
+  }, force), [authority, copy.loadFailed, date]);
+
+  // Invalidate before paint when the date or credential changes. Unmounting
+  // an owner also prevents late mutation callbacks from reloading its data.
+  useLayoutEffect(() => {
+    authority.activate(date, token);
+    return () => authority.deactivate();
+  }, [authority, date, token]);
+  useLayoutEffect(() => {
+    setView((current) => current.date === date && token ? current : { date, projection: null, loading: Boolean(token), error: "" });
+    setLoggingIntent((current) => current?.date === date && token ? current : null);
+  }, [date, token]);
+  useEffect(() => { void load(); }, [load, token]);
+  useEffect(() => {
+    // Returning from ChatGPT is a reason to re-read server authority, not a
+    // reason to trust an old cached nutrition projection.
+    const refresh = () => { if (document.visibilityState === "visible") void load(); };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [load]);
+  useEffect(() => {
+    if (rawDate !== date) router.replace(canonicalDiaryHref(searchParams.toString(), date), { scroll: false });
+  }, [date, rawDate, router, searchParams]);
 
   const actualDomain = projection?.domains.actual;
   const logs = useMemo(() => actualDomain?.status === "ready" ? actualDomain.data.logs : [], [actualDomain]);
@@ -113,7 +148,10 @@ export function DiaryPage() {
   const actual = projection?.position.actual ?? { caloriesKcal: null, proteinG: null, carbsG: null, fatG: null };
   const target = projection?.position.target ?? { caloriesKcal: null, proteinG: null, carbsG: null, fatG: null };
   const planned = useMemo(() => projection?.domains.planned.status === "ready" ? projection.domains.planned.data : [], [projection]);
-  const plannedOccurrence = useMemo(() => plannedOccurrenceId ? planned.find((item) => item.id === plannedOccurrenceId && item.status === "planned") ?? null : null, [planned, plannedOccurrenceId]);
+  const availablePlannedOccurrence = useMemo(() => plannedOccurrenceId ? planned.find((item) => item.id === plannedOccurrenceId && item.status === "planned") ?? null : null, [planned, plannedOccurrenceId]);
+  // An open logger keeps its frozen planned intent; a refresh must not turn it
+  // into an unrelated ordinary log or reset its scoped draft.
+  const plannedOccurrence = loggingIntent?.date === date ? loggingIntent.occurrence : null;
   const hydration = projection?.domains.hydration.status === "ready" ? projection.domains.hydration.data : null;
   const savedMeals = projection?.domains.savedMeals.status === "ready" ? projection.domains.savedMeals.data : [];
   const targetWater = projection?.domains.target.status === "ready" && projection.domains.target.data.available ? projection.domains.target.data.values?.water_ml ?? null : null;
@@ -121,23 +159,26 @@ export function DiaryPage() {
 
   useEffect(() => {
     if (!plannedOccurrenceId || !projection || loading) return;
-    if (!plannedOccurrence) {
+    if (!availablePlannedOccurrence) {
       setError(copy.plannedMissing);
       return;
     }
-    setLoggingMeal(plannedOccurrence.mealType);
-  }, [copy.plannedMissing, loading, plannedOccurrence, plannedOccurrenceId, projection]);
+    setLoggingIntent((current) => current?.date === date && current.occurrence?.id === availablePlannedOccurrence.id ? current : { date, meal: availablePlannedOccurrence.mealType, occurrence: availablePlannedOccurrence });
+  }, [availablePlannedOccurrence, copy.plannedMissing, date, loading, plannedOccurrenceId, projection, setError]);
 
   function clearPlannedOccurrenceIntent() {
-    if (!plannedOccurrenceId) return;
-    const next = new URLSearchParams(searchParams.toString());
+    if (!plannedOccurrenceId || !authority.isActiveDate(date)) return;
+    const next = new URLSearchParams(window.location.search);
+    if (next.get("plannedOccurrence") !== plannedOccurrenceId) return;
+    if (isIsoDate(next.get("date")) && next.get("date") !== date) return;
     next.delete("plannedOccurrence");
     if (!next.get("date")) next.set("date", date);
     router.replace(`/calories?${next.toString()}`, { scroll: false });
   }
 
   function closeLoggingSession() {
-    setLoggingMeal(null);
+    if (!authority.isActiveDate(date)) return;
+    setLoggingIntent(null);
     clearPlannedOccurrenceIntent();
   }
 
@@ -146,7 +187,7 @@ export function DiaryPage() {
   }
 
   async function addWater(amountMl: number) {
-    if (waterPending) return;
+    if (waterPending || !authority.isActiveDate(date)) return;
     const intent = resolveWaterLogIntent(waterIntentRef.current, {
       ownerId: session?.user.id ?? "",
       date,
@@ -162,7 +203,7 @@ export function DiaryPage() {
       });
       if (!response.ok) throw new Error();
       waterIntentRef.current = null;
-      await load();
+      await load(true);
     } catch {
       setError(copy.waterFailed);
     } finally {
@@ -171,12 +212,12 @@ export function DiaryPage() {
   }
 
   async function markEaten(occurrenceId: string) {
-    if (planPending) return;
+    if (planPending || !authority.isActiveDate(date)) return;
     setPlanPending(occurrenceId);
     try {
       const response = await fetch("/api/nutrition/v1/log", { method: "POST", headers: headers(token, true), body: JSON.stringify({ kind: "complete_planned", occurrenceId, operationId: crypto.randomUUID() }) });
       if (!response.ok) throw new Error();
-      await load();
+      await load(true);
     } catch {
       setError(copy.plannedCompleteFailed);
     } finally {
@@ -192,7 +233,7 @@ export function DiaryPage() {
   return (
     <div data-nutrition-page dir={dir} className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6">
       <header data-ios-diary-header className="border-b border-border/70 pb-5">
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold tracking-tight">{nt("diary")}</h1><p className="mt-1 text-sm text-muted-foreground">{copy.description}</p></div><button type="button" data-ios-diary-add onClick={() => setLoggingMeal("Snack")} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-foreground px-4 text-sm font-semibold text-background"><Plus className="h-4 w-4" />{et("addFood")}</button></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold tracking-tight">{nt("diary")}</h1><p className="mt-1 text-sm text-muted-foreground">{copy.description}</p></div><button type="button" data-ios-diary-add disabled={!token} onClick={() => setLoggingIntent({ date, meal: "Snack", occurrence: null })} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-foreground px-4 text-sm font-semibold text-background"><Plus className="h-4 w-4" />{et("addFood")}</button></div>
         <nav data-ios-diary-destinations className="hidden" aria-label={nt("nutrition")}>
           <Link href="/my-meal-plan">{nt("mealPlan")} <ChevronRight className="h-4 w-4" aria-hidden="true" /></Link>
           <Link href="/calories/food-hub">{nt("foodLibrary")} <ChevronRight className="h-4 w-4" aria-hidden="true" /></Link>
@@ -233,12 +274,12 @@ export function DiaryPage() {
 
         {planned.length ? <section className="border-b border-border py-5" aria-labelledby="planned-heading"><h2 id="planned-heading" className="font-semibold">{copy.planned}</h2><p className="mt-1 text-sm text-muted-foreground">{copy.plannedDescription}</p><div className="mt-3 divide-y divide-border">{planned.map((item) => <div key={item.id} className="flex min-h-14 items-center gap-3 py-2"><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium"><bdi dir="auto">{item.name}</bdi></p><p className="text-xs text-muted-foreground">{mealLabel(item.mealType)} · {item.status.replace("_", " ")}</p></div>{item.status === "planned" ? <button type="button" disabled={planPending === item.id} onClick={() => void markEaten(item.id)} className="min-h-11 rounded-xl border border-border px-3 text-sm font-medium">{et("markEaten")}</button> : null}</div>)}</div></section> : null}
 
-        <section className="py-2" aria-label={copy.meals}>{standardMeals.map((meal) => { const rows = mealLogs(logs, meal); const label = mealLabel(meal); return <div key={meal} className="border-b border-border py-4"><div className="flex items-center justify-between gap-3"><h2 className="font-semibold">{label}</h2><button type="button" onClick={() => setLoggingMeal(meal)} className="inline-flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-medium hover:bg-muted"><Plus className="h-4 w-4" />{et("addFood")}</button></div>{rows.length ? <div className="mt-2 divide-y divide-border">{rows.map((log) => <div key={log.id} className="flex min-h-14 items-center justify-between gap-3 py-2"><div className="min-w-0"><p className="truncate text-sm font-medium"><bdi dir="auto">{log.foodName}</bdi></p><p className="text-xs text-muted-foreground">{log.quantity} × <bdi dir="auto">{log.servingLabel}</bdi></p></div><p className="shrink-0 text-sm font-medium">{kcal(log.nutrition.caloriesKcal)}</p></div>)}</div> : <p className="mt-2 text-sm text-muted-foreground">{copy.nothingLogged}</p>}</div>; })}
+        <section className="py-2" aria-label={copy.meals}>{standardMeals.map((meal) => { const rows = mealLogs(logs, meal); const label = mealLabel(meal); return <div key={meal} className="border-b border-border py-4"><div className="flex items-center justify-between gap-3"><h2 className="font-semibold">{label}</h2><button type="button" onClick={() => setLoggingIntent({ date, meal, occurrence: null })} className="inline-flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-medium hover:bg-muted"><Plus className="h-4 w-4" />{et("addFood")}</button></div>{rows.length ? <div className="mt-2 divide-y divide-border">{rows.map((log) => <div key={log.id} className="flex min-h-14 items-center justify-between gap-3 py-2"><div className="min-w-0"><p className="truncate text-sm font-medium"><bdi dir="auto">{log.foodName}</bdi></p><p className="text-xs text-muted-foreground">{log.quantity} × <bdi dir="auto">{log.servingLabel}</bdi></p></div><p className="shrink-0 text-sm font-medium">{kcal(log.nutrition.caloriesKcal)}</p></div>)}</div> : <p className="mt-2 text-sm text-muted-foreground">{copy.nothingLogged}</p>}</div>; })}
           {otherMealLogs.length ? <div className="border-b border-border py-4"><h2 className="font-semibold">{et("other")}</h2><p className="mt-1 text-xs text-muted-foreground">{copy.historicalOther}</p><div className="mt-2 divide-y divide-border">{otherMealLogs.map((log) => <div key={log.id} className="flex min-h-14 items-center justify-between gap-3 py-2"><div className="min-w-0"><p className="truncate text-sm font-medium"><bdi dir="auto">{log.foodName}</bdi></p><p className="text-xs text-muted-foreground">{log.quantity} × <bdi dir="auto">{log.servingLabel}</bdi></p></div><p className="text-sm font-medium">{kcal(log.nutrition.caloriesKcal)}</p></div>)}</div></div> : null}
         </section>
       </> : null}
 
-      {loggingMeal ? <LoggingSession date={date} meal={loggingMeal} savedMeals={savedMeals} plannedOccurrence={plannedOccurrence} onClose={closeLoggingSession} onConfirmed={() => { setLoggingMeal(null); clearPlannedOccurrenceIntent(); void load(); }} /> : null}
+      {loggingMeal ? <LoggingSession key={`${date}:${loggingMeal}:${plannedOccurrence?.id ?? "ordinary"}`} date={date} meal={loggingMeal} savedMeals={savedMeals} plannedOccurrence={plannedOccurrence} onClose={closeLoggingSession} onConfirmed={() => { if (!authority.isActiveDate(date)) return; setLoggingIntent((current) => current === loggingIntent ? null : current); clearPlannedOccurrenceIntent(); void load(true); }} /> : null}
     </div>
   );
 }

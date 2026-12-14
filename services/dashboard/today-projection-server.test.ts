@@ -86,7 +86,7 @@ class FakeQuery implements PromiseLike<unknown> {
     onfulfilled?: ((value: unknown) => TResult1 | PromiseLike<TResult1>) | null,
     onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null,
   ): PromiseLike<TResult1 | TResult2> {
-    return Promise.resolve(this.execute()).then(onfulfilled, onrejected);
+    return Promise.resolve(this.client.beforeResponse?.(this.table)).then(() => this.execute()).then(onfulfilled, onrejected);
   }
 
   private execute() {
@@ -131,7 +131,7 @@ class FakeSupabase {
   selects: Array<{ table: string; columns: string }> = [];
   failTables = new Set<string>();
 
-  constructor(readonly dataset: Dataset) {}
+  constructor(readonly dataset: Dataset, readonly beforeResponse?: (table: string) => Promise<void> | undefined) {}
 
   from(table: string) {
     this.operations += 1;
@@ -513,6 +513,24 @@ beforeEach(() => {
 });
 
 describe("Today server projection", () => {
+  it("loads current plan details and active session while independent scheduled history is pending", async () => {
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => { release = resolve; });
+    const client = new FakeSupabase(workoutDataset(), (table) => table === "user_workout_sessions" ? pending : undefined);
+    const result = readTodayWorkoutProjection(input(client));
+    try {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(client.selects.some(({ table }) => table === "user_workout_plan_exercises")).toBe(true);
+      expect(client.selects.filter(({ table }) => table === "workout_sessions")).toHaveLength(2);
+    } finally {
+      release();
+      await result;
+    }
+    expect(await result).toMatchObject({ state: "active", dayId: populatedDay, recentCompletedCount: 4 });
+    expect(client.operations).toBe(6);
+    expect(client.writes).toBe(0);
+  });
+
   it("maps canonical owner-scoped Nutrition summaries with bounded previews and read-only operations", async () => {
     const client = new FakeSupabase(canonicalDataset());
     const fetchMock = vi.spyOn(globalThis, "fetch");
