@@ -21,7 +21,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
         <Brand />
         <div>
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary">{copy.landingMotto}</p>
-          <h1 className="mt-3 max-w-lg text-5xl font-bold tracking-normal">Plaivra</h1>
+          <p className="mt-3 max-w-lg text-5xl font-bold tracking-normal">Plaivra</p>
           <p className="mt-4 max-w-md text-lg leading-8 text-muted-foreground">{copy.landingBody}</p>
         </div>
       </section>

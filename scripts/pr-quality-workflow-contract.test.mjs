@@ -123,3 +123,24 @@ test("PR workflow introduces no Production credential secrets", () => {
   assert.doesNotMatch(workflow, /PLAIVRA_SMOKE_(?:POPULATED|EMPTY)_(?:EMAIL|PASSWORD)/);
   assert.doesNotMatch(workflow, /PRODUCTION_AUTH|PRODUCTION_PASSWORD|PRODUCTION_TOKEN/);
 });
+
+test("signed-out auth QA uses the existing non-mock production build and bounded evidence", () => {
+  const build = jobSection("build", "dependencies");
+  const install = stepSection(build, "Install WebKit for signed-out auth QA");
+  const run = stepSection(build, "Signed-out auth WebKit QA");
+  const upload = stepSection(build, "Upload signed-out auth evidence");
+  assert.match(install, /needs\.classify\.outputs\.rendered_general == 'true'/);
+  assert.match(install, /playwright install --with-deps webkit/);
+  assert.match(run, /needs\.classify\.outputs\.rendered_general == 'true'/);
+  assert.match(run, /NEXT_PUBLIC_USE_MOCK_AUTH: "false"/);
+  assert.match(run, /QA_BASE_URL: http:\/\/127\.0\.0\.1:3000/);
+  assert.match(run, /QA_HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+  assert.match(run, /QA_WORKFLOW_RUN_ID: \$\{\{ github\.run_id \}\}/);
+  assert.match(run, /trap .* EXIT/);
+  assert.equal(occurrences(build, "npm run build"), 1);
+  assert.equal(occurrences(run, "node scripts/run-ios-signed-out-auth-qa.mjs"), 1);
+  assert.match(upload, /if: success\(\) && needs\.classify\.outputs\.rendered_general == 'true'/);
+  assert.match(upload, /name: pr-quality-signed-out-auth-\$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+  assert.match(upload, /path: ci-reports\/signed-out-auth-evidence\//);
+  assert.match(upload, /if-no-files-found: error/);
+});

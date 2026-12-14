@@ -689,7 +689,10 @@
     box-shadow: none;
     backdrop-filter: none;
   }
-  html[data-plaivra-presentation="ios"] :is([data-ios-auth],[data-ios-route="/onboarding"]) :is(input:not([type="checkbox"]):not([type="radio"]),textarea,select) {
+  html[data-plaivra-presentation="ios"] [data-ios-auth] :is(input:not([type="checkbox"]):not([type="radio"]),textarea,select) {
+    font-size: max(16px, 1rem);
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-route="/onboarding"] :is(input:not([type="checkbox"]):not([type="radio"]),textarea,select) {
     font-size: 16px;
   }
   html[data-plaivra-presentation="ios"] [data-ios-route="/onboarding"] [data-ios-content-card] {

@@ -6,7 +6,7 @@ import { Loader2, Mail } from "lucide-react";
 import { Brand } from "@/components/layout/brand";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toaster";
@@ -52,14 +52,14 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <main id="main-content" className="premium-page-bg relative flex min-h-screen items-center justify-center px-4 py-24">
+    <main id="main-content" data-ios-auth className="premium-page-bg relative flex min-h-screen items-center justify-center px-4 py-24">
       <LanguageSwitcher className="absolute end-4 top-4 sm:end-6 sm:top-6" />
       <div className="w-full max-w-md">
         <Brand className="mb-6" />
         <Card variant="glassStrong">
           <CardHeader>
             <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Mail className="h-5 w-5" /></div>
-            <CardTitle>{copy.forgotTitle}</CardTitle>
+            <h1 data-ios-auth-heading className="text-[15px] font-bold leading-5 tracking-[-0.015em] sm:text-base">{copy.forgotTitle}</h1>
             <CardDescription>{copy.forgotDescription}</CardDescription>
           </CardHeader>
           <CardContent>

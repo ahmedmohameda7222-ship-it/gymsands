@@ -329,6 +329,37 @@ jobs:
           npm run validate:env'
       - name: Production build
         run: node scripts/run-ci-check.mjs --name build -- bash -lc 'NEXT_PUBLIC_USE_MOCK_AUTH=false npm run build'
+      - name: Install WebKit for signed-out auth QA
+        if: needs.classify.outputs.rendered_general == 'true'
+        run: npx playwright install --with-deps webkit
+      - name: Signed-out auth WebKit QA
+        if: needs.classify.outputs.rendered_general == 'true'
+        env:
+          NEXT_PUBLIC_USE_MOCK_AUTH: "false"
+          QA_BASE_URL: http://127.0.0.1:3000
+          QA_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          QA_WORKFLOW_RUN_ID: ${{ github.run_id }}
+          QA_AUTH_EVIDENCE_DIR: ci-reports/signed-out-auth-evidence
+        run: |
+          set -euo pipefail
+          mkdir -p ci-reports
+          npm run start > ci-reports/signed-out-auth-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:3000/login > /dev/null; then break; fi
+            if [ "$attempt" -eq 60 ]; then cat ci-reports/signed-out-auth-server.log; exit 1; fi
+            sleep 1
+          done
+          node scripts/run-ios-signed-out-auth-qa.mjs
+      - name: Upload signed-out auth evidence
+        if: success() && needs.classify.outputs.rendered_general == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-quality-signed-out-auth-${{ github.event.pull_request.head.sha }}
+          path: ci-reports/signed-out-auth-evidence/
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload focused failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
