@@ -10,8 +10,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InlineFeedback } from "@/components/motion";
 import { supabase } from "@/lib/supabase/client";
+import { getPublicCopy } from "@/lib/i18n/public-copy";
+import { useTranslation } from "@/lib/i18n/use-translation";
 
 export default function ResetPasswordPage() {
+  const { language } = useTranslation();
+  const copy = getPublicCopy(language);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -33,11 +37,11 @@ export default function ResetPasswordPage() {
     event.preventDefault();
     if (pending.current) return;
     if (!supabase) {
-      setFeedback({ type: "error", message: "Password update is unavailable right now. Please try again later." });
+      setFeedback({ type: "error", message: copy.passwordUpdateUnavailable });
       return;
     }
     if (!valid) {
-      setFeedback({ type: "error", message: passwordIsValid ? "Make sure both password fields match." : "Use at least 8 characters with uppercase, lowercase, and a special character." });
+      setFeedback({ type: "error", message: passwordIsValid ? copy.passwordsMustMatch : copy.resetDescription });
       return;
     }
 
@@ -48,9 +52,9 @@ export default function ResetPasswordPage() {
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
       setComplete(true);
-      setFeedback({ type: "info", message: "Password updated. You can sign in now." });
+      setFeedback({ type: "info", message: copy.passwordUpdated });
     } catch (error) {
-      setFeedback({ type: "error", message: error instanceof Error ? error.message : "Please try again." });
+      setFeedback({ type: "error", message: error instanceof Error ? error.message : copy.passwordUpdateRetry });
     } finally {
       pending.current = false;
       setIsSaving(false);
@@ -63,20 +67,20 @@ export default function ResetPasswordPage() {
         <Brand className="mb-6" />
         <Card variant="glassStrong">
           <CardHeader>
-            <h1 data-ios-auth-heading className="text-xl font-bold">Choose a new password</h1>
-            <CardDescription>Use at least 8 characters with uppercase, lowercase, and a special character.</CardDescription>
+            <h1 data-ios-auth-heading className="text-xl font-bold">{copy.resetTitle}</h1>
+            <CardDescription>{copy.resetDescription}</CardDescription>
           </CardHeader>
           <CardContent>
             {complete ? (
               <div className="space-y-4 text-center">
                 <CheckCircle2 className="mx-auto h-10 w-10 text-success" />
-                <InlineFeedback message={feedback?.message ?? "Password updated. You can sign in now."} />
-                <Button asChild className="min-h-12 w-full"><Link href="/login">Back to login</Link></Button>
+                <InlineFeedback message={feedback?.message ?? copy.passwordUpdated} />
+                <Button asChild className="min-h-12 w-full"><Link href="/login">{copy.backToLogin}</Link></Button>
               </div>
             ) : (
               <form className="space-y-4" onSubmit={save}>
                 <div className="space-y-2">
-                  <Label htmlFor="new-password">New password</Label>
+                  <Label htmlFor="new-password">{copy.newPassword}</Label>
                   <div className="relative">
                     <Input
                       id="new-password"
@@ -95,21 +99,21 @@ export default function ResetPasswordPage() {
                       size="icon"
                       className="absolute end-0 top-0 h-12 w-12"
                       onClick={() => setShowPassword((value) => !value)}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      aria-label={showPassword ? copy.hidePassword : copy.showPassword}
                     >
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </Button>
                   </div>
                   <div className="grid gap-1.5 pt-1" aria-live="polite">
-                    <PasswordRequirement met={passwordRequirements.minLength} label="Minimum 8 characters" />
-                    <PasswordRequirement met={passwordRequirements.uppercase} label="Uppercase letter" />
-                    <PasswordRequirement met={passwordRequirements.lowercase} label="Lowercase letter" />
-                    <PasswordRequirement met={passwordRequirements.special} label="Special character" />
+                    <PasswordRequirement met={passwordRequirements.minLength} label={copy.minEight} />
+                    <PasswordRequirement met={passwordRequirements.uppercase} label={copy.uppercase} />
+                    <PasswordRequirement met={passwordRequirements.lowercase} label={copy.lowercase} />
+                    <PasswordRequirement met={passwordRequirements.special} label={copy.special} />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="confirm-new-password">Confirm password</Label>
+                  <Label htmlFor="confirm-new-password">{copy.confirmPassword}</Label>
                   <div className="relative">
                     <Input
                       id="confirm-new-password"
@@ -128,7 +132,7 @@ export default function ResetPasswordPage() {
                       size="icon"
                       className="absolute end-0 top-0 h-12 w-12"
                       onClick={() => setShowConfirmPassword((value) => !value)}
-                      aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                      aria-label={showConfirmPassword ? copy.hideConfirmPassword : copy.showConfirmPassword}
                     >
                       {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </Button>
@@ -138,7 +142,7 @@ export default function ResetPasswordPage() {
                 <InlineFeedback message={feedback?.message} variant={feedback?.type === "error" ? "error" : "info"} onClose={() => setFeedback(null)} />
                 <Button type="submit" className="min-h-12 w-full" disabled={!valid || isSaving}>
                   {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  Update password
+                  {copy.updatePassword}
                 </Button>
               </form>
             )}

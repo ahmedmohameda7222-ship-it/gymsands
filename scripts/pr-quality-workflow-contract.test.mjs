@@ -144,3 +144,8 @@ test("signed-out auth QA uses the existing non-mock production build and bounded
   assert.match(upload, /path: ci-reports\/signed-out-auth-evidence\//);
   assert.match(upload, /if-no-files-found: error/);
 });
+
+test("PR Quality embeds the exact checked-out PR head in production build metadata", () => {
+  const globalEnv = workflow.slice(workflow.indexOf("\nenv:\n"), workflow.indexOf("\njobs:\n"));
+  assert.match(globalEnv, /PLAIVRA_COMMIT_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+});

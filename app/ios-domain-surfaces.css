@@ -683,6 +683,27 @@
 
   /* 16 — Authentication and onboarding: original forms, focus,
      validation and recovery actions; larger readable input text. */
+  html[data-plaivra-presentation="ios"] [data-ios-auth] [data-ios-language-switcher] {
+    gap: 4px;
+    padding: 4px;
+    inline-size: max-content;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-auth] [data-ios-language-switcher] > svg {
+    flex: none;
+    inline-size: 16px;
+    block-size: 16px;
+    margin-inline: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-auth] [data-ios-language-switcher] > button {
+    flex: none;
+    font-size: .75rem;
+    min-inline-size: max(44px, 2.75rem);
+    min-block-size: max(44px, 2.75rem);
+    height: auto;
+    padding-inline: 10px;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
   html[data-plaivra-presentation="ios"] [data-ios-auth] [data-ios-content-card] {
     background: var(--surface);
     border-radius: var(--ios-hero-radius);

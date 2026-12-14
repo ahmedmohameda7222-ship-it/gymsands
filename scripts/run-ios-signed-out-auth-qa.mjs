@@ -17,6 +17,7 @@ const email = "qa-form@example.invalid";
 const password = "FixtureOnly!42";
 const rejectMessage = "QA fixture: request rejected";
 const results = [];
+const diagnostics = [];
 await mkdir(evidence, { recursive: true });
 
 const profiles = [
@@ -37,6 +38,7 @@ try {
     const requests = [];
     const unexpected = [];
     const pageErrors = [];
+    const rscFailures = [];
     let recoverAttempts = 0;
     await context.addCookies([{ name: "plaivra.language.v1", value: profile.language, url: base.origin }]);
     await context.addInitScript(language => {
@@ -80,14 +82,32 @@ try {
         json: retrySucceeded ? {} : { code: "fixture_rejected", msg: rejectMessage, message: rejectMessage, error_description: rejectMessage },
       });
     });
-    const page = await context.newPage();
-    page.setDefaultTimeout(15000);
-    page.on("pageerror", error => pageErrors.push(error.message.slice(0, 250)));
+    let page;
+    // Each direct form scenario owns a document. Keep previous pages alive
+    // until the fixture boundary is checked, rather than abruptly navigating
+    // a document that may still be issuing Next.js speculative RSC requests.
+    // The recovery-to-login transition remains a real same-page interaction.
+    async function newScenarioPage() {
+      const scenarioPage = await context.newPage();
+      scenarioPage.setDefaultTimeout(15000);
+      scenarioPage.on("pageerror", error => pageErrors.push({
+        path: new URL(scenarioPage.url()).pathname,
+        message: error.message.slice(0, 250),
+      }));
+      scenarioPage.on("requestfailed", request => {
+        const url = new URL(request.url());
+        if (url.origin === base.origin && url.searchParams.has("_rsc")) {
+          rscFailures.push({ path: url.pathname, error: request.failure()?.errorText || "unknown" });
+        }
+      });
+      return scenarioPage;
+    }
     async function check(name, run) {
       try { await run(); results.push({ profile: profile.id, name, passed: true }); }
       catch (error) { results.push({ profile: profile.id, name, passed: false, error: String(error.message).slice(0, 1000) }); }
     }
     async function open(route) {
+      page = await newScenarioPage();
       const response = await page.goto(new URL(route, base).href, { waitUntil: "domcontentloaded" });
       assert.equal(response?.status(), 200);
       await page.waitForFunction(direction => document.documentElement.dataset.plaivraPresentation === "ios" && document.documentElement.dir === direction, profile.language === "ar" ? "rtl" : "ltr");
@@ -110,7 +130,23 @@ try {
           const style = getComputedStyle(input);
           return { id: input.id, logicalEnd: Boolean(tr && (style.direction === "rtl" ? Math.abs(tr.left - ir.left) <= 1 : Math.abs(tr.right - ir.right) <= 1)), protectedInset: Boolean(tr && parseFloat(style.paddingInlineEnd) >= tr.width - 1), target: Boolean(tr && tr.width >= 44 && tr.height >= 44), named: Boolean(toggle?.getAttribute("aria-label")) };
         });
-        return { headings: [...main.querySelectorAll("h1")].filter(visible).length, root, fields, passwordFields, viewport: innerWidth, scroll: document.documentElement.scrollWidth };
+        const languageSwitchers = [...main.querySelectorAll("[data-ios-language-switcher]")].filter(visible).map(group => {
+          const box = group.getBoundingClientRect();
+          const buttons = [...group.querySelectorAll("button")].map(button => {
+            const bounds = button.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(button);
+            const lines = [...range.getClientRects()].filter(rect => rect.width > 1);
+            return {
+              font: parseFloat(getComputedStyle(button).fontSize),
+              target: bounds.width >= 44 && bounds.height >= 44,
+              singleLine: lines.length > 0 && lines.every(rect => Math.abs(rect.top - lines[0].top) < 1),
+              inBounds: lines.every(rect => rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1),
+            };
+          });
+          return { inViewport: box.left >= -1 && box.right <= innerWidth + 1, buttons };
+        });
+        return { headings: [...main.querySelectorAll("h1")].filter(visible).length, root, fields, passwordFields, languageSwitchers, viewport: innerWidth, scroll: document.documentElement.scrollWidth };
       });
       await writeFile(path.join(evidence, `${profile.id}-${name}-geometry.json`), JSON.stringify(metrics, null, 2));
       assert.equal(metrics.headings, 1, "one visible page heading is required");
@@ -118,6 +154,11 @@ try {
       assert.ok(metrics.scroll <= metrics.viewport + 1, "document overflow");
       assert.ok(metrics.fields.length && metrics.fields.every(field => field.labelled && field.font >= metrics.root - .5), "form fields must have labels and follow text scale");
       assert.ok(metrics.passwordFields.every(field => field.logicalEnd && field.protectedInset && field.target && field.named), "password reveal control must be named, tappable, and at the logical end");
+      if (name !== "reset") {
+        assert.equal(metrics.languageSwitchers.length, 1, "one visible public language switcher");
+        const switcher = metrics.languageSwitchers[0];
+        assert.ok(switcher.inViewport && switcher.buttons.length === 2 && switcher.buttons.every(button => button.target && button.singleLine && button.inBounds && button.font >= metrics.root * .75 - .5), "language labels must scale and stay on one line within tappable controls");
+      }
     }
     async function visibleError() {
       await page.locator('main [role="status"]').filter({ hasText: rejectMessage }).waitFor();
@@ -192,11 +233,20 @@ try {
       assert.equal(requests.filter(r => r.endpoint === "/auth/v1/recover").length, 2);
       await page.locator('main a[href="/login"]').click();
       await page.waitForURL(url => url.pathname === "/login");
+      await page.locator("main form #email").waitFor({ state: "visible" });
+      await page.locator("main form #password").waitFor({ state: "visible" });
+      assert.equal(await page.locator("#password").getAttribute("autocomplete"), "current-password", "recovery link must reach the actual login form");
     });
     await check("reset-validation", async () => {
       await open("/reset-password");
       await geometry("reset");
-      const submit = page.locator('main form button[type="submit"]');
+      const arabic = profile.language === "ar";
+      await page.getByRole("heading", { level: 1, name: arabic ? "اختر كلمة مرور جديدة" : "Choose a new password" }).waitFor();
+      await page.getByLabel(arabic ? "كلمة المرور الجديدة" : "New password", { exact: true }).waitFor();
+      await page.getByLabel(arabic ? "تأكيد كلمة المرور" : "Confirm password", { exact: true }).waitFor();
+      await page.getByRole("button", { name: arabic ? "إظهار كلمة المرور" : "Show password", exact: true }).waitFor();
+      await page.getByRole("button", { name: arabic ? "إظهار تأكيد كلمة المرور" : "Show confirm password", exact: true }).waitFor();
+      const submit = page.getByRole("button", { name: arabic ? "تحديث كلمة المرور" : "Update password", exact: true });
       await togglePassword("new-password");
       await page.locator("#new-password").fill(password);
       await page.locator("#confirm-new-password").fill("Different!42");
@@ -211,11 +261,12 @@ try {
       assert.equal(requests.length, 4, "each expected auth action occurred exactly once (recovery twice)");
       assert.deepEqual(pageErrors, [], "no uncaught page errors");
     });
+    diagnostics.push({ profile: profile.id, pageErrors, rscFailures });
     await context.close();
   }
 } finally { await browser.close(); }
 const failures = results.filter(result => !result.passed);
-await writeFile(path.join(evidence, "signed-out-auth-report.json"), JSON.stringify({ headSha, workflowRunId, browser: "webkit", mode: "non-mock-auth-production-build", transport: "synthetic-intercepted", scaleKind: "synthetic-root-font", profiles, results, failures, passed: failures.length === 0 }, null, 2));
+await writeFile(path.join(evidence, "signed-out-auth-report.json"), JSON.stringify({ headSha, workflowRunId, browser: "webkit", mode: "non-mock-auth-production-build", transport: "synthetic-intercepted", scaleKind: "synthetic-root-font", profiles, results, failures, diagnostics, passed: failures.length === 0 }, null, 2));
 console.log(`Signed-out auth WebKit QA: ${results.length - failures.length}/${results.length} passed`);
 for (const failure of failures) console.error(`${failure.profile}/${failure.name}: ${failure.error}`);
 assert.equal(failures.length, 0);
