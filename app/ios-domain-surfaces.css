@@ -732,6 +732,46 @@
       padding-inline: min(1rem, 16px);
     }
   }
+  /* Keep the step actions readable and reachable when text consumes more
+     of the available reading measure. Normal-size iOS keeps the bottom bar. */
+  @media (max-width: 639px) {
+    html[data-plaivra-presentation="ios"] [data-ios-onboarding-context] {
+      container: ios-onboarding / inline-size;
+    }
+    html[data-plaivra-presentation="ios"] [data-ios-onboarding-navigation] > div {
+      flex-wrap: wrap;
+      gap: min(.75rem, 12px);
+    }
+    html[data-plaivra-presentation="ios"] [data-ios-onboarding-navigation] button {
+      min-inline-size: min-content;
+      max-inline-size: 100%;
+      padding-inline: min(1rem, 12px);
+      gap: min(.5rem, 8px);
+      overflow-wrap: normal;
+    }
+    html[data-plaivra-presentation="ios"] [data-ios-onboarding-navigation] button > svg {
+      flex: none;
+      inline-size: 16px;
+      block-size: 16px;
+    }
+    @container ios-onboarding (max-width: 16rem) {
+      html[data-plaivra-presentation="ios"] [data-ios-onboarding-content] {
+        padding-block-end: min(1rem, 16px);
+      }
+      html[data-plaivra-presentation="ios"] [data-ios-onboarding-navigation] {
+        position: static;
+        inset: auto;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        backdrop-filter: none;
+      }
+      html[data-plaivra-presentation="ios"] [data-ios-onboarding-navigation] > div {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+  }
   html[data-plaivra-presentation="ios"] [data-ios-onboarding-budget-context] {
     container: ios-onboarding-budget / inline-size;
     min-inline-size: 0;

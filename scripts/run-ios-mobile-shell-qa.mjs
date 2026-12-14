@@ -1123,9 +1123,39 @@ async function checkIosOnboarding(page, scene, baseUrl, evidenceDir) {
       });
       const evidence = `${scene.id}-onboarding-${name}-${scale}`;
       await writeFile(path.join(evidenceDir, evidence + "-geometry.json"), JSON.stringify(metrics, null, 2));
-      if (!top) await main.locator(selector).first().scrollIntoViewIfNeeded();
+      if (!top) await main.locator(selector).first().evaluate(node => (node.closest("[data-ios-onboarding-budget]") || node).scrollIntoView({ block: "center", behavior: "instant" }));
       await captureSettledRoute(page, evidenceDir, evidence, { top });
       assert.ok(metrics.controls.length && !metrics.overflow && metrics.controls.every(control => control.label && control.contained && control.width >= 44 && control.height >= 44 && control.font >= metrics.root - .5 && control.valueFits), "onboarding fields scale and remain readable: " + JSON.stringify(metrics));
+      // A width/overflow check alone missed broken words in the step actions.
+      // At enlarged text, keep the full actions in document flow instead of
+      // covering the fields. Measure each rendered word, not just its button.
+      const footer = main.locator("[data-ios-onboarding-navigation]");
+      await footer.scrollIntoViewIfNeeded();
+      const navigation = await footer.evaluate(node => {
+        const box = node.getBoundingClientRect();
+        const buttons = [...node.querySelectorAll("button")].map(button => {
+          const bounds = button.getBoundingClientRect();
+          const words = [...button.childNodes].filter(child => child.nodeType === Node.TEXT_NODE).flatMap(text =>
+            [...text.textContent.matchAll(/\S+/gu)].map(match => {
+              const range = document.createRange();
+              range.setStart(text, match.index);
+              range.setEnd(text, match.index + match[0].length);
+              const rects = [...range.getClientRects()];
+              return { word: match[0], lines: new Set(rects.map(rect => Math.round(rect.top))).size,
+                contained: rects.every(rect => rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1 && rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1) };
+            }));
+          return { label: button.textContent.trim(), width: bounds.width, height: bounds.height,
+            font: parseFloat(getComputedStyle(button).fontSize), words,
+            contained: bounds.left >= box.left - 1 && bounds.right <= box.right + 1 && bounds.left >= -1 && bounds.right <= innerWidth + 1,
+            visible: bounds.top >= -1 && bounds.bottom <= innerHeight + 1 };
+        });
+        return { position: getComputedStyle(node).position, bottom: box.bottom, viewportHeight: innerHeight, buttons };
+      });
+      await writeFile(path.join(evidenceDir, evidence + "-navigation-geometry.json"), JSON.stringify(navigation, null, 2));
+      await captureSettledRoute(page, evidenceDir, evidence + "-navigation");
+      assert.equal(navigation.position, scale === 200 ? "static" : "fixed", "onboarding action position follows reading measure");
+      if (scale === 100) assert.ok(Math.abs(navigation.bottom - navigation.viewportHeight) <= 1, "normal-size action bar stays at viewport bottom");
+      assert.ok(navigation.buttons.length === 2 && navigation.buttons.every(button => button.label && button.width >= 44 && button.height >= 44 && button.contained && button.visible && button.font >= metrics.root * .875 - .5 && button.words.length && button.words.every(word => word.lines === 1 && word.contained)), "onboarding step actions remain readable and reachable: " + JSON.stringify(navigation));
     }
     await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
     await waitForRootFontLayout(page, 16);
