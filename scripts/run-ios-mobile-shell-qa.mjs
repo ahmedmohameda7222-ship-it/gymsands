@@ -946,6 +946,77 @@ async function checkIosSettingsChildren(page, scene, baseUrl, evidenceDir) {
   }
 }
 
+// Verify current access from a controlled read-only billing response. Do not
+// call the portal or simulate a real payment/subscription operation.
+async function checkIosSubscriptionAccess(page, scene, baseUrl, evidenceDir) {
+  const longKey = "qa.capability." + "LongUnbrokenIdentifier".repeat(4);
+  let response = { status: 503, body: { error: "QA access unavailable" } };
+  let requests = 0;
+  const pattern = url => ["/api/billing/entitlements", "/api/billing/stripe/portal"].includes(url.pathname);
+  const handler = async route => {
+    assert.equal(new URL(route.request().url()).pathname, "/api/billing/entitlements", "no billing portal operation in read-only QA");
+    assert.equal(route.request().method(), "GET");
+    requests++;
+    await route.fulfill({ status: response.status, contentType: "application/json", body: JSON.stringify(response.body) });
+  };
+  await page.route(pattern, handler);
+  try {
+    assert.equal((await page.goto(baseUrl + "/settings/subscription", { waitUntil: "networkidle", timeout: 30000 }))?.status(), 200);
+    const access = page.locator("[data-ios-subscription-access]");
+    const refresh = access.getByRole("button", { name: "Refresh access", exact: true });
+    const manage = access.getByRole("button", { name: "Manage billing", exact: true });
+    const empty = access.getByText("No paid entitlement is recorded", { exact: false });
+    await access.getByText("QA access unavailable", { exact: true }).waitFor();
+    assert.equal(await empty.count(), 0, "unverified data is not an empty account");
+    assert.equal(await manage.count(), 0);
+    await access.scrollIntoViewIfNeeded();
+    await captureSettledRoute(page, evidenceDir, scene.id + "-subscription-failed", { top: false });
+    response = { status: 200, body: { entitlements: [
+      { capability_key: longKey, state: "active", source_provider: "stripe", access_active: true },
+      { capability_key: "qa.other", state: "expired", source_provider: null, access_active: false }
+    ] } };
+    await refresh.click();
+    const rows = access.locator("[data-ios-entitlement-row]");
+    await rows.first().waitFor();
+    assert.equal(await rows.count(), 2);
+    assert.equal(await manage.count(), 1);
+    for (const scale of [100, 200]) {
+      await page.evaluate(scale => document.documentElement.style.setProperty("font-size", scale + "%", "important"), scale);
+      await waitForRootFontLayout(page, scale === 200 ? 32 : 16);
+      const metrics = await access.evaluate(element => {
+        const box = element.getBoundingClientRect();
+        const targets = [...element.querySelectorAll("[data-ios-entitlement-row], [data-ios-entitlement-actions] button")].map(node => {
+          const r = node.getBoundingClientRect();
+          return { width: r.width, height: r.height, contained: r.left >= box.left - 1 && r.right <= box.right + 1, overflow: node.scrollWidth > node.clientWidth + 1 };
+        });
+        return { targets, overflow: document.documentElement.scrollWidth > innerWidth + 1 };
+      });
+      assert.ok(metrics.targets.every(target => target.width >= 44 && target.height >= 44 && target.contained && !target.overflow) && !metrics.overflow, "subscription rows and controls reflow: " + JSON.stringify(metrics));
+      await access.scrollIntoViewIfNeeded();
+      const name = scene.id + "-subscription-access-" + scale;
+      await captureSettledRoute(page, evidenceDir, name, { top: false });
+      await writeFile(path.join(evidenceDir, name + "-geometry.json"), JSON.stringify(metrics, null, 2));
+    }
+    response = { status: 200, body: {} };
+    await refresh.click();
+    await access.getByText("Subscription access could not be verified.", { exact: true }).waitFor();
+    assert.equal(await rows.count(), 0);
+    assert.equal(await manage.count(), 0);
+    assert.equal(await empty.count(), 0);
+    response = { status: 200, body: { entitlements: [] } };
+    await refresh.click();
+    await empty.waitFor();
+    assert.equal(await manage.count(), 0);
+    assert.ok(requests >= 4, "all four access states must request the service");
+    await access.scrollIntoViewIfNeeded();
+    await captureSettledRoute(page, evidenceDir, scene.id + "-subscription-empty-200", { top: false });
+  } finally {
+    await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+    await page.unroute(pattern, handler);
+    await waitForRootFontLayout(page, 16);
+  }
+}
+
 // Exercise actual progress editing and named photo controls without a write.
 async function checkIosProgressForms(page, scene, baseUrl, evidenceDir) {
   const date = "2026-12-01";
@@ -1177,6 +1248,7 @@ export async function runIosMobileShellQa({ browser, createContext, baseUrl, evi
       await checkDomainHierarchy(page, scene, baseUrl, evidenceDir);
       if (scene.ios) await checkIosWellnessRoutes(page, scene, baseUrl, evidenceDir);
       if (scene.ios) await checkIosSettingsChildren(page, scene, baseUrl, evidenceDir);
+      if (scene.ios) await checkIosSubscriptionAccess(page, scene, baseUrl, evidenceDir);
       if (scene.ios) await checkIosProgressForms(page, scene, baseUrl, evidenceDir);
       if (scene.ios) await checkIosPersonalRecords(page, scene, baseUrl, evidenceDir);
       await checkPlanEditorScope(page, scene, baseUrl, evidenceDir);

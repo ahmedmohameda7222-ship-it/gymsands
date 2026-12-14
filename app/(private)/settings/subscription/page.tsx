@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CreditCard, ExternalLink, Loader2, RefreshCcw, ShieldCheck } from "lucide-react";
 import { SettingsPageShell } from "@/components/settings/settings-page-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,59 +12,86 @@ type EntitlementRow = {
   capability_key: string;
   state: string;
   source_provider: string | null;
-  valid_through: string | null;
-  grace_period_end: string | null;
   access_active: boolean;
 };
 
+type AccessResult = { token: string; revision: number } & (
+  | { status: "ready"; entitlements: EntitlementRow[] }
+  | { status: "error"; message: string }
+);
+
+function isEntitlementRow(value: unknown): value is EntitlementRow {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Partial<EntitlementRow>;
+  return typeof row.capability_key === "string" && typeof row.state === "string" &&
+    (row.source_provider === null || typeof row.source_provider === "string") &&
+    typeof row.access_active === "boolean";
+}
+
 export default function SubscriptionSettingsPage() {
   const { session } = useAuth();
-  const [entitlements, setEntitlements] = useState<EntitlementRow[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isOpeningPortal, setIsOpeningPortal] = useState(false);
-  const [feedback, setFeedback] = useState("");
   const accessToken = session?.access_token;
+  const [revision, setRevision] = useState(0);
+  const [result, setResult] = useState<AccessResult | null>(null);
+  const [portalState, setPortalState] = useState<{ token: string; status: "opening" | "error"; message?: string } | null>(null);
+  const portalRequest = useRef<AbortController | null>(null);
+  // Only a response for the current session and refresh can describe access.
+  const current = result?.token === accessToken && result?.revision === revision ? result : null;
+  const isLoading = Boolean(accessToken && !current);
+  const entitlements = current?.status === "ready" ? current.entitlements : [];
+  const accessError = !accessToken ? "Sign in again to verify subscription access." : current?.status === "error" ? current.message : null;
+  const currentPortal = portalState?.token === accessToken ? portalState : null;
+  const isOpeningPortal = currentPortal?.status === "opening";
 
-  const load = useCallback(async () => {
-    if (!accessToken) {
-      setIsLoading(false);
-      setFeedback("Sign in again to verify subscription access.");
-      return;
+  useEffect(() => {
+    if (!accessToken) return;
+    const controller = new AbortController();
+    const token = accessToken;
+    async function load() {
+      try {
+        const response = await fetch("/api/billing/entitlements", {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+          signal: controller.signal
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(typeof data?.error === "string" ? data.error : "Subscription access could not be loaded.");
+        if (!Array.isArray(data?.entitlements) || !data.entitlements.every(isEntitlementRow)) {
+          throw new Error("Subscription access could not be verified.");
+        }
+        if (!controller.signal.aborted) setResult({ token, revision, status: "ready", entitlements: data.entitlements });
+      } catch (error) {
+        if (!controller.signal.aborted) setResult({ token, revision, status: "error", message: error instanceof Error ? error.message : "Subscription access could not be loaded." });
+      }
     }
-    setIsLoading(true);
-    setFeedback("");
-    try {
-      const response = await fetch("/api/billing/entitlements", {
-        headers: { Authorization: `Bearer ${accessToken}` },
-        cache: "no-store"
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error ?? "Subscription access could not be loaded.");
-      setEntitlements(Array.isArray(data.entitlements) ? data.entitlements : []);
-    } catch (error) {
-      setFeedback(error instanceof Error ? error.message : "Subscription access could not be loaded.");
-    } finally {
-      setIsLoading(false);
-    }
+    void load();
+    return () => controller.abort();
+  }, [accessToken, revision]);
+
+  useEffect(() => () => {
+    portalRequest.current?.abort();
+    portalRequest.current = null;
   }, [accessToken]);
 
-  useEffect(() => { void load(); }, [load]);
-
   async function openPortal() {
-    if (!accessToken) return;
-    setIsOpeningPortal(true);
-    setFeedback("");
+    if (!accessToken || current?.status !== "ready" || !entitlements.length || portalRequest.current) return;
+    const token = accessToken;
+    const controller = new AbortController();
+    portalRequest.current = controller;
+    setPortalState({ token, status: "opening" });
     try {
       const response = await fetch("/api/billing/stripe/portal", {
         method: "POST",
-        headers: { Authorization: `Bearer ${accessToken}` }
+        headers: { Authorization: `Bearer ${token}` },
+        signal: controller.signal
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.portal_url) throw new Error(data.error ?? "Billing portal is unavailable.");
-      window.location.assign(data.portal_url);
+      if (!controller.signal.aborted) window.location.assign(data.portal_url);
     } catch (error) {
-      setFeedback(error instanceof Error ? error.message : "Billing portal is unavailable.");
-      setIsOpeningPortal(false);
+      if (!controller.signal.aborted) setPortalState({ token, status: "error", message: error instanceof Error ? error.message : "Billing portal is unavailable." });
+    } finally {
+      if (portalRequest.current === controller) portalRequest.current = null;
     }
   }
 
@@ -77,25 +104,26 @@ export default function SubscriptionSettingsPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card data-ios-subscription-access>
         <CardHeader>
           <CardTitle className="text-base">Current access</CardTitle>
           <CardDescription>Capabilities are decided by Plaivra entitlements, not raw Stripe, StoreKit, or Play status.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {isLoading ? <p className="flex min-h-12 items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="h-4 w-4 animate-spin" /> Verifying account-linked access...</p> : null}
-          {!isLoading && entitlements.length === 0 ? <p className="rounded-2xl bg-muted/50 p-4 text-sm leading-6 text-muted-foreground">No paid entitlement is recorded. Core account history, privacy controls, data export, and existing records remain accessible.</p> : null}
-          {entitlements.map((entitlement) => (
-            <div key={entitlement.capability_key} className="flex min-h-14 flex-col justify-center rounded-2xl border p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-              <div><p className="font-semibold">{entitlement.capability_key}</p><p className="text-xs text-muted-foreground">{entitlement.source_provider ?? "Plaivra"}</p></div>
+          {current?.status === "ready" && entitlements.length === 0 ? <p className="rounded-2xl bg-muted/50 p-4 text-sm leading-6 text-muted-foreground">No paid entitlement is recorded. Core account history, privacy controls, data export, and existing records remain accessible.</p> : null}
+          {accessError ? <p role="alert" className="rounded-2xl border border-destructive/30 p-4 text-sm leading-6 text-destructive">{accessError}</p> : null}
+          {entitlements.length > 0 ? <div data-ios-entitlement-list className="space-y-2">{entitlements.map((entitlement) => (
+            <div key={entitlement.capability_key} data-ios-entitlement-row className="flex min-h-14 flex-col justify-center rounded-2xl border p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+              <div><p className="font-semibold"><bdi>{entitlement.capability_key}</bdi></p><p className="text-xs text-muted-foreground">{entitlement.source_provider ?? "Plaivra"}</p></div>
               <p className="mt-1 text-sm font-semibold sm:mt-0">{entitlement.state.replaceAll("_", " ")}</p>
             </div>
-          ))}
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            <Button type="button" variant="outline" className="min-h-12" disabled={isLoading} onClick={() => void load()}><RefreshCcw className="h-4 w-4" /> Refresh access</Button>
+          ))}</div> : null}
+          <div data-ios-entitlement-actions className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <Button type="button" variant="outline" className="min-h-12" disabled={!accessToken || isLoading || isOpeningPortal} onClick={() => { setPortalState(null); setRevision(value => value + 1); }}><RefreshCcw className="h-4 w-4" /> Refresh access</Button>
             {entitlements.length ? <Button type="button" className="min-h-12" disabled={isOpeningPortal} onClick={() => void openPortal()}>{isOpeningPortal ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />} Manage billing</Button> : null}
           </div>
-          <InlineFeedback message={feedback} variant="error" onClose={() => setFeedback("")} />
+          <InlineFeedback message={currentPortal?.status === "error" ? currentPortal.message : ""} variant="error" onClose={() => setPortalState(null)} />
         </CardContent>
       </Card>
 

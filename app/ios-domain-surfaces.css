@@ -1265,6 +1265,39 @@
     flex-shrink: 1;
   }
 
+  /* Subscription exposes only the current verified access result. */
+  html[data-plaivra-presentation="ios"] [data-ios-entitlement-list] {
+    min-width: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-entitlement-row] {
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    border: 0;
+    border-radius: 0;
+    padding-inline: 0;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-entitlement-row] + [data-ios-entitlement-row] {
+    margin-block-start: 0;
+    border-block-start: 1px solid hsl(var(--border));
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-entitlement-row] > div {
+    flex: 1 1 9rem;
+    min-width: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-entitlement-actions] > button {
+    min-height: 52px;
+    height: auto;
+    max-width: 100%;
+    white-space: normal;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-entitlement-actions] > button > svg {
+    flex: none;
+  }
+
   /* Wellness: one calm group; status and warning semantics remain in text. */
   html[data-plaivra-presentation="ios"] [data-ios-wellness-group] {
     grid-template-columns: minmax(0, 1fr);
