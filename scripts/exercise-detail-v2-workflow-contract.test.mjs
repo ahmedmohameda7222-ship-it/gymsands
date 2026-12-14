@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
 
 const workflow = await readFile(new URL("../.github/workflows/exercise-detail-v2-runtime.yml", import.meta.url), "utf8");
 const matrix = await readFile(new URL("./run-exercise-detail-v2-matrix-qa.mjs", import.meta.url), "utf8");
@@ -29,4 +30,14 @@ test("rendered matrix keeps the six-route, viewport, locale, theme, motion and s
   assert.match(matrix, /shared provider refetched core detail/);
   assert.match(matrix, /serial domain discovery request detected/);
   assert.match(matrix, /eager video request detected/);
+});
+
+
+test("all six iOS exercise detail routes retain a matched screenshot", () => {
+  const policySource = matrix.match(/function shouldScreenshot\(profile, route\) \{[\s\S]*?\n\}/)?.[0];
+  assert.ok(policySource, "screenshot policy exists");
+  const shouldScreenshot = runInNewContext(`${policySource}\nshouldScreenshot`);
+  for (const route of ["overview", "anatomy", "technique", "performance", "alternatives", "details"]) {
+    assert.equal(shouldScreenshot({ key: "ios-en" }, route), true, `${route} has a retained iOS capture`);
+  }
 });

@@ -421,7 +421,7 @@ async function assertRouteContracts(page, profile, route, scenario) {
 }
 
 function shouldScreenshot(profile, route) {
-  if (profile.key === "ios-en" && ["overview", "anatomy", "technique", "performance", "alternatives"].includes(route)) return true;
+  if (profile.key === "ios-en" && ["overview", "anatomy", "technique", "performance", "alternatives", "details"].includes(route)) return true;
   if (profile.key === "android-en-dark-reduced" && ["overview", "alternatives"].includes(route)) return true;
   if (profile.key === "web-en-desktop" && ["overview", "performance"].includes(route)) return true;
   if ((profile.key === "ios-de-dark-reduced" || profile.key === "ios-ar-rtl") && route === "overview") return true;

@@ -1082,6 +1082,104 @@ async function checkIosProfileEditor(page, scene, baseUrl, evidenceDir) {
   }
 }
 
+// Edit-mode navigation intentionally never persists drafts. Exercise the real
+// seven-step form through the affected native select and textarea, without
+// selecting permissions or completing onboarding.
+async function checkIosOnboarding(page, scene, baseUrl, evidenceDir) {
+  let writes = 0;
+  const tables = new Set(["onboarding_answers", "user_nutrition_preference_profiles", "user_fitness_constraints", "user_ai_permission_settings", "complete_adaptive_onboarding_v2"]);
+  const pattern = url => url.pathname.startsWith("/rest/v1/") && tables.has(url.pathname.split("/").at(-1));
+  const handler = async route => {
+    if (["GET", "HEAD", "OPTIONS"].includes(route.request().method())) return route.fallback();
+    writes++;
+    await route.abort();
+  };
+  await page.route(pattern, handler);
+  const main = page.locator('main[data-ios-route="/onboarding"]');
+  const step = async number => main.locator(`[role="progressbar"][aria-valuenow="${number}"]`).waitFor();
+  const next = async number => {
+    await main.getByRole("button", { name: "Next", exact: true }).click();
+    await step(number);
+  };
+  const choose = async (role, name) => main.getByRole(role, { name, exact: true }).check();
+  const inspectFields = async (name, selector, { top = false } = {}) => {
+    for (const scale of [100, 200]) {
+      await page.evaluate(scale => document.documentElement.style.setProperty("font-size", scale + "%", "important"), scale);
+      await waitForRootFontLayout(page, scale === 200 ? 32 : 16);
+      const metrics = await main.locator(selector).evaluateAll(nodes => {
+        const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const controls = nodes.map(node => {
+          const box = node.getBoundingClientRect();
+          const parent = (node.closest("[data-ios-onboarding-budget]") || node.closest("[data-ios-content-card]")).getBoundingClientRect();
+          const style = getComputedStyle(node);
+          const ctx = document.createElement("canvas").getContext("2d");
+          ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+          const contentWidth = box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth);
+          return { id: node.id, label: [...(node.labels || [])].map(label => label.textContent.trim()).join(" "), font: parseFloat(style.fontSize), width: box.width, height: box.height,
+            contained: box.left >= parent.left - 1 && box.right <= parent.right + 1 && box.left >= -1 && box.right <= innerWidth + 1,
+            value: node.value, valueFits: node.tagName === "TEXTAREA" || ctx.measureText(node.value).width <= contentWidth + 1 };
+        });
+        return { root, controls, overflow: document.documentElement.scrollWidth > innerWidth + 1 };
+      });
+      const evidence = `${scene.id}-onboarding-${name}-${scale}`;
+      await writeFile(path.join(evidenceDir, evidence + "-geometry.json"), JSON.stringify(metrics, null, 2));
+      if (!top) await main.locator(selector).first().scrollIntoViewIfNeeded();
+      await captureSettledRoute(page, evidenceDir, evidence, { top });
+      assert.ok(metrics.controls.length && !metrics.overflow && metrics.controls.every(control => control.label && control.contained && control.width >= 44 && control.height >= 44 && control.font >= metrics.root - .5 && control.valueFits), "onboarding fields scale and remain readable: " + JSON.stringify(metrics));
+    }
+    await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+    await waitForRootFontLayout(page, 16);
+  };
+  try {
+    assert.equal((await page.goto(baseUrl + "/onboarding?edit=true&returnTo=%2Fprofile", { waitUntil: "networkidle", timeout: 30000 }))?.status(), 200);
+    await step(1);
+    await main.locator("#age").waitFor();
+    assert.equal(await main.getByRole("heading", { level: 1, name: "Editing fitness profile" }).count(), 1);
+    await main.locator("#age").fill("15");
+    await main.getByRole("button", { name: "Next", exact: true }).click();
+    await main.locator('#age[aria-invalid="true"]').waitFor();
+    await step(1);
+    await main.locator("#age").fill("23");
+    await main.locator("#height_cm").fill("180");
+    await main.locator("#weight_kg").fill("75");
+    await inspectFields("basic", "#age, #height_cm, #weight_kg", { top: true });
+    assert.equal(await main.locator("#age").inputValue(), "23");
+    await next(2);
+    await choose("checkbox", "Improve health");
+    await choose("radio", "Improve health");
+    await next(3);
+    await choose("radio", "General fitness / no specific sport");
+    await choose("radio", "New");
+    await choose("radio", "Home");
+    await choose("radio", "Moderate");
+    await main.locator("#training_days_per_week").fill("1");
+    await main.locator("#workout_duration_minutes").fill("30");
+    await choose("radio", "Morning");
+    await choose("checkbox", "Monday");
+    await next(4);
+    await choose("radio", "Balanced");
+    await main.locator("#meals-per-day").fill("3");
+    await main.getByRole("button", { name: "No preference", exact: true }).click();
+    await main.locator("#weekly-budget").fill("250");
+    await main.locator("#budget-currency").selectOption("EUR");
+    await inspectFields("budget", "#weekly-budget, #budget-currency");
+    assert.equal(await main.locator("#weekly-budget").inputValue(), "250");
+    assert.equal(await main.locator("#budget-currency").inputValue(), "EUR");
+    await next(5);
+    await main.locator("#movements-avoid").fill("QA synthetic note");
+    await inspectFields("constraints", "#movements-avoid, #mobility-limits, #professional-restrictions");
+    assert.equal(await main.locator("#movements-avoid").inputValue(), "QA synthetic note");
+    await main.getByRole("button", { name: "Cancel", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Discard unsaved changes?" });
+    await dialog.getByRole("button", { name: "Discard changes", exact: true }).click();
+    await page.waitForURL(url => url.pathname === "/profile");
+    assert.equal(writes, 0, "onboarding edit-mode QA never writes or completes a profile");
+  } finally {
+    await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+    await page.unroute(pattern, handler);
+  }
+}
+
 // Both entry points must render the same authoritative food preference form.
 async function checkIosCoachingAndFoodPreferences(page, scene, baseUrl, evidenceDir) {
   const longTag = "QA-" + "LongUnbrokenCuisine".repeat(5);
@@ -1470,6 +1568,7 @@ export async function runIosMobileShellQa({ browser, createContext, baseUrl, evi
       if (scene.ios) await checkIosProgressForms(page, scene, baseUrl, evidenceDir);
       if (scene.ios) await checkIosPersonalRecords(page, scene, baseUrl, evidenceDir);
       await checkPlanEditorScope(page, scene, baseUrl, evidenceDir);
+      if (scene.ios) await checkIosOnboarding(page, scene, baseUrl, evidenceDir);
       const welcome = await page.goto(`${baseUrl}/welcome`, { waitUntil: "networkidle", timeout: 30_000 });
       assert.equal(welcome?.status(), 200);
       const welcomeLayout = page.locator(`[data-ios-welcome-layout="${scene.ios ? "ios" : "legacy"}"]`);

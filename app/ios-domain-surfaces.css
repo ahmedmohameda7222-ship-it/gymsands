@@ -723,8 +723,33 @@
   html[data-plaivra-presentation="ios"] [data-ios-auth] :is(input:not([type="checkbox"]):not([type="radio"]),textarea,select) {
     font-size: max(16px, 1rem);
   }
-  html[data-plaivra-presentation="ios"] [data-ios-route="/onboarding"] :is(input:not([type="checkbox"]):not([type="radio"]),textarea,select) {
-    font-size: 16px;
+  html[data-plaivra-presentation="ios"] [data-ios-route="/onboarding"] {
+    --ios-form-font-size: max(16px, 1rem);
+  }
+  @media (max-width: 639px) {
+    html[data-plaivra-presentation="ios"] [data-ios-route="/onboarding"],
+    html[data-plaivra-presentation="ios"] [data-ios-route="/onboarding"] [data-ios-content-card] > div {
+      padding-inline: min(1rem, 16px);
+    }
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-onboarding-budget-context] {
+    container: ios-onboarding-budget / inline-size;
+    min-inline-size: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-onboarding-budget] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-onboarding-budget] > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  @container ios-onboarding-budget (max-width: 12rem) {
+    html[data-plaivra-presentation="ios"] [data-ios-onboarding-budget] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    html[data-plaivra-presentation="ios"] [data-ios-onboarding-budget] select {
+      width: 100%;
+    }
   }
   html[data-plaivra-presentation="ios"] [data-ios-route="/onboarding"] [data-ios-content-card] {
     background: var(--surface);
