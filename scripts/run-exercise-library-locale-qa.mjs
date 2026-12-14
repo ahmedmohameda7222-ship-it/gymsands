@@ -382,6 +382,8 @@ try {
 const report = {
   status: "pass",
   gate: "EXERCISE-LIBRARY-RUNTIME-LOCALE",
+  headSha: process.env.QA_HEAD_SHA || null,
+  workflowRunId: process.env.QA_WORKFLOW_RUN_ID || null,
   strictRawCatalogLocales: [...supportedCatalogLocales],
   scenarios: results
 };

@@ -854,6 +854,28 @@
   html[data-plaivra-presentation="ios"] [data-active-workout-minimized-bar] > div:first-child > a {
     min-width: 44px;
   }
+  /* Set position and sync state are operational information, not decorative
+     copy. Allow them to reflow rather than hiding them behind an ellipsis. */
+  html[data-plaivra-presentation="ios"] [data-active-workout-minimized-bar] > div:first-child > a > p:last-child {
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 6px;
+  }
+  html[data-plaivra-presentation="ios"] [data-active-workout-minimized-meta] {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+  }
+  html[data-plaivra-presentation="ios"] [data-active-workout-minimized-timer] {
+    display: inline-flex;
+    align-items: baseline;
+    flex-shrink: 0;
+    gap: 4px;
+    white-space: nowrap;
+  }
   @container ios-workout-controller (max-width: 11rem) {
     html[data-plaivra-presentation="ios"] [data-active-workout-minimized-bar] > div:first-child {
       display: grid;

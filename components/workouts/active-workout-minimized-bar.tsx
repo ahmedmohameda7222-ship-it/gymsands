@@ -134,12 +134,12 @@ export function ActiveWorkoutMinimizedBar({
             <bdi>{title}</bdi>
           </p>
           <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs leading-4 text-muted-foreground">
-            <span className="truncate">{meta}</span>
+            <span data-active-workout-minimized-meta className="truncate">{meta}</span>
             {timer ? (
-              <>
+              <span data-active-workout-minimized-timer className="contents">
                 <span aria-hidden="true">·</span>
                 <span dir="ltr" className="shrink-0 tabular-nums">{timer}</span>
-              </>
+              </span>
             ) : null}
           </p>
         </Link>

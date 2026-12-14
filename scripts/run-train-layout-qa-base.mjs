@@ -978,14 +978,33 @@ async function openScenario({
         const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
         return { label: e.getAttribute("aria-label") || e.textContent.trim(), width: r.width, height: r.height, withinViewport: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, hit: !!hit && e.contains(hit) };
       });
+      const textFit = (selector) => {
+        const element = controller.querySelector(selector);
+        if (!element) return null;
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const boxes = Array.from(range.getClientRects());
+        const text = element.textContent.trim();
+        const { clientWidth, scrollWidth, clientHeight, scrollHeight } = element;
+        return {
+          text, clientWidth, scrollWidth, clientHeight, scrollHeight,
+          unclipped: Boolean(text) && clientWidth > 0 && clientHeight > 0 &&
+            scrollWidth <= clientWidth + 1 && scrollHeight <= clientHeight + 1 && boxes.length > 0 &&
+            boxes.every(box => box.left >= c.left - 1 && box.right <= c.right + 1 &&
+              box.top >= c.top - 1 && box.bottom <= c.bottom + 1),
+        };
+      };
+      const metadata = textFit("[data-active-workout-minimized-meta]");
+      const timer = textFit("[data-active-workout-minimized-timer]");
       const rootFont = parseFloat(getComputedStyle(document.documentElement).fontSize);
       const reserved = parseFloat(getComputedStyle(main).paddingBottom);
       return {
-        scaleKind: "synthetic-root-font", rootFont, expected, controls,
+        scaleKind: "synthetic-root-font", rootFont, expected, controls, metadata, timer,
         controller: c.toJSON(), nav: n.toJSON(), reserved,
         passed: Math.abs(rootFont - expected) < .1 && c.top >= 0 && c.bottom <= n.top + .5 &&
           reserved >= innerHeight - c.top - .5 && document.documentElement.scrollWidth <= innerWidth + 1 &&
-          controls.length === 2 && controls.every(a => a.label && a.width >= 44 && a.height >= 44 && a.withinViewport && a.hit)
+          controls.length === 2 && controls.every(a => a.label && a.width >= 44 && a.height >= 44 && a.withinViewport && a.hit) &&
+          metadata?.unclipped === true && timer?.unclipped === true
       };
     }, targetSize);
   }
@@ -1663,14 +1682,15 @@ if (!autosaveSmoke.setDetailsState.autosaveFlushed) {
 }
 observations.push(autosaveSmoke);
 
-// Keep the minimized workout's controls usable above the enlarged iOS tab bar.
-observations.push(await openScenario({
-  viewport: { name: "320x720", width: 320, height: 720 },
-  scenario: "active",
-  language: "de",
-  route: "/dashboard",
-  iosControllerTextScale: 200,
-}));
+// Keep the minimized workout's controls and operational text usable above
+// the enlarged iOS tab bar, including localized and RTL text.
+for (const scene of [
+  { viewport: { name: "320x720", width: 320, height: 720 }, language: "de", theme: "light" },
+  { viewport: { name: "390x844", width: 390, height: 844 }, language: "ar", theme: "dark" },
+  { viewport: { name: "430x932", width: 430, height: 932 }, language: "en", theme: "light" },
+]) {
+  observations.push(await openScenario({ ...scene, scenario: "active", route: "/dashboard", iosControllerTextScale: 200 }));
+}
 
 // Exercise the longest connected builder interaction next.
 observations.push(
