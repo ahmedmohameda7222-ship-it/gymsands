@@ -1,4 +1,5 @@
-import { chromium } from "@playwright/test";
+import { chromium, webkit } from "@playwright/test";
+import { runMobileNavigationBenchmark } from "./measure-mobile-navigation.mjs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { runNutritionV1Qa } from "./run-nutrition-v1-qa.mjs";
@@ -315,6 +316,15 @@ async function createDeterministicContext(browser, viewport, overrides = {}) {
     });
   });
   return context;
+}
+
+// Explicit standalone measurement mode; ordinary CI still runs all rendered gates.
+if (process.argv.includes("--navigation-benchmark")) {
+  if (process.env.QA_MOCK_AUTH_BUILD_VALUE !== "true") throw new Error("Explicit local mock-auth QA build required for navigation benchmark.");
+  const sampleCounts = process.argv.includes("--navigation-benchmark-smoke") ? { firstVisitCount: 1, warmCount: 1 } : {};
+  const report = await runMobileNavigationBenchmark({ engines: { chromium, webkit }, createContext: createDeterministicContext, baseUrl, evidenceDir, headSha, ...sampleCounts });
+  console.log(`Navigation benchmark: ${report.samples.length} attempts, ${report.failed} failures.`);
+  process.exit(report.failed ? 1 : 0);
 }
 
 await mkdir(evidenceDir, { recursive: true });

@@ -289,59 +289,23 @@ function workoutTimestampDate(
   );
 }
 
-export async function readTodayWorkoutProjection(
-  input: ProjectionInput,
-): Promise<TodayWorkoutProjection> {
-  const [planResult, legacyResult, scheduledResult] = await Promise.all([
-    input.supabase
-      .from("user_workout_plans")
-      .select("id,session_duration_minutes")
-      .eq("user_id", input.userId)
-      .eq("is_active", true)
-      .is("archived_at", null)
-      .order("updated_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    input.supabase
-      .from("workout_sessions")
-      .select("id,plan_day_id,status,started_at,completed_at,skipped_at")
-      .eq("user_id", input.userId)
-      .is("deleted_at", null)
-      .in("status", ["completed", "skipped"])
-      .order("started_at", { ascending: false })
-      .limit(20),
-    input.supabase
-      .from("user_workout_sessions")
-      .select("id,plan_day_id,scheduled_date,status,started_at,completed_at,skipped_at")
-      .eq("user_id", input.userId)
-      .in("status", ["completed", "skipped"])
-      .order("scheduled_date", { ascending: false })
-      .limit(20),
-  ]);
-
+async function readTodayCurrentWorkout(input: ProjectionInput): Promise<{
+  plan: WorkoutPlanRow | null;
+  day: WorkoutDayRow | null;
+  exercises: WorkoutExerciseRow[];
+  active: WorkoutSessionRow | null;
+}> {
+  const planResult = await input.supabase
+    .from("user_workout_plans")
+    .select("id,session_duration_minutes")
+    .eq("user_id", input.userId)
+    .eq("is_active", true)
+    .is("archived_at", null)
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
   const plan = assertQuery(planResult) as WorkoutPlanRow | null;
-  const legacy = (assertQuery(legacyResult) ?? []) as WorkoutSessionRow[];
-  const scheduled = (assertQuery(scheduledResult) ?? []) as ScheduledSessionRow[];
-  const recentCompletedCount =
-    legacy.filter((row) => row.status === "completed").length +
-    scheduled.filter((row) => row.status === "completed").length;
-
-  if (!plan) {
-    return {
-      hasPlan: false,
-      planId: null,
-      sessionDurationMinutes: null,
-      dayId: null,
-      dayName: null,
-      exerciseCount: null,
-      previewExercises: [],
-      state: "none",
-      actionHref: null,
-      activeSessionId: null,
-      completedSessionId: null,
-      recentCompletedCount,
-    };
-  }
+  if (!plan) return { plan, day: null, exercises: [], active: null };
 
   const dayResult = await input.supabase
     .from("user_workout_plan_days")
@@ -374,6 +338,69 @@ export async function readTodayWorkoutProjection(
       : [];
   }
 
+  if (!day) return { plan, day, exercises, active: null };
+
+  const activeResult = await input.supabase
+    .from("workout_sessions")
+    .select("id,plan_day_id,status,started_at,completed_at,skipped_at")
+    .eq("user_id", input.userId)
+    .eq("plan_day_id", day.id)
+    .eq("status", "started")
+    .is("deleted_at", null)
+    .order("started_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const active = assertQuery(activeResult) as WorkoutSessionRow | null;
+  return { plan, day, exercises, active };
+}
+
+export async function readTodayWorkoutProjection(
+  input: ProjectionInput,
+): Promise<TodayWorkoutProjection> {
+  // Historical counts are independent of the owner-scoped active plan chain.
+  // Do not hold its day, exercise and active-session reads behind history I/O.
+  const [{ plan, day, exercises, active }, legacyResult, scheduledResult] = await Promise.all([
+    readTodayCurrentWorkout(input),
+    input.supabase
+      .from("workout_sessions")
+      .select("id,plan_day_id,status,started_at,completed_at,skipped_at")
+      .eq("user_id", input.userId)
+      .is("deleted_at", null)
+      .in("status", ["completed", "skipped"])
+      .order("started_at", { ascending: false })
+      .limit(20),
+    input.supabase
+      .from("user_workout_sessions")
+      .select("id,plan_day_id,scheduled_date,status,started_at,completed_at,skipped_at")
+      .eq("user_id", input.userId)
+      .in("status", ["completed", "skipped"])
+      .order("scheduled_date", { ascending: false })
+      .limit(20),
+  ]);
+
+  const legacy = (assertQuery(legacyResult) ?? []) as WorkoutSessionRow[];
+  const scheduled = (assertQuery(scheduledResult) ?? []) as ScheduledSessionRow[];
+  const recentCompletedCount =
+    legacy.filter((row) => row.status === "completed").length +
+    scheduled.filter((row) => row.status === "completed").length;
+
+  if (!plan) {
+    return {
+      hasPlan: false,
+      planId: null,
+      sessionDurationMinutes: null,
+      dayId: null,
+      dayName: null,
+      exerciseCount: null,
+      previewExercises: [],
+      state: "none",
+      actionHref: null,
+      activeSessionId: null,
+      completedSessionId: null,
+      recentCompletedCount,
+    };
+  }
+
   if (!day) {
     return {
       hasPlan: true,
@@ -391,17 +418,6 @@ export async function readTodayWorkoutProjection(
     };
   }
 
-  const activeResult = await input.supabase
-    .from("workout_sessions")
-    .select("id,plan_day_id,status,started_at,completed_at,skipped_at")
-    .eq("user_id", input.userId)
-    .eq("plan_day_id", day.id)
-    .eq("status", "started")
-    .is("deleted_at", null)
-    .order("started_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const active = assertQuery(activeResult) as WorkoutSessionRow | null;
   const legacyToday = legacy.filter(
     (row) =>
       row.plan_day_id === day!.id &&

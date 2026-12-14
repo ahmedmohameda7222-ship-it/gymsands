@@ -14,6 +14,7 @@ const secret = "workout-history-keyset-test-secret-at-least-32-characters";
 function clientFor(
   rootPages: Array<Record<string, unknown>[]>,
   customizeRows?: (rows: Record<string, Record<string, unknown>[]>) => void,
+  beforeResponse?: (name: string) => Promise<void> | undefined,
 ) {
   const calls: Array<{ kind: "rpc" | "table"; name: string; values?: unknown }> = [];
   let pageIndex = 0;
@@ -133,6 +134,7 @@ function clientFor(
   const client = {
     rpc: vi.fn(async (name: string, parameters: Record<string, unknown>) => {
       calls.push({ kind: "rpc", name, values: parameters });
+      await beforeResponse?.(name);
       if (name === "get_workout_history_period_context_v2") {
         return {
           data: [{
@@ -175,7 +177,7 @@ function clientFor(
         const selected = (rows[table] ?? []).filter((row) =>
           [...equalities].every(([field, value]) => row[field] === value)
           && [...filters].every(([field, values]) => values.includes(row[field])));
-        return Promise.resolve({ data: selected, error: null }).then(resolve, reject);
+        return Promise.resolve(beforeResponse?.(table)).then(() => ({ data: selected, error: null })).then(resolve, reject);
       };
       return builder;
     }),
@@ -199,6 +201,52 @@ function root(id: string, effectiveAt: string, durationMinutes: number) {
 }
 
 describe("Workout History keyset list reader", () => {
+  it("loads owner-scoped page details while the independent period summary is pending", async () => {
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => { release = resolve; });
+    const { client, calls } = clientFor(
+      [[root(firstId, "2026-08-10T09:00:00.000Z", 60)]],
+      undefined,
+      (name) => name === "get_workout_history_period_context_v2" ? pending : undefined,
+    );
+    const result = listWorkoutHistoryKeyset(client, userId, {
+      from: "2026-08-01T00:00:00.000Z", to: "2026-09-01T00:00:00.000Z",
+      timezone: "UTC", limit: 1,
+    }, secret);
+    try {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(calls.some((call) => call.name === "workout_sessions")).toBe(true);
+      expect(calls.some((call) => call.name === "exercise_muscle_mapping_entries")).toBe(true);
+    } finally {
+      release();
+      await result;
+    }
+    expect((await result).summary?.eligibleWorkoutCount).toBe(2);
+  });
+
+  it("loads snapshot items and mappings while unrelated exercise logs are pending", async () => {
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => { release = resolve; });
+    const { client, calls } = clientFor(
+      [[root(firstId, "2026-08-10T09:00:00.000Z", 60)]],
+      undefined,
+      (name) => name === "exercise_logs" ? pending : undefined,
+    );
+    const result = listWorkoutHistoryKeyset(client, userId, {
+      from: "2026-08-01T00:00:00.000Z", to: "2026-09-01T00:00:00.000Z",
+      timezone: "UTC", limit: 1,
+    }, secret);
+    try {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(calls.some((call) => call.name === "workout_session_muscle_snapshot_items")).toBe(true);
+      expect(calls.some((call) => call.name === "exercise_muscle_mapping_entries")).toBe(true);
+    } finally {
+      release();
+      await result;
+    }
+    expect((await result).items[0]?.muscleIds).toEqual(["pectoralis_major"]);
+  });
+
   it("loads child graphs only for the emitted root page", async () => {
     const first = root(firstId, "2026-08-10T09:00:00.000Z", 60);
     const second = root(secondId, "2026-08-09T09:00:00.000Z", 55);

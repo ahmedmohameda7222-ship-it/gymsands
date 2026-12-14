@@ -257,3 +257,17 @@ test("Cooking rendered evidence rejects expired normal timers and missing parall
   assert.deepEqual(localizedAssertions(attention, expired), []);
   assert.ok(localizedAssertions(attention, running).length > 0);
 });
+
+test("Recipe ingredient navigation waits for the real destination rather than a loading shell", async () => {
+  const source = await readFile(new URL("./run-nutrition-v1-qa.mjs", import.meta.url), "utf8");
+  const step = source.split('case "open-recipe-add-ingredient": {')[1]?.split('case "trigger-recipe-autosave-failure":')[0];
+  assert.ok(step);
+  assert.match(step, /await candidate\.click\(/);
+  assert.doesNotMatch(step, /candidate\.count\(/);
+  assert.match(step, /await page\.waitForURL\(/);
+  assert.match(step, /url\.pathname === "\/calories\/food-hub"/);
+  assert.match(step, /url\.searchParams\.get\("destination"\) === "recipe"/);
+  assert.match(step, /url\.searchParams\.get\("recipeId"\) === RECIPE_ID/);
+  assert.match(step, /getByRole\("heading", \{ name: "Food Library", exact: true \}\)\.waitFor\(/);
+  assert.match(step, /getByPlaceholder\("Search foods"\)\.waitFor\(/);
+});

@@ -77,6 +77,8 @@ describe("adaptive planning context", () => {
     expect(JSON.stringify(constraints)).toContain("avoid impact for two weeks");
     expect(constraints.medical_interpretation_allowed).toBe(false);
     expect(calls.find((call) => call.table === "onboarding_answers")?.select).toContain("primary_sport");
+    expect(calls.find((call) => call.table === "user_workout_plans")?.select.split(",")).not.toContain("start_date");
+    expect((projection.sections.existing_plans as Record<string, unknown>[])[0]).not.toHaveProperty("start_date");
     expect(calls.every((call) => call.select !== "*" && call.filters.some(([field, value]) => field === "user_id" && value === userId))).toBe(true);
   });
 

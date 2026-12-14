@@ -255,8 +255,17 @@ function projectMcpOutputToSchema(value: unknown, schema: JsonSchema | undefined
   return value;
 }
 
+// Errors have their own closed envelope; a success-only schema must never strip
+// the error code/message. Unreviewed details remain excluded from public output.
+const MCP_ERROR_OUTPUT_SCHEMA: JsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["ok", "code", "message"],
+  properties: { ok: { type: "boolean", const: false }, code: { type: "string" }, message: { type: "string", maxLength: 500 } }
+};
+
 export function sanitizeMcpToolResult(result: McpToolResult, outputSchema?: Record<string, unknown>): McpToolResult {
-  const schema = outputSchema as JsonSchema | undefined;
+  const schema = result.isError ? MCP_ERROR_OUTPUT_SCHEMA : outputSchema as JsonSchema | undefined;
   const minimized = minimizeMcpOutput(result.structuredContent, 0, schema);
   const structuredContent = projectMcpOutputToSchema(minimized, schema) as Record<string, unknown>;
   const originalJson = JSON.stringify(result.structuredContent);

@@ -2,7 +2,7 @@ import { INTERNAL_AI_ACTION_NAMES, WRITE_CAPABLE_AI_ACTION_NAMES } from "@/lib/a
 import { detectMealPromptRelevance } from "@/lib/ai/planned-meal-context";
 import { buildPromptContextItems, validatePromptContextPermissionContract, type PromptContextField } from "@/lib/ai/prompt-context";
 import { TASK_CONTRACTS, getPromptTaskContract } from "@/lib/ai/prompt-contracts";
-import { MCP_PUBLIC_TOOL_NAMES, mcpTools } from "@/lib/mcp/tools";
+import { MCP_PUBLIC_TOOL_NAMES, MCP_PUBLIC_WRITE_TOOL_NAMES } from "@/lib/mcp/public-tool-capabilities";
 import { filterPromptLibrary, getPromptAvailability, localizePrompt, QUICK_PROMPTS, type LocalizedText, type PromptCategory, type PromptHomeSections, type PromptId, type PromptLanguage, type QuickPromptContext, type QuickPromptDefinition } from "@/lib/ai/quick-prompts";
 import type { AiPermissionSection } from "@/types";
 
@@ -57,7 +57,7 @@ export function getRuntimeContextChips(definition: QuickPromptDefinition, contex
 const publicTools = new Set<string>(MCP_PUBLIC_TOOL_NAMES);
 const internalActions = new Set<string>(INTERNAL_AI_ACTION_NAMES);
 const writeInternalActions = new Set<string>(WRITE_CAPABLE_AI_ACTION_NAMES);
-const writePublicTools = new Set<string>(mcpTools.filter((tool) => publicTools.has(tool.name) && tool.annotations.readOnlyHint === false && tool.risk !== "read").map((tool) => tool.name));
+const writePublicTools = new Set<string>(MCP_PUBLIC_WRITE_TOOL_NAMES);
 
 export function getBackingCapabilityStatus(definition: QuickPromptDefinition): BackingCapabilityStatus {
   const declared = [...definition.supportedBy];

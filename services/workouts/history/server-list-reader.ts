@@ -269,7 +269,31 @@ async function readPageMetadata(
     verifiedCountBySession: new Map(),
     resultKindBySession: new Map(),
   };
-  const [logs, snapshots, personalRecords] = await Promise.all([
+  const snapshotGraph = async () => {
+    const snapshots = await readInChunks<SnapshotRow>(
+      supabase,
+      "workout_session_muscle_snapshots",
+      "id,workout_session_id,workload_model_version",
+      "workout_session_id",
+      sessionIds,
+    );
+    const items = await readInChunks<SnapshotItemRow>(
+      supabase,
+      "workout_session_muscle_snapshot_items",
+      "snapshot_id,source_plan_exercise_id,source_plan_activity_id,activity_name_snapshot,actual_name_snapshot,planned_global_exercise_id,actual_global_exercise_id,planned_custom_exercise_id,actual_custom_exercise_id,planned_provider,actual_provider,planned_provider_activity_id,actual_provider_activity_id,planned_mapping_set_id,actual_mapping_set_id,planned_custom_mapping_entries,actual_custom_mapping_entries,performed_total_sets",
+      "snapshot_id",
+      snapshots.map((snapshot) => snapshot.id),
+    );
+    const mappingEntries = await readInChunks<MappingEntryRow>(
+      supabase,
+      "exercise_muscle_mapping_entries",
+      "mapping_set_id,muscle_id",
+      "mapping_set_id",
+      unique(items.flatMap((item) => [item.actual_mapping_set_id, item.planned_mapping_set_id])),
+    );
+    return { snapshots, items, mappingEntries };
+  };
+  const [logs, { snapshots, items, mappingEntries }, personalRecords] = await Promise.all([
     readInChunks<PerformedLogRow>(
       supabase,
       "exercise_logs",
@@ -277,29 +301,9 @@ async function readPageMetadata(
       "workout_session_id",
       sessionIds,
     ),
-    readInChunks<SnapshotRow>(
-      supabase,
-      "workout_session_muscle_snapshots",
-      "id,workout_session_id,workload_model_version",
-      "workout_session_id",
-      sessionIds,
-    ),
+    snapshotGraph(),
     readWorkoutHistoryPersonalRecordSessions(supabase, userId, sessionIds),
   ]);
-  const items = await readInChunks<SnapshotItemRow>(
-    supabase,
-    "workout_session_muscle_snapshot_items",
-    "snapshot_id,source_plan_exercise_id,source_plan_activity_id,activity_name_snapshot,actual_name_snapshot,planned_global_exercise_id,actual_global_exercise_id,planned_custom_exercise_id,actual_custom_exercise_id,planned_provider,actual_provider,planned_provider_activity_id,actual_provider_activity_id,planned_mapping_set_id,actual_mapping_set_id,planned_custom_mapping_entries,actual_custom_mapping_entries,performed_total_sets",
-    "snapshot_id",
-    snapshots.map((snapshot) => snapshot.id),
-  );
-  const mappingEntries = await readInChunks<MappingEntryRow>(
-    supabase,
-    "exercise_muscle_mapping_entries",
-    "mapping_set_id,muscle_id",
-    "mapping_set_id",
-    unique(items.flatMap((item) => [item.actual_mapping_set_id, item.planned_mapping_set_id])),
-  );
   const sessionBySnapshot = new Map(snapshots.map((snapshot) => [snapshot.id, snapshot.workout_session_id]));
   const logsBySession = new Map<string, PerformedLogRow[]>();
   const itemsBySession = new Map<string, SnapshotItemRow[]>();
@@ -444,18 +448,27 @@ export async function listWorkoutHistoryKeyset(
   cursorSecret: string,
 ): Promise<WorkoutHistoryListResponse> {
   const limit = Math.min(50, Math.max(1, request.limit ?? 20));
-  const [rootRows, summary] = await Promise.all([
-    readRootRows(supabase, userId, request, cursorSecret),
+  // Keep the period summary off the page-data critical path. The root page
+  // and explicit owner-filtered performed rows still authorize child reads.
+  const page = async () => {
+    const rootRows = await readRootRows(supabase, userId, request, cursorSecret);
+    const hasMore = rootRows.length > limit;
+    const pageRoots = rootRows.slice(0, limit);
+    const performedWithMetadata = async () => {
+      const performed = await readPerformedRoots(supabase, userId, pageRoots);
+      const metadata = await readPageMetadata(supabase, userId, performed.map((session) => session.id));
+      return { performed, metadata };
+    };
+    const [{ performed, metadata }, scheduled] = await Promise.all([
+      performedWithMetadata(),
+      readScheduledRoots(supabase, userId, pageRoots),
+    ]);
+    return { hasMore, pageRoots, performed, scheduled, metadata };
+  };
+  const [{ hasMore, pageRoots, performed, scheduled, metadata }, summary] = await Promise.all([
+    page(),
     request.cursor ? Promise.resolve(undefined) : readSummary(supabase, userId, request),
   ]);
-  const hasMore = rootRows.length > limit;
-  const pageRoots = rootRows.slice(0, limit);
-  const [performed, scheduled] = await Promise.all([
-    readPerformedRoots(supabase, userId, pageRoots),
-    readScheduledRoots(supabase, userId, pageRoots),
-  ]);
-  const performedIds = performed.map((session) => session.id);
-  const metadata = await readPageMetadata(supabase, userId, performedIds);
   const metadataById = new Map(pageRoots.map((row) => [row.root_id, row]));
   const candidates: PerformedWorkoutHistoryCandidate[] = performed.map((session) => {
     const root = metadataById.get(session.id);

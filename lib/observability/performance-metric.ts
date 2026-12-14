@@ -2,7 +2,9 @@ import { env } from "@/lib/env";
 import { getReleaseVersion } from "@/lib/release/version";
 import { coarseBrowser, sanitizeClientRoute } from "@/lib/observability/client-error";
 
-const METRIC_NAMES = ["CLS", "FCP", "INP", "LCP", "TTFB", "APP_BOOT"] as const;
+import { createMobileRouteCommitTracker, isMobileRouteCommitTarget, MAX_MOBILE_ROUTE_COMMIT_MS } from "@/lib/observability/mobile-route-commit";
+
+const METRIC_NAMES = ["CLS", "FCP", "INP", "LCP", "TTFB", "APP_BOOT", "MOBILE_ROUTE_COMMIT"] as const;
 const METRIC_NAME_SET = new Set<string>(METRIC_NAMES);
 const RATINGS = new Set(["good", "needs-improvement", "poor", "unrated"]);
 const NAVIGATION_TYPES = new Set([
@@ -136,6 +138,9 @@ export function validatePerformanceMetricPayload(input: unknown): PerformanceMet
     : null;
   const value = finiteNumber(record.value);
   const delta = finiteNumber(record.delta, { allowNegative: true });
+  if (metric === "MOBILE_ROUTE_COMMIT" && (!isMobileRouteCommitTarget(record.route) || value === null || value > MAX_MOBILE_ROUTE_COMMIT_MS || delta !== value)) {
+    return { ok: false, error: "invalid_fields" };
+  }
   const rating = normalizedEnum(record.rating, RATINGS, "") as PerformanceMetricRating | "";
   const route = sanitizeClientRoute(record.route);
   const navigationType = normalizedEnum(record.navigationType, NAVIGATION_TYPES, "unknown");
@@ -175,7 +180,7 @@ export function validatePerformanceMetricPayload(input: unknown): PerformanceMet
   };
 }
 
-export function buildPerformanceMetricEnvelope(metric: WebVitalLike): PerformanceMetricEnvelope | null {
+export function buildPerformanceMetricEnvelope(metric: WebVitalLike, explicitRoute?: string): PerformanceMetricEnvelope | null {
   const release = getReleaseVersion();
   const validation = validatePerformanceMetricPayload({
     eventId: randomEventId(),
@@ -184,7 +189,7 @@ export function buildPerformanceMetricEnvelope(metric: WebVitalLike): Performanc
     value: metric.value,
     delta: metric.delta,
     rating: metric.rating ?? "unrated",
-    route: typeof window !== "undefined" ? window.location.pathname : "/unknown",
+    route: explicitRoute ?? (typeof window !== "undefined" ? window.location.pathname : "/unknown"),
     navigationType: metric.navigationType ?? currentNavigationType(),
     visibilityState: currentVisibilityState(),
     connectionType: currentConnectionType(),
@@ -232,5 +237,36 @@ export function reportAuthenticatedAppBoot() {
     rating: "unrated",
     navigationType: currentNavigationType(),
   });
+  if (envelope) sendPerformanceMetric(envelope);
+}
+
+// A soft-navigation commit is not a paint, content-ready or APP_BOOT sample.
+const mobileRouteCommit = createMobileRouteCommitTracker();
+
+export function beginMobileRouteNavigation(href: string) {
+  if (!performanceReportingEnabled() || typeof window === "undefined") return;
+  if (document.visibilityState !== "visible") {
+    mobileRouteCommit.cancel();
+    return;
+  }
+  mobileRouteCommit.begin(window.location.pathname, href, performance.now());
+}
+
+export function cancelMobileRouteNavigation() {
+  mobileRouteCommit.cancel();
+}
+
+export function reportMobileRouteCommit(pathname: string) {
+  if (!performanceReportingEnabled() || typeof window === "undefined") return;
+  const sample = mobileRouteCommit.commit(pathname, performance.now(), document.visibilityState === "visible");
+  if (!sample) return;
+  const envelope = buildPerformanceMetricEnvelope({
+    id: `mobile-route-${Math.round(performance.now())}`,
+    name: "MOBILE_ROUTE_COMMIT",
+    value: sample.value,
+    delta: sample.value,
+    rating: "unrated",
+    navigationType: "unknown",
+  }, sample.route);
   if (envelope) sendPerformanceMetric(envelope);
 }

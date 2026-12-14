@@ -67,6 +67,23 @@ describe("public MCP output contracts", () => {
     }
   });
 
+  it("preserves only the safe error envelope across all public tool schemas", () => {
+    for (const tool of mcpTools) {
+      const structuredContent = {
+        ok: false, code: "projection_failed", message: "Retry the request.",
+        details: { user_id: "private-owner", future_private_field: "not public" },
+        internal_trace: "not public"
+      };
+      const sanitized = sanitizeMcpToolResult({
+        isError: true, structuredContent,
+        content: [{ type: "text", text: JSON.stringify(structuredContent) }]
+      }, tool.outputSchema);
+      expect(sanitized.structuredContent, tool.name).toEqual({ ok: false, code: "projection_failed", message: "Retry the request." });
+      expect(validateMcpToolOutput(tool, sanitized), tool.name).toMatchObject({ success: true });
+      expect(sanitized.content[0]?.text).not.toContain("not public");
+    }
+  });
+
   it("preserves required nullable Food totals while keeping real zero numeric", () => {
     const tool = mcpTools.find((candidate) => candidate.name === "add_food_log");
     expect(tool).toBeTruthy();

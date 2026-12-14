@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
-import { motion, useReducedMotion } from "framer-motion";
 import { useIosMobilePresentation } from "@/lib/platform/use-ios-mobile-presentation";
 import {
   BarChart3,
@@ -34,6 +33,8 @@ import type { TranslationKey } from "@/lib/i18n/types";
 import { useUserSettings } from "@/lib/settings/user-settings-context";
 import { ActiveWorkoutIndicator } from "@/components/workouts/active-workout-indicator";
 import { IosMobileHeaderActions, MobileFloatingNav } from "@/components/layout/mobile-floating-nav";
+import { cancelMobileRouteNavigation, reportMobileRouteCommit } from "@/lib/observability/performance-metric";
+import { NavigationPendingHint } from "@/components/layout/navigation-feedback";
 import { getTrainNavigationTarget } from "@/lib/navigation/mobile-nav";
 import { rememberPreviousActiveWorkoutRoute } from "@/lib/active-workout";
 import { useActiveWorkoutTranslation } from "@/lib/i18n/active-workout";
@@ -123,18 +124,11 @@ function isActivePath(pathname: string, item: NavItem) {
   return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
-function detailSubtreeAnimationKey(pathname: string) {
-  if (!isCanonicalExerciseDetailRoute(pathname)) return pathname;
-  return pathname.split("/").slice(0, 3).join("/");
-}
-
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { user, profile, isAdmin, signOut } = useAuth();
   const { settings } = useUserSettings();
   const iosMobile = useIosMobilePresentation();
-  const osReducedMotion = useReducedMotion();
-  const reduceRouteMotion = settings.reduceAnimations || (iosMobile && osReducedMotion);
   const { t, language } = useTranslation();
   const { t: activeWorkoutT } = useActiveWorkoutTranslation();
   const hideProfileDetails = settings.hideProfileDetails || settings.privateProfileMode;
@@ -155,6 +149,25 @@ export function AppShell({ children }: { children: ReactNode }) {
       window.removeEventListener("offline", update);
     };
   }, []);
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== "visible") cancelMobileRouteNavigation();
+    };
+    window.addEventListener("popstate", cancelMobileRouteNavigation);
+    window.addEventListener("pagehide", cancelMobileRouteNavigation);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      cancelMobileRouteNavigation();
+      window.removeEventListener("popstate", cancelMobileRouteNavigation);
+      window.removeEventListener("pagehide", cancelMobileRouteNavigation);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [user?.id]);
+
+  useEffect(() => {
+    reportMobileRouteCommit(pathname);
+  }, [pathname]);
 
   useEffect(() => {
     if (!user?.id || pathname.startsWith("/workouts/session")) return;
@@ -245,16 +258,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main id="main-content" data-ios-route={pathname} className="pb-[var(--app-bottom-reserved-space)] lg:ml-72 lg:pb-[var(--desktop-app-bottom-reserved-space)]">
-        <motion.div
-          key={detailSubtreeAnimationKey(pathname)}
-          initial={reduceRouteMotion ? false : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={reduceRouteMotion ? { duration: 0 } : { duration: 0.22, ease: "easeOut" }}
+        <div
           data-ios-route-content={focusedDetail ? "focused" : "standard"}
           className={cn("mx-auto w-full max-w-7xl", focusedDetail ? "px-3 py-0 sm:px-5 sm:py-0 lg:px-8 lg:py-7" : "px-4 py-5 sm:px-6 sm:py-7 lg:px-8")}
         >
           {children}
-        </motion.div>
+        </div>
       </main>
       <ActiveWorkoutIndicator />
       {!focusedDetail ? <MobileFloatingNav pathname={pathname} /> : null}
@@ -340,13 +349,14 @@ function SidebarLink({ item, active, mobile = false, onClick }: { item: NavItem;
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex min-h-12 items-center gap-3 rounded-2xl px-3 py-2 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-ring",
+        "relative flex min-h-12 items-center gap-3 rounded-2xl px-3 py-2 text-sm font-semibold active:bg-primary/10 active:text-primary focus-visible:ring-2 focus-visible:ring-ring",
         active ? "bg-primary text-primary-foreground shadow-soft" : "text-muted-foreground hover:bg-white/35 hover:text-primary dark:hover:bg-white/10",
         mobile && "min-h-12 py-3"
       )}
     >
       <Icon className="h-4 w-4 shrink-0" />
       <span>{t(item.labelKey)}</span>
+      <NavigationPendingHint />
     </Link>
   );
 }
