@@ -531,8 +531,12 @@ async function prepareScenario(page, item) {
       await clickFirst(page, [/filters/i]);
       break;
     case "open-recipe-add-ingredient": {
+      await page.locator("[data-ios-recipe-editor]").waitFor({ state: "visible", timeout: 10_000 });
       const candidate = page.getByRole("link", { name: /add ingredient/i }).first();
-      if (await candidate.count()) { await candidate.click(); await page.waitForLoadState("networkidle"); }
+      await candidate.click({ timeout: 10_000 });
+      await page.waitForURL((url) => url.pathname === "/calories/food-hub" && url.searchParams.get("destination") === "recipe" && url.searchParams.get("recipeId") === RECIPE_ID, { timeout: 10_000 });
+      await page.getByRole("heading", { name: "Food Library", exact: true }).waitFor({ state: "visible", timeout: 10_000 });
+      await page.getByPlaceholder("Search foods").waitFor({ state: "visible", timeout: 10_000 });
       break;
     }
     case "trigger-recipe-autosave-failure": {
