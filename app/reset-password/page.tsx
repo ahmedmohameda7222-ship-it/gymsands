@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import { CheckCircle2, Eye, EyeOff, Loader2, XCircle } from "lucide-react";
 import { Brand } from "@/components/layout/brand";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InlineFeedback } from "@/components/motion";
@@ -17,6 +17,7 @@ export default function ResetPasswordPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const pending = useRef(false);
   const [complete, setComplete] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "info" | "error"; message: string } | null>(null);
   const passwordRequirements = {
@@ -30,6 +31,7 @@ export default function ResetPasswordPage() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending.current) return;
     if (!supabase) {
       setFeedback({ type: "error", message: "Password update is unavailable right now. Please try again later." });
       return;
@@ -39,6 +41,7 @@ export default function ResetPasswordPage() {
       return;
     }
 
+    pending.current = true;
     setIsSaving(true);
     setFeedback(null);
     try {
@@ -49,17 +52,18 @@ export default function ResetPasswordPage() {
     } catch (error) {
       setFeedback({ type: "error", message: error instanceof Error ? error.message : "Please try again." });
     } finally {
+      pending.current = false;
       setIsSaving(false);
     }
   }
 
   return (
-    <main id="main-content" className="premium-page-bg flex min-h-screen items-center justify-center p-4">
+    <main id="main-content" data-ios-auth-flow="password-reset" data-ios-auth-state="ready" className="premium-page-bg flex min-h-screen items-center justify-center p-4">
       <div className="w-full max-w-md">
         <Brand className="mb-6" />
         <Card variant="glassStrong">
           <CardHeader>
-            <CardTitle>Choose a new password</CardTitle>
+            <h1 data-ios-auth-heading className="text-xl font-bold">Choose a new password</h1>
             <CardDescription>Use at least 8 characters with uppercase, lowercase, and a special character.</CardDescription>
           </CardHeader>
           <CardContent>
@@ -77,17 +81,19 @@ export default function ResetPasswordPage() {
                     <Input
                       id="new-password"
                       type={showPassword ? "text" : "password"}
-                      className="h-12 pr-12"
+                      className="h-12 pe-12"
                       autoComplete="new-password"
+                      disabled={isSaving}
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
                       required
                     />
                     <Button
                       type="button"
+                      disabled={isSaving}
                       variant="ghost"
                       size="icon"
-                      className="absolute right-0 top-0 h-12 w-12"
+                      className="absolute end-0 top-0 h-12 w-12"
                       onClick={() => setShowPassword((value) => !value)}
                       aria-label={showPassword ? "Hide password" : "Show password"}
                     >
@@ -108,17 +114,19 @@ export default function ResetPasswordPage() {
                     <Input
                       id="confirm-new-password"
                       type={showConfirmPassword ? "text" : "password"}
-                      className="h-12 pr-12"
+                      className="h-12 pe-12"
                       autoComplete="new-password"
+                      disabled={isSaving}
                       value={confirmPassword}
                       onChange={(event) => setConfirmPassword(event.target.value)}
                       required
                     />
                     <Button
                       type="button"
+                      disabled={isSaving}
                       variant="ghost"
                       size="icon"
-                      className="absolute right-0 top-0 h-12 w-12"
+                      className="absolute end-0 top-0 h-12 w-12"
                       onClick={() => setShowConfirmPassword((value) => !value)}
                       aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
                     >

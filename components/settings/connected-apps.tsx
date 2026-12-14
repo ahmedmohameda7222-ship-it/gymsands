@@ -262,9 +262,9 @@ export function ChatGptSetupCard() {
       </CardHeader>
       <CardContent className="space-y-3">
         {!connectionConfigured ? <p className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">ChatGPT connection is not available in this deployment because the public connection endpoint is not configured.</p> : null}
-        <Button asChild className="min-h-12 w-full sm:w-auto" disabled={!connectionConfigured}>
+        {connectionConfigured ? <Button asChild className="min-h-12 w-full sm:w-auto">
           <Link href="/settings/connections/chatgpt"><ExternalLink className="h-4 w-4" /> Continue connection</Link>
-        </Button>
+        </Button> : <Button disabled className="min-h-12 w-full sm:w-auto"><ExternalLink className="h-4 w-4" /> Continue connection</Button>}
       </CardContent>
     </Card>
   );
@@ -376,7 +376,7 @@ export function ChatGptSetupFlow() {
             <li>Return to Plaivra to track, edit, or correct the tool-confirmed result.</li>
           </ol>
           {!connectionConfigured ? <p className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">The public Plaivra connection endpoint is not configured for this deployment.</p> : null}
-          <Button asChild disabled={!connectionConfigured} className="min-h-12 w-full sm:w-auto"><a href="https://chatgpt.com/" target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /> Open ChatGPT</a></Button>
+          {connectionConfigured ? <Button asChild className="min-h-12 w-full sm:w-auto"><a href="https://chatgpt.com/" target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /> Open ChatGPT</a></Button> : <Button disabled className="min-h-12 w-full sm:w-auto"><ExternalLink className="h-4 w-4" /> Open ChatGPT</Button>}
         </CardContent>
       </Card>
       <ConnectionStatusCard />

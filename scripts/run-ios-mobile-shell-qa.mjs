@@ -1135,9 +1135,10 @@ async function checkIosCoachingAndFoodPreferences(page, scene, baseUrl, evidence
             });
             return { root, controls, overflow: document.documentElement.scrollWidth > innerWidth + 1 };
           });
-          assert.ok(metrics.controls.length && metrics.controls.every(control => control.name && control.width >= 44 && control.height >= 44 && control.contained && (!control.field || control.size >= metrics.root - .5)) && !metrics.overflow, "context controls and text: " + JSON.stringify(metrics));
           const suffix = section === fitness ? "fitness" : "food";
           await writeFile(path.join(evidenceDir, scene.id + "-" + name + "-" + suffix + "-" + scale + "-geometry.json"), JSON.stringify(metrics, null, 2));
+          const invalid = metrics.controls.filter(control => !control.name || control.width < 44 || control.height < 44 || !control.contained || (control.field && control.size < metrics.root - .5));
+          assert.ok(metrics.controls.length && !invalid.length && !metrics.overflow, "context controls and text: " + JSON.stringify({ root: metrics.root, overflow: metrics.overflow, invalid }));
         }
         assert.equal(await allergy.inputValue(), "QA unsaved draft");
         await form.locator("[data-ios-tag-chip]").first().scrollIntoViewIfNeeded();

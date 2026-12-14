@@ -19,24 +19,30 @@ type RawDetail = NonNullable<Awaited<ReturnType<typeof getUserWorkoutPlanExercis
 export default function PlanExerciseDetailsPage() {
   const params = useParams<{ exerciseId: string }>();
   const { user } = useAuth();
+  return <PlanExerciseDetails key={`${user?.id ?? "signed-out"}:${params.exerciseId}`} userId={user?.id} exerciseId={params.exerciseId} />;
+}
+
+function PlanExerciseDetails({ userId, exerciseId }: { userId?: string; exerciseId: string }) {
   const { dir, locale, ed } = useExerciseDetailTranslation();
   const [raw, setRaw] = useState<RawDetail | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed" | "not_found">("loading");
+  const [revision, setRevision] = useState(0);
   useEffect(() => {
-    if (!user?.id) return;
+    if (!userId) { setState("failed"); return; }
     let active = true;
+    setRaw(null);
     setState("loading");
-    void getUserWorkoutPlanExerciseDetail(user.id, params.exerciseId).then((value) => {
+    void getUserWorkoutPlanExerciseDetail(userId, exerciseId).then((value) => {
       if (!active) return;
       if (!value) setState("not_found"); else { setRaw(value); setState("ready"); }
     }).catch(() => active && setState("failed"));
     return () => { active = false; };
-  }, [params.exerciseId, user?.id]);
+  }, [exerciseId, revision, userId]);
   const detail = useMemo(() => raw ? planExerciseDetailModel(raw, locale) : null, [locale, raw]);
 
-  if (!detail) {
+  if (state !== "ready" || !detail) {
     if (state === "loading") return <PlanProfileSkeleton label={ed("loading")} />;
-    return <TrainPageContainer data-ios-plan-exercise-state={state} className="max-w-[1040px] py-4" dir={dir}><div className="mx-auto max-w-lg py-20 text-center"><h1 className="text-2xl font-semibold">{state === "not_found" ? ed("notFound") : ed("coreFailed")}</h1><p className="mt-3 text-muted-foreground">{ed("notFoundDescription")}</p><Button asChild variant="outline" className="mt-6"><Link href="/my-workout/plans">{ed("backPlan")}</Link></Button></div></TrainPageContainer>;
+    return <TrainPageContainer data-ios-plan-exercise-state={state} className="max-w-[1040px] py-4" dir={dir}><div className="mx-auto max-w-lg py-20 text-center"><h1 className="text-2xl font-semibold">{state === "not_found" ? ed("notFound") : ed("coreFailed")}</h1>{state === "not_found" ? <p className="mt-3 text-muted-foreground">{ed("notFoundDescription")}</p> : null}{state === "failed" ? <Button className="mt-6 min-h-11" onClick={() => setRevision(value => value + 1)}>{ed("retry")}</Button> : null}<Button asChild variant="outline" className="mt-6"><Link href="/my-workout/plans">{ed("backPlan")}</Link></Button></div></TrainPageContainer>;
   }
 
   const stableIdentity = detail.performanceIdentity?.canonical ?? null;

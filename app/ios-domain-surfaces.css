@@ -1744,6 +1744,28 @@
   html[data-plaivra-presentation="ios"] [data-ios-catalog-intro],
   html[data-plaivra-presentation="ios"] [data-ios-catalog-candidate] { padding: 16px; min-width: 0; border-radius: var(--ios-card-radius); box-shadow: none; }
   html[data-plaivra-presentation="ios"] [data-ios-catalog-intro] button { min-height: 44px; }
+  /* Admin controls and password recovery adapt without changing authorization. */
+  html[data-plaivra-presentation="ios"] [data-ios-admin-users-ready] {
+    --ios-form-font-size: max(16px, 1rem);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-admin-users-ready] :is(input, textarea, [role="combobox"], button) {
+    min-width: 44px;
+    min-height: 44px;
+    height: auto;
+    max-width: 100%;
+    white-space: normal;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-auth-flow="password-reset"] input {
+    padding-inline-end: 60px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-auth-flow="password-reset"] .relative > button {
+    width: 52px;
+    height: 100%;
+    min-height: 44px;
+    padding: 0;
+  }
   /* Coaching and Meal Plan share the same adaptive context editor. */
   html[data-plaivra-presentation="ios"] :is([data-ios-coaching-fitness], [data-ios-food-preferences-form]) {
     --ios-form-font-size: max(16px, 1rem);
@@ -1762,6 +1784,23 @@
     min-width: 0;
     min-height: 44px;
     height: auto;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-coaching-fitness], [data-ios-food-preferences-form]) [data-ios-context-section] > div.grid {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-coaching-fitness], [data-ios-food-preferences-form]) [data-ios-context-section] > div.grid > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-coaching-fitness], [data-ios-food-preferences-form]) :is(input,textarea) {
+    min-width: 44px;
+    max-width: 100%;
+    font-size: max(16px, 1rem);
+  }
+  html[data-plaivra-presentation="ios"] :is([data-ios-coaching-fitness], [data-ios-food-preferences-form]) [data-ios-tag-input] {
+    min-width: 0;
+    max-width: 100%;
   }
   html[data-plaivra-presentation="ios"] :is([data-ios-coaching-fitness], [data-ios-food-preferences-form]) textarea {
     min-height: 96px;
