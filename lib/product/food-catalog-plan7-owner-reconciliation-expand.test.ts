@@ -114,9 +114,9 @@ describe("Plan 7 Tasks 13-14 owner reconciliation and expand authority", () => {
         productionVersion: "20261008224322",
         productionName: "food_catalog_plan7_retirement_contract",
       }));
-    expect(ledger.pendingCount).toBe(0);
-    expect(ledger.unresolvedCount).toBe(0);
-    expect(ledger.entries.filter((entry: { state: string }) => entry.state === "pending")).toHaveLength(0);
+    expect(ledger.pendingCount).toBe(1);
+    expect(ledger.unresolvedCount).toBe(1);
+    expect(ledger.entries.filter((entry: { state: string }) => entry.state === "pending").map((entry: { localFile: string }) => entry.localFile)).toEqual(["20261214130000_mcp_food_catalog_lock_volatility.sql"]);
   });
 
   it("ships a read-only owner reconciliation report with the required aggregate surface", () => {
