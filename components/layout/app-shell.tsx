@@ -33,6 +33,7 @@ import type { TranslationKey } from "@/lib/i18n/types";
 import { useUserSettings } from "@/lib/settings/user-settings-context";
 import { ActiveWorkoutIndicator } from "@/components/workouts/active-workout-indicator";
 import { IosMobileHeaderActions, MobileFloatingNav } from "@/components/layout/mobile-floating-nav";
+import { cancelMobileRouteNavigation, reportMobileRouteCommit } from "@/lib/observability/performance-metric";
 import { NavigationPendingHint } from "@/components/layout/navigation-feedback";
 import { getTrainNavigationTarget } from "@/lib/navigation/mobile-nav";
 import { rememberPreviousActiveWorkoutRoute } from "@/lib/active-workout";
@@ -148,6 +149,25 @@ export function AppShell({ children }: { children: ReactNode }) {
       window.removeEventListener("offline", update);
     };
   }, []);
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== "visible") cancelMobileRouteNavigation();
+    };
+    window.addEventListener("popstate", cancelMobileRouteNavigation);
+    window.addEventListener("pagehide", cancelMobileRouteNavigation);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      cancelMobileRouteNavigation();
+      window.removeEventListener("popstate", cancelMobileRouteNavigation);
+      window.removeEventListener("pagehide", cancelMobileRouteNavigation);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [user?.id]);
+
+  useEffect(() => {
+    reportMobileRouteCommit(pathname);
+  }, [pathname]);
 
   useEffect(() => {
     if (!user?.id || pathname.startsWith("/workouts/session")) return;

@@ -60,6 +60,16 @@ describe("performance metric envelope", () => {
     expect(result.ok).toBe(true);
   });
 
+  it("accepts only fixed mobile route commit destinations and bounded duration", () => {
+    const payload = { ...validPayload(), metric: "MOBILE_ROUTE_COMMIT", value: 95, delta: 95, rating: "unrated", route: "/calories" };
+    expect(validatePerformanceMetricPayload(payload).ok).toBe(true);
+    for (const route of ["/calories?date=private", "/workouts/private-name", "/dashboard#private", "https://example.com/progress"]) {
+      expect(validatePerformanceMetricPayload({ ...payload, route }).ok).toBe(false);
+    }
+    expect(validatePerformanceMetricPayload({ ...payload, value: 15001, delta: 15001 }).ok).toBe(false);
+    expect(validatePerformanceMetricPayload({ ...payload, delta: 20 }).ok).toBe(false);
+  });
+
   it("rejects unsupported fields, metric names, and unbounded numeric values", () => {
     expect(validatePerformanceMetricPayload({ ...validPayload(), userId: "private" })).toEqual({
       ok: false,
