@@ -93,7 +93,11 @@ test("Cooking completion QA restores a completed session and asserts all approve
   const source = await readFile(new URL("./run-nutrition-v1-qa.mjs", import.meta.url), "utf8");
   assert.match(source, /const complete = item\.cookingState === "complete"/);
   assert.match(source, /status:\s*complete\s*\?\s*"completed"\s*:\s*"active"/);
-  assert.match(source, /completedAt:\s*complete\s*\?\s*"[^"]+"\s*:\s*null/);
+  const { cookingFixture } = await import("./run-nutrition-v1-qa.mjs");
+  const completed = cookingFixture({ cookingState: "complete" }, Date.parse("2027-01-01T12:00:00Z"));
+  assert.equal(completed.status, "completed");
+  assert.ok(completed.completedAt);
+  assert.equal(completed.currentActionKey, null);
   for (const marker of ["Cooking complete", "Add to Diary", "Add to Meal Plan", "Save as Meal", "Close"]) {
     assert.equal(source.includes(marker), true, marker);
   }
@@ -185,4 +189,71 @@ test("canonical rendered QA invokes the bounded Nutrition V1 suite", async () =>
   const source = await readFile(new URL("./run-rendered-qa.mjs", import.meta.url), "utf8");
   assert.match(source, /run-nutrition-v1-qa\.mjs/);
   assert.match(source, /nutrition-v1/);
+});
+
+
+test("Shopping state evidence is tied to each visible named select, not browser-dependent body text", async () => {
+  const { localizedAssertions } = await import("./run-nutrition-v1-qa.mjs");
+  const scenario = { name: "shopping-list-three-states", language: "en" };
+  const labels = ["Needed", "Purchased", "Don't need"];
+  const controls = ["Chicken breast", "Sparkling water", "Napkins"].map((name, index) => ({
+    name: "Shopping state for " + name,
+    section: index === 0 ? "derived-shopping" : "manual-shopping",
+    value: labels[index],
+    selectedLabel: labels[index],
+    disabled: false,
+    options: labels.map(value => ({ value, label: value, disabled: false }))
+  }));
+  const metrics = { bodyText: "Shopping List", shoppingStateControls: controls };
+  // WebKit omits native option text from body.innerText.
+  assert.deepEqual(localizedAssertions(scenario, metrics), []);
+  const withAllOptionText = { ...metrics, bodyText: labels.join(" ") };
+  assert.deepEqual(localizedAssertions(scenario, withAllOptionText), []);
+  for (const invalid of [
+    controls.slice(0, 2),
+    controls.map((control, index) => index === 1 ? { ...control, value: "Needed", selectedLabel: "Needed" } : control),
+    controls.map((control, index) => index === 1 ? { ...control, options: control.options.slice(0, 2) } : control),
+    controls.map((control, index) => index === 0 ? { ...control, section: "manual-shopping" } : control),
+    controls.map((control, index) => index === 0 ? { ...control, disabled: true } : control),
+    [...controls, controls[0]],
+    []
+  ]) {
+    assert.ok(localizedAssertions(scenario, { ...withAllOptionText, shoppingStateControls: invalid }).length > 0,
+      "complete body text must not hide missing, incorrect, duplicate or disabled shopping state controls");
+  }
+});
+
+
+test("Cooking QA fixtures keep running, paused and finished timers distinct on any execution date", async () => {
+  const { cookingFixture } = await import("./run-nutrition-v1-qa.mjs");
+  for (const date of ["2026-08-26T06:00:00Z", "2026-12-14T01:00:00Z", "2027-01-01T12:00:00Z"]) {
+    const now = Date.parse(date);
+    for (const state of ["normal", "attention", "parallel", "resume", "complete"]) {
+      const fixture = cookingFixture({ cookingState: state }, now);
+      assert.ok(Date.parse(fixture.startedAt) < now, `${state}: session already started`);
+      assert.ok(Date.parse(fixture.lastActiveAt) <= now, `${state}: last activity is not in the future`);
+      for (const timer of fixture.timers) {
+        assert.equal(Date.parse(timer.targetAt) - Date.parse(timer.startedAt), timer.durationSeconds * 1000);
+        if (timer.status === "running") assert.ok(Date.parse(timer.targetAt) > now, `${state}: running timer must not expire`);
+        if (timer.status === "completed") assert.ok(Date.parse(timer.completedAt) <= now, `${state}: completed timer must be in the past`);
+        if (timer.status === "paused") assert.equal(Date.parse(timer.targetAt) - Date.parse(timer.pausedAt), timer.pausedRemainingSeconds * 1000);
+      }
+      assert.deepEqual(fixture.timers.map(timer => timer.status), state === "parallel" ? ["running", "paused"] : [state === "attention" || state === "complete" ? "completed" : "running"]);
+    }
+  }
+});
+
+test("Cooking rendered evidence rejects expired normal timers and missing parallel timers", async () => {
+  const { localizedAssertions } = await import("./run-nutrition-v1-qa.mjs");
+  const normal = { name: "recipes-mobile-cooking-normal", cookingState: "normal", language: "en" };
+  const parallel = { ...normal, name: "recipes-mobile-cooking-parallel-timers", cookingState: "parallel" };
+  const attention = { ...normal, name: "recipes-mobile-cooking-attention", cookingState: "attention" };
+  const running = { cookingAttentionText: "No timer needs attention.", cookingTimerControls: ["Pause Rest"] };
+  const expired = { cookingAttentionText: "Rest timer finished", cookingTimerControls: [] };
+  assert.deepEqual(localizedAssertions(normal, running), []);
+  assert.ok(localizedAssertions(normal, expired).length > 0);
+  assert.ok(localizedAssertions(parallel, running).length > 0);
+  assert.deepEqual(localizedAssertions(parallel, { ...running, cookingTimerControls: ["Pause Sauce", "Resume Rest"] }), []);
+  assert.deepEqual(localizedAssertions(attention, expired), []);
+  assert.ok(localizedAssertions(attention, running).length > 0);
 });

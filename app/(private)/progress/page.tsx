@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { Camera, Edit3, ImageIcon, Trash2, Upload } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import Link from "next/link";
+import { Camera, ChevronRight, Edit3, ImageIcon, Trash2, Trophy, Upload } from "lucide-react";
 import { PageHeading } from "@/components/layout/page-heading";
 import { CardGridSkeleton, ErrorState } from "@/components/ui/state-views";
 import { ProgressEntryModal } from "@/components/progress/progress-entry-modal";
@@ -243,6 +244,7 @@ export default function ProgressPage() {
     setEntryActionError(null);
     setRecentlyUpdatedEntryId("");
     setEditingEntry(entry);
+    setActiveTab("history");
     setEditDraft({
       entryDate: entry.entry_date,
       bodyWeightKg: stringifyNullable(entry.body_weight_kg),
@@ -359,7 +361,7 @@ export default function ProgressPage() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="w-full justify-start overflow-x-auto sm:w-auto">
+        <TabsList data-ios-progress-tabs className="w-full justify-start overflow-x-auto sm:w-auto">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="measurements">Measurements</TabsTrigger>
           {!settings.hideProgressPhotos ? <TabsTrigger value="photos">Photos</TabsTrigger> : null}
@@ -417,8 +419,8 @@ export default function ProgressPage() {
                 <p className={`mt-2 text-xs ${goalSaveStatus === "failed" ? "text-destructive" : goalSaveStatus === "local" ? "text-warning" : "text-muted-foreground"}`}>
                   {goalStatusMessage}
                 </p>
-                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                  <Input id="goal-weight" type="number" className="h-12" value={goalWeight} onChange={(event) => setGoalWeight(event.target.value)} placeholder="Goal kg" disabled={goalSaveStatus === "saving"} />
+                <div data-ios-progress-goal-form className="mt-3 flex flex-col gap-2 sm:flex-row">
+                  <Input id="goal-weight" aria-label="Goal weight (kg)" type="number" className="h-12" value={goalWeight} onChange={(event) => setGoalWeight(event.target.value)} placeholder="Goal kg" disabled={goalSaveStatus === "saving"} />
                   <Button className="h-12 sm:min-w-28" onClick={saveGoalWeight} disabled={goalSaveStatus === "saving"}>
                     {goalSaveStatus === "saving" ? "Saving" : "Save"}
                   </Button>
@@ -430,8 +432,8 @@ export default function ProgressPage() {
                 <p className={`mt-1 text-xs ${goalSaveStatus === "failed" ? "text-destructive" : goalSaveStatus === "local" ? "text-warning" : "text-muted-foreground"}`}>
                   {goalStatusMessage}
                 </p>
-                <div className="mt-2 flex gap-2">
-                  <Input type="number" className="h-12" value={goalWeight} onChange={(event) => setGoalWeight(event.target.value)} placeholder="Goal kg" disabled={goalSaveStatus === "saving"} />
+                <div data-ios-progress-goal-form className="mt-2 flex gap-2">
+                  <Input type="number" aria-label="Goal weight (kg)" className="h-12" value={goalWeight} onChange={(event) => setGoalWeight(event.target.value)} placeholder="Goal kg" disabled={goalSaveStatus === "saving"} />
                   <Button className="h-12" onClick={saveGoalWeight} disabled={goalSaveStatus === "saving"}>{goalSaveStatus === "saving" ? "Saving" : "Save"}</Button>
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground">Goal weight synced to profile when possible. If sync fails, Plaivra keeps a local fallback on this device.</p>
@@ -448,6 +450,12 @@ export default function ProgressPage() {
               ) : null}
             </div>
           </div>
+
+          <Link data-ios-progress-records href="/personal-records" className="hidden min-h-14 items-center gap-3 rounded-2xl border bg-card p-3 focus-visible:ring-2 focus-visible:ring-ring">
+            <Trophy aria-hidden="true" className="h-5 w-5 shrink-0 text-primary" />
+            <span className="min-w-0 flex-1"><span className="block font-semibold">Personal records</span><span className="block text-sm text-muted-foreground">Performance milestones</span></span>
+            <ChevronRight aria-hidden="true" className="h-5 w-5 shrink-0 text-muted-foreground rtl:rotate-180" />
+          </Link>
 
           {/* Quick stats row */}
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -611,6 +619,7 @@ export default function ProgressPage() {
 function ProgressPhotoManager({ userId, photos, setPhotos, photosUnavailable }: { userId: string | null; photos: ProgressPhoto[]; setPhotos: Dispatch<SetStateAction<ProgressPhoto[]>>; photosUnavailable?: boolean }) {
   const { toast } = useToast();
   const today = useTodayDate();
+  const photoFormId = useId();
   const [photoType, setPhotoType] = useState<ProgressPhotoType>("front");
   const [photoDate, setPhotoDate] = useState(today);
   const [file, setFile] = useState<File | null>(null);
@@ -687,7 +696,7 @@ function ProgressPhotoManager({ userId, photos, setPhotos, photosUnavailable }: 
   }
 
   return (
-    <div className="space-y-4">
+    <div data-ios-progress-photos className="space-y-4">
       {dialog}
       <Card>
         <CardHeader className="p-4 pb-0">
@@ -701,29 +710,29 @@ function ProgressPhotoManager({ userId, photos, setPhotos, photosUnavailable }: 
             Progress photos are private and only visible to you. Plaivra stores the uploaded photo and its reviewed date/type, not an AI interpretation.
           </div>
           {deleteError ? <p className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{deleteError}</p> : null}
-          <div className="grid gap-3 sm:grid-cols-[1fr_140px_130px_auto]">
+          <div data-ios-progress-photo-form className="grid gap-3 sm:grid-cols-[1fr_140px_130px_auto]">
             <div className="space-y-1.5">
-              <Label className="text-sm">Photo file</Label>
-              <Input type="file" accept="image/jpeg,image/png,image/webp" className="h-12" onChange={(event) => chooseFile(event.target.files?.[0] ?? null)} />
+              <Label htmlFor={`${photoFormId}-file`} className="text-sm">Photo file</Label>
+              <Input id={`${photoFormId}-file`} type="file" accept="image/jpeg,image/png,image/webp" className="h-12" onChange={(event) => chooseFile(event.target.files?.[0] ?? null)} />
               {file ? <p className="text-xs text-muted-foreground">Selected: {file.name}</p> : null}
               {uploadError ? <p className="text-xs text-destructive">{uploadError}</p> : null}
             </div>
             <div className="space-y-1.5">
-              <Label className="text-sm">Type</Label>
-              <select value={photoType} onChange={(event) => setPhotoType(event.target.value as ProgressPhotoType)} className="h-12 w-full rounded-[14px] border bg-card px-3 text-sm">
+              <Label htmlFor={`${photoFormId}-type`} className="text-sm">Type</Label>
+              <select id={`${photoFormId}-type`} value={photoType} onChange={(event) => setPhotoType(event.target.value as ProgressPhotoType)} className="h-12 w-full rounded-[14px] border bg-card px-3 text-sm">
                 {photoTypes.map((type) => <option key={type} value={type}>{type}</option>)}
               </select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-sm">Date</Label>
-              <Input type="date" className="h-12" value={photoDate} onChange={(event) => setPhotoDate(event.target.value)} />
+              <Label htmlFor={`${photoFormId}-date`} className="text-sm">Date</Label>
+              <Input id={`${photoFormId}-date`} type="date" className="h-12" value={photoDate} onChange={(event) => setPhotoDate(event.target.value)} />
             </div>
             <Button className="self-end h-12" onClick={upload} disabled={isUploading || Boolean(uploadError)}>
               <Upload className="h-4 w-4" />
               {isUploading ? "Uploading" : "Upload"}
             </Button>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div data-ios-progress-photo-grid className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {photos.map((photo) => <PhotoCard key={photo.id} photo={photo} onDelete={remove} isDeleting={deletingPhotoId === photo.id} />)}
             {!photos.length && !photosUnavailable ? <p className="col-span-full text-sm text-muted-foreground">No progress photos uploaded yet.</p> : null}
           </div>
@@ -742,13 +751,13 @@ function ProgressPhotoManager({ userId, photos, setPhotos, photosUnavailable }: 
             <PhotoSelect label="Before" value={beforeId} photos={photos} onChange={setBeforeId} />
             <PhotoSelect label="After" value={afterId} photos={photos} onChange={setAfterId} />
           </div>
-          {beforePhoto && afterPhoto ? (
-            <div className="grid grid-cols-2 gap-3">
+          {beforePhoto && afterPhoto && beforePhoto.id !== afterPhoto.id ? (
+            <div data-ios-progress-comparison className="grid grid-cols-2 gap-3">
               <ComparisonPhoto label="Before" photo={beforePhoto} />
               <ComparisonPhoto label="After" photo={afterPhoto} />
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">Upload at least two photos or choose two dates/photos to compare.</p>
+            <p role="status" className="text-sm text-muted-foreground">{photosUnavailable ? "Photo comparison is unavailable until your photos load." : photos.length < 2 ? "Upload at least two photos to compare." : "Choose two different photos to compare."}</p>
           )}
         </CardContent>
       </Card>
@@ -770,7 +779,8 @@ function PhotoCard({ photo, onDelete, isDeleting }: { photo: ProgressPhoto; onDe
 }
 
 function PhotoSelect({ label, value, photos, onChange }: { label: string; value: string; photos: ProgressPhoto[]; onChange: (value: string) => void }) {
-  return <div className="space-y-1.5"><Label className="text-sm">{label}</Label><select value={value} onChange={(event) => onChange(event.target.value)} className="h-12 w-full rounded-[14px] border bg-card px-3 text-sm"><option value="">Auto-select</option>{photos.map((photo) => <option key={photo.id} value={photo.id}>{photo.taken_on} — {photo.photo_type}</option>)}</select></div>;
+  const id = useId();
+  return <div className="space-y-1.5"><Label htmlFor={id} className="text-sm">{label}</Label><select id={id} value={value} onChange={(event) => onChange(event.target.value)} className="h-12 w-full rounded-[14px] border bg-card px-3 text-sm"><option value="">Auto-select</option>{photos.map((photo) => <option key={photo.id} value={photo.id}>{photo.taken_on} — {photo.photo_type}</option>)}</select></div>;
 }
 
 function ComparisonPhoto({ label, photo }: { label: string; photo: ProgressPhoto }) {
@@ -807,17 +817,19 @@ function EditProgressCard({
   onSave: () => void;
   onCancel: () => void;
 }) {
+  const headingId = useId();
+  useEffect(() => { document.getElementById(headingId)?.focus(); }, [headingId]);
   return (
-    <Card className="mt-4 border-primary/40 bg-primary/5">
+    <Card data-ios-progress-edit className="mt-4 border-primary/40 bg-primary/5">
       <CardHeader className="p-4 pb-0">
-        <CardTitle className="text-sm font-medium">Edit progress entry</CardTitle>
+        <CardTitle id={headingId} tabIndex={-1} className="text-sm font-medium">Edit progress entry</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
         {error ? <p className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive sm:col-span-2 lg:col-span-4">{error}</p> : null}
         <Field label="Date" type="date" value={draft.entryDate} onChange={(value) => setDraft((current) => current ? { ...current, entryDate: value } : current)} />
         <Field label="Body weight kg" value={draft.bodyWeightKg} onChange={(value) => setDraft((current) => current ? { ...current, bodyWeightKg: value } : current)} />
         <Field label="Waist cm" value={draft.waistCm} onChange={(value) => setDraft((current) => current ? { ...current, waistCm: value } : current)} />
-        <Field label="Notes" value={draft.notes} onChange={(value) => setDraft((current) => current ? { ...current, notes: value } : current)} />
+        <Field label="Notes" type="text" value={draft.notes} onChange={(value) => setDraft((current) => current ? { ...current, notes: value } : current)} />
         {editableMeasurementFields.map(([key, label]) => <Field key={String(key)} label={label} value={draft.measurements[String(key)] ?? ""} onChange={(value) => setDraft((current) => current ? { ...current, measurements: { ...current.measurements, [String(key)]: value } } : current)} />)}
         <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row lg:col-span-4">
           <Button className="h-12" onClick={onSave} disabled={isSaving}>{isSaving ? "Saving" : "Save changes"}</Button>
@@ -829,7 +841,8 @@ function EditProgressCard({
 }
 
 function Field({ label, value, onChange, type = "number" }: { label: string; value: string; onChange: (value: string) => void; type?: string }) {
-  return <div className="space-y-1.5"><Label className="text-sm">{label}</Label><Input type={type} min={type === "number" ? "0" : undefined} step={type === "number" ? "0.1" : undefined} value={value} onChange={(event) => onChange(event.target.value)} className="h-12" /></div>;
+  const id = useId();
+  return <div className="space-y-1.5"><Label htmlFor={id} className="text-sm">{label}</Label><Input id={id} type={type} min={type === "number" ? "0" : undefined} step={type === "number" ? "0.1" : undefined} value={value} onChange={(event) => onChange(event.target.value)} className="h-12" /></div>;
 }
 
 function TrendCard({ trend }: { trend: MeasurementTrend }) {

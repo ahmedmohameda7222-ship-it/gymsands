@@ -53,6 +53,7 @@ export const NUTRITION_V1_QA_SCENARIOS = Object.freeze([
   scenario("meal-plan-tablet", "/my-meal-plan", "768x1024"),
   scenario("meal-plan-rtl-large-text", "/my-meal-plan", "430x932", { direction: "rtl", language: "ar", largeText: true }),
   scenario("shopping-list-three-states", "/my-meal-plan/shopping", "390x844"),
+  scenario("shopping-list-three-states-ios", `/my-meal-plan/shopping?week=${MEAL_PLAN_QA_WEEK_START}&date=${MEAL_PLAN_QA_WEEK_START}`, "390x844", { ios: true }),
   scenario("meal-plan-skip-review-remove", "/my-meal-plan", "390x844"),
   scenario("meal-plan-chatgpt-review-stale", "/my-meal-plan", "1024x768"),
   scenario("meal-plan-offline-conflict-partial-estimated", `/my-meal-plan?date=2026-08-26&week=${MEAL_PLAN_QA_WEEK_START}`, "430x932", { offline: true }),
@@ -82,6 +83,7 @@ export const NUTRITION_V1_QA_SCENARIOS = Object.freeze([
 
   scenario("recipes-mobile-home-populated", "/my-recipes"),
   scenario("recipes-mobile-home-empty", "/my-recipes"),
+  scenario("recipes-mobile-load-recovery", "/my-recipes", "390x844", { ios: true, interaction: "recipe-load-recovery" }),
   scenario("recipes-mobile-all-search", "/my-recipes", "390x844", { interaction: "recipe-search" }),
   scenario("recipes-mobile-active-filters", "/my-recipes", "430x932", { interaction: "recipe-filters" }),
   scenario("recipes-mobile-no-results", "/my-recipes", "390x844", { interaction: "recipe-no-results" }),
@@ -103,6 +105,9 @@ export const NUTRITION_V1_QA_SCENARIOS = Object.freeze([
   scenario("recipes-rtl-cooking-mobile", `/my-recipes/${RECIPE_ID}/cook`, "390x844", { direction: "rtl", language: "ar", cookingState: "normal", interaction: "resume-cooking" }),
   scenario("recipes-large-text-cooking", `/my-recipes/${RECIPE_ID}/cook`, "430x932", { largeText: true, cookingState: "normal", interaction: "resume-cooking" }),
   scenario("recipes-long-name-action", `/my-recipes/${RECIPE_ID}`, "390x844"),
+  scenario("recipes-long-name-action-ios", `/my-recipes/${RECIPE_ID}`, "390x844", { ios: true, largeText: true, interaction: "ios-recipe-detail-adaptive" }),
+  scenario("recipes-ios-editor-adaptive", `/my-recipes/${RECIPE_ID}/edit`, "390x844", { ios: true, largeText: true, interaction: "ios-recipe-editor-adaptive" }),
+  scenario("recipes-ios-cooking-adaptive", `/my-recipes/${RECIPE_ID}/cook`, "390x844", { ios: true, largeText: true, cookingState: "normal", interaction: "ios-recipe-cooking-adaptive" }),
   scenario("recipes-recently-deleted", "/my-recipes", "1024x768"),
 ]);
 
@@ -189,20 +194,20 @@ function mealPlanOfflineQueueFixture(item) {
 
 function mealPlanFixture(item, date = "2026-08-26") {
   const occurrence = { id: "33333333-3333-4333-8333-333333333333", week_id: "44444444-4444-4444-8444-444444444444", user_id: MOCK_AUTH_USER_ID, plan_date: date, meal_slot_key: "Lunch", position: 0, source_type: "food", source_id: "11111111-1111-4111-8111-111111111111", source_version_id: null, resolved_quantity: 1, resolved_serving_label: "1 bowl", frozen_name: item.language === "ar" ? "وعاء أرز بالدجاج" : "Chicken rice bowl", frozen_snapshot: { nutrition: { calories: 540, protein_g: 48, carbs_g: 63, fat_g: 12 }, shoppingIngredients: [{ foodId: "55555555-5555-4555-8555-555555555555", name: item.language === "ar" ? "صدر دجاج" : "Chicken breast", quantity: 400, unit: "g", qualifier: null }] }, status: item.name.includes("skip") ? "skipped" : "planned", completed_at: null, actual_log_group_id: null };
-  const weekOverride = item.name === "shopping-list-three-states" ? { shopping: { states: {}, derivedEdits: {}, manualItems: [{ id: "shopping-purchased", name: "Sparkling water", quantity: 2, unit: "bottles", state: "Purchased", notes: "" }, { id: "shopping-dont-need", name: "Napkins", quantity: 1, unit: "pack", state: "Don't need", notes: "Already at home" }] } } : {};
+  const weekOverride = item.name.startsWith("shopping-list-three-states") ? { shopping: { states: {}, derivedEdits: {}, manualItems: [{ id: "shopping-purchased", name: "Sparkling water", quantity: 2, unit: "bottles", state: "Purchased", notes: "" }, { id: "shopping-dont-need", name: "Napkins", quantity: 1, unit: "pack", state: "Don't need", notes: "Already at home" }] } } : {};
   return { week: { id: occurrence.week_id, user_id: occurrence.user_id, week_start_date: MEAL_PLAN_QA_WEEK_START, revision: 3, week_override_json: weekOverride }, occurrences: mealPlanOfflineEvidenceOccurrences(item, occurrence), target: { available: true, effective_from: MEAL_PLAN_QA_WEEK_START, effective_to: null, values: { calories: 2200, protein_g: 160, carbs_g: 240, fat_g: 70, water_ml: 2500 }, source: "rendered_qa_fixture", source_evidence: { authority: "rendered_qa" }, reason: "effective_target" }, pendingChangeRequests: item.name.includes("chatgpt") ? [{ id: "66666666-6666-4666-8666-666666666666", base_revision: 2, proposal_json: { summary: "Move lunch later" }, state: item.name.includes("stale") ? "stale" : "pending" }] : [], shoppingNeeds: [{ foodId: "55555555-5555-4555-8555-555555555555", name: item.language === "ar" ? "صدر دجاج" : "Chicken breast", quantity: 400, unit: "g", qualifier: null, sourceOccurrenceIds: [occurrence.id] }] };
 }
 
 function recipeRows(item) {
   if (item.name === "recipes-mobile-home-empty") return [];
   return [
-    { recipeId: RECIPE_ID, latestVersionId: RECIPE_VERSION_ID, name: item.language === "ar" ? "وعاء دجاج Chicken bowl" : item.name === "recipes-long-name-action" ? "Roasted Mediterranean Vegetable and Lemon Herb Chicken Grain Bowl with Toasted Seeds" : "Chicken bowl", status: "published", favorite: true, totalTimeMinutes: 35, cuisine: "Mediterranean", lastUsedAt: "2026-08-26T06:30:00.000Z", nutritionPerServing: { calories: 540, protein_g: 48, carbs_g: 63, fat_g: 12 } },
+    { recipeId: RECIPE_ID, latestVersionId: RECIPE_VERSION_ID, name: item.language === "ar" ? "وعاء دجاج Chicken bowl" : item.name.startsWith("recipes-long-name-action") ? "Roasted Mediterranean Vegetable and Lemon Herb Chicken Grain Bowl with Toasted Seeds" : "Chicken bowl", status: "published", favorite: true, totalTimeMinutes: 35, cuisine: "Mediterranean", lastUsedAt: "2026-08-26T06:30:00.000Z", nutritionPerServing: { calories: 540, protein_g: 48, carbs_g: 63, fat_g: 12 } },
     { recipeId: "77777777-7777-4777-8777-777777777777", latestVersionId: null, name: "Working Draft soup", status: "draft", favorite: false, totalTimeMinutes: null, cuisine: null, lastUsedAt: null, nutritionPerServing: null },
   ];
 }
 
 function recipeDetail(item) {
-  const long = item.name === "recipes-long-name-action";
+  const long = item.name.startsWith("recipes-long-name-action");
   const name = item.language === "ar" ? "وعاء دجاج Chicken bowl" : long ? "Roasted Mediterranean Vegetable and Lemon Herb Chicken Grain Bowl with Toasted Seeds" : "Chicken bowl";
   return {
     root: { id: RECIPE_ID, name, is_favorite: true, cover_path: null },
@@ -217,44 +222,25 @@ function recipeDetail(item) {
   };
 }
 
-function cookingFixture(item) {
-  const now = "2026-08-26T06:00:00.000Z";
+export function cookingFixture(item, nowMs = Date.now()) {
+  const at = seconds => new Date(nowMs + seconds * 1000).toISOString();
+  const now = at(-900);
   const complete = item.cookingState === "complete";
   const timerStatus = item.cookingState === "attention" || complete ? "completed" : "running";
   const timers = item.cookingState === "parallel" ? [
-    { id: "a1a1a1a1-a1a1-41a1-81a1-a1a1a1a1a1a1", actionId: ACTION_TWO_ID, actionStateId: "34343434-3434-4434-8434-343434343434", name: "Sauce", durationSeconds: 3600, status: "running", startedAt: now, targetAt: "2026-08-26T23:00:00.000Z", pausedAt: null, pausedRemainingSeconds: null, completedAt: null, cancelledAt: null },
-    { id: "b2b2b2b2-b2b2-42b2-82b2-b2b2b2b2b2b2", actionId: ACTION_TWO_ID, actionStateId: "34343434-3434-4434-8434-343434343434", name: "Rest", durationSeconds: 900, status: "paused", startedAt: now, targetAt: "2026-08-26T23:10:00.000Z", pausedAt: "2026-08-26T06:05:00.000Z", pausedRemainingSeconds: 600, completedAt: null, cancelledAt: null },
-  ] : [{ id: "a1a1a1a1-a1a1-41a1-81a1-a1a1a1a1a1a1", actionId: ACTION_TWO_ID, actionStateId: "34343434-3434-4434-8434-343434343434", name: "Rest", durationSeconds: 600, status: timerStatus, startedAt: now, targetAt: timerStatus === "completed" ? "2026-08-26T06:05:00.000Z" : "2026-08-26T23:00:00.000Z", pausedAt: null, pausedRemainingSeconds: null, completedAt: timerStatus === "completed" ? "2026-08-26T06:05:00.000Z" : null, cancelledAt: null }];
-  return { schemaVersion: 1, sessionId: COOKING_SESSION_ID, recipeId: RECIPE_ID, recipeVersionId: RECIPE_VERSION_ID, frozenRecipeSnapshot: { schemaVersion: 1, recipe: { id: RECIPE_VERSION_ID, recipe_id: RECIPE_ID, version_number: 4, name: item.language === "ar" ? "وعاء دجاج Chicken bowl" : "Chicken bowl", servings: 4 }, ingredients: [{ id: "ingredient-one", name: "Chicken breast", quantity: 400, unit: "g" }], actions: [{ id: ACTION_ONE_ID, position: 0, instruction: "Prepare the confirmed ingredients.", dependency_action_ids: [] }, { id: ACTION_TWO_ID, position: 1, instruction: "Cook the chicken and rest before slicing.", dependency_action_ids: [ACTION_ONE_ID], can_run_in_background: true, doneness_or_result_cue: "User-confirmed doneness cue" }], equipment: [{ id: "equipment-one", name: "Pan", quantity: 1 }] }, servingScale: 1, status: complete ? "completed" : "active", stateRevision: 4, currentActionKey: complete ? null : ACTION_TWO_ID, actionStates: [{ id: "12121212-1212-4212-8212-121212121212", actionKey: ACTION_ONE_ID, state: "completed", stateRevision: 2, activatedAt: now, completedAt: "2026-08-26T06:02:00.000Z", deferredAt: null, skippedAt: null }, { id: "34343434-3434-4434-8434-343434343434", actionKey: ACTION_TWO_ID, state: complete ? "completed" : "active", stateRevision: 4, activatedAt: "2026-08-26T06:03:00.000Z", completedAt: complete ? "2026-08-26T06:10:00.000Z" : null, deferredAt: null, skippedAt: null }], timers, pendingMutations: item.offline ? [{ operationId: "qa-pending-1", type: "action_state", payload: { actionKey: ACTION_TWO_ID, state: "active" }, createdAt: "2026-08-26T06:03:00.000Z" }] : [], startedAt: now, lastActiveAt: "2026-08-26T06:10:00.000Z", completedAt: complete ? "2026-08-26T06:10:00.000Z" : null, endedAt: null };
+    { id: "a1a1a1a1-a1a1-41a1-81a1-a1a1a1a1a1a1", actionId: ACTION_TWO_ID, actionStateId: "34343434-3434-4434-8434-343434343434", name: "Sauce", durationSeconds: 3600, status: "running", startedAt: at(-120), targetAt: at(3480), pausedAt: null, pausedRemainingSeconds: null, completedAt: null, cancelledAt: null },
+    { id: "b2b2b2b2-b2b2-42b2-82b2-b2b2b2b2b2b2", actionId: ACTION_TWO_ID, actionStateId: "34343434-3434-4434-8434-343434343434", name: "Rest", durationSeconds: 900, status: "paused", startedAt: at(-420), targetAt: at(480), pausedAt: at(-120), pausedRemainingSeconds: 600, completedAt: null, cancelledAt: null },
+  ] : [{ id: "a1a1a1a1-a1a1-41a1-81a1-a1a1a1a1a1a1", actionId: ACTION_TWO_ID, actionStateId: "34343434-3434-4434-8434-343434343434", name: "Rest", durationSeconds: 600, status: timerStatus, startedAt: timerStatus === "completed" ? at(-720) : at(-60), targetAt: timerStatus === "completed" ? at(-120) : at(540), pausedAt: null, pausedRemainingSeconds: null, completedAt: timerStatus === "completed" ? at(-120) : null, cancelledAt: null }];
+  return { schemaVersion: 1, sessionId: COOKING_SESSION_ID, recipeId: RECIPE_ID, recipeVersionId: RECIPE_VERSION_ID, frozenRecipeSnapshot: { schemaVersion: 1, recipe: { id: RECIPE_VERSION_ID, recipe_id: RECIPE_ID, version_number: 4, name: item.language === "ar" ? "وعاء دجاج Chicken bowl" : "Chicken bowl", servings: 4 }, ingredients: [{ id: "ingredient-one", name: "Chicken breast", quantity: 400, unit: "g" }], actions: [{ id: ACTION_ONE_ID, position: 0, instruction: "Prepare the confirmed ingredients.", dependency_action_ids: [] }, { id: ACTION_TWO_ID, position: 1, instruction: "Cook the chicken and rest before slicing.", dependency_action_ids: [ACTION_ONE_ID], can_run_in_background: true, doneness_or_result_cue: "User-confirmed doneness cue" }], equipment: [{ id: "equipment-one", name: "Pan", quantity: 1 }] }, servingScale: 1, status: complete ? "completed" : "active", stateRevision: 4, currentActionKey: complete ? null : ACTION_TWO_ID, actionStates: [{ id: "12121212-1212-4212-8212-121212121212", actionKey: ACTION_ONE_ID, state: "completed", stateRevision: 2, activatedAt: now, completedAt: at(-780), deferredAt: null, skippedAt: null }, { id: "34343434-3434-4434-8434-343434343434", actionKey: ACTION_TWO_ID, state: complete ? "completed" : "active", stateRevision: 4, activatedAt: at(-720), completedAt: complete ? at(-60) : null, deferredAt: null, skippedAt: null }], timers, pendingMutations: item.offline ? [{ operationId: "qa-pending-1", type: "action_state", payload: { actionKey: ACTION_TWO_ID, state: "active" }, createdAt: at(-720) }] : [], startedAt: now, lastActiveAt: complete ? at(-60) : at(0), completedAt: complete ? at(-60) : null, endedAt: null };
 }
 
 async function fulfillJson(route, body, status = 200, fixture = "nutrition-v1") {
   await route.fulfill({ status, contentType: "application/json", headers: { "x-plaivra-qa-fixture": fixture }, body: JSON.stringify(body) });
 }
 
-async function createContext(browser, item) {
-  const browserLocale = item.language === "ar" ? "ar-EG" : item.language === "de" ? "de-DE" : "en-GB";
-  const context = await browser.newContext({ viewport: { width: item.viewport.width, height: item.viewport.height }, reducedMotion: "reduce", colorScheme: "light", locale: browserLocale });
-  const mealPlanQueue = mealPlanOfflineQueueFixture(item);
-  await context.addInitScript(({ direction, language, largeText, offline, recipeId, cooking, mealPlanQueue, mockAuthUserId, mealPlanWeekStart }) => {
-    try { localStorage.setItem("plaivra.language.v1", language); } catch { /* origin may not be available yet */ }
-    const applyDocumentPreferences = () => {
-      if (!document.documentElement) return false;
-      document.documentElement.dir = direction;
-      document.documentElement.lang = language;
-      if (largeText) document.documentElement.style.fontSize = "125%";
-      return true;
-    };
-    if (!applyDocumentPreferences()) document.addEventListener("DOMContentLoaded", applyDocumentPreferences, { once: true });
-    if (offline) Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
-    if (mealPlanQueue) {
-      try { localStorage.setItem(`plaivra:nutrition-v1:meal-plan:queue:${mockAuthUserId}:${mealPlanWeekStart}`, JSON.stringify(mealPlanQueue)); } catch { /* origin not available yet */ }
-    }
-    if (cooking) {
-      try { localStorage.setItem(`plaivra:nutrition:cooking:${mockAuthUserId}:${recipeId}:active`, JSON.stringify(cooking)); } catch { /* origin not available yet */ }
-    }
-  }, { direction: item.direction, language: item.language, largeText: item.largeText, offline: item.offline, recipeId: RECIPE_ID, cooking: item.route.includes("/cook") ? cookingFixture(item) : null, mealPlanQueue, mockAuthUserId: MOCK_AUTH_USER_ID, mealPlanWeekStart: MEAL_PLAN_QA_WEEK_START });
-
+// Reuse the canonical nutrition API fixtures for cross-domain browser QA.
+export async function installNutritionV1ApiFixtures(context, item) {
+  let recipeRecoveryAttempts = 0;
   await context.route("**/api/billing/entitlements", (route) => fulfillJson(route, { entitlements: [] }, 200, "empty-entitlements-v1"));
   await context.route("**/api/food/open-food-facts**", async (route) => {
     if (item.name === "food-library-mobile-barcode-fallback") {
@@ -311,11 +297,19 @@ async function createContext(browser, item) {
       await fulfillJson(route, { ok: true, revision: 4 }, 200, `nutrition-${item.name}`);
       return;
     }
+    if (pathname === "/api/nutrition/v1/saved-meals" && method === "GET") {
+      await fulfillJson(route, { savedMeals: [] }, 200, `nutrition-${item.name}`);
+      return;
+    }
     if (pathname === "/api/nutrition/v1/recipes" && method === "GET" && url.searchParams.get("deleted") === "true") {
       await fulfillJson(route, { recipes: [{ id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", name: item.language === "ar" ? "شوربة عدس" : "Deleted lentil soup", cover_path: null, deleted_at: "2026-08-20T08:00:00.000Z", purge_after: "2026-09-19T08:00:00.000Z" }] }, 200, `nutrition-${item.name}`);
       return;
     }
     if (pathname === "/api/nutrition/v1/recipes" && method === "GET") {
+      if (item.name === "recipes-mobile-load-recovery" && url.searchParams.get("q") === "Chicken" && ++recipeRecoveryAttempts === 1) {
+        await fulfillJson(route, { error: "Rendered QA recipe search unavailable" }, 503, `nutrition-${item.name}`);
+        return;
+      }
       await fulfillJson(route, { recipes: recipeRows(item) }, 200, `nutrition-${item.name}`);
       return;
     }
@@ -337,6 +331,32 @@ async function createContext(browser, item) {
     }
     await fulfillJson(route, { ok: true }, 200, `nutrition-${item.name}`);
   });
+}
+
+async function createContext(browser, item) {
+  const browserLocale = item.language === "ar" ? "ar-EG" : item.language === "de" ? "de-DE" : "en-GB";
+  const context = await browser.newContext({ viewport: { width: item.viewport.width, height: item.viewport.height }, reducedMotion: "reduce", colorScheme: "light", locale: browserLocale, ...(item.ios ? { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1", isMobile: true, hasTouch: true } : {}) });
+  const mealPlanQueue = mealPlanOfflineQueueFixture(item);
+  await context.addInitScript(({ direction, language, largeText, offline, recipeId, cooking, mealPlanQueue, mockAuthUserId, mealPlanWeekStart }) => {
+    try { localStorage.setItem("plaivra.language.v1", language); } catch { /* origin may not be available yet */ }
+    const applyDocumentPreferences = () => {
+      if (!document.documentElement) return false;
+      document.documentElement.dir = direction;
+      document.documentElement.lang = language;
+      if (largeText) document.documentElement.style.fontSize = "125%";
+      return true;
+    };
+    if (!applyDocumentPreferences()) document.addEventListener("DOMContentLoaded", applyDocumentPreferences, { once: true });
+    if (offline) Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
+    if (mealPlanQueue) {
+      try { localStorage.setItem(`plaivra:nutrition-v1:meal-plan:queue:${mockAuthUserId}:${mealPlanWeekStart}`, JSON.stringify(mealPlanQueue)); } catch { /* origin not available yet */ }
+    }
+    if (cooking) {
+      try { localStorage.setItem(`plaivra:nutrition:cooking:${mockAuthUserId}:${recipeId}:active`, JSON.stringify(cooking)); } catch { /* origin not available yet */ }
+    }
+  }, { direction: item.direction, language: item.language, largeText: item.largeText, offline: item.offline, recipeId: RECIPE_ID, cooking: item.route.includes("/cook") ? cookingFixture(item) : null, mealPlanQueue, mockAuthUserId: MOCK_AUTH_USER_ID, mealPlanWeekStart: MEAL_PLAN_QA_WEEK_START });
+
+  await installNutritionV1ApiFixtures(context, item);
   await context.route(/^https:\/\/[^/]+\.supabase\.co\//, async (route) => {
     const method = route.request().method();
     let body = [];
@@ -429,6 +449,74 @@ async function prepareScenario(page, item) {
       await page.waitForTimeout(160);
       break;
     }
+    case "ios-recipe-detail-adaptive": {
+      await page.locator("[data-ios-recipe-detail]").waitFor();
+      await page.evaluate(() => document.documentElement.style.setProperty("font-size", "200%", "important"));
+      const title = await page.locator("[data-ios-recipe-detail-heading] h1").evaluate(element => {
+        const node = element.querySelector("bdi").firstChild;
+        const broken = [];
+        for (const word of node.textContent.matchAll(/\S+/g)) {
+          const range = document.createRange();
+          range.setStart(node, word.index);
+          range.setEnd(node, word.index + word[0].length);
+          const lines = new Set([...range.getClientRects()].filter(rect => rect.width > 0).map(rect => Math.round(rect.top)));
+          if (lines.size > 1) broken.push(word[0]);
+        }
+        return { broken, size: parseFloat(getComputedStyle(element).fontSize), rootSize: parseFloat(getComputedStyle(document.documentElement).fontSize) };
+      });
+      if (title.broken.length || title.size < 1.375 * title.rootSize - .1) throw new Error("recipe title readability: " + JSON.stringify(title));
+      await page.locator("[data-ios-recipe-add-to] > summary").click();
+      const links = page.locator("[data-ios-recipe-add-to] a");
+      if (await links.count() !== 3) throw new Error("all existing recipe destinations must remain available");
+      const targets = await links.evaluateAll(nodes => nodes.map(node => {
+        const rect = node.getBoundingClientRect();
+        const href = new URL(node.href);
+        return { width: rect.width, height: rect.height, left: rect.left, right: rect.right, viewport: innerWidth, recipeId: href.searchParams.get("recipeId"), version: href.searchParams.get("recipeVersionId"), destination: href.searchParams.get("destination"), route: href.pathname };
+      }));
+      if (targets.some(target => target.height < 44 || target.width < 44 || target.left < -1 || target.right > target.viewport + 1 || target.recipeId !== RECIPE_ID || target.version !== RECIPE_VERSION_ID)) throw new Error("recipe destination target or authority changed");
+      if (!targets.some(target => target.route === "/my-meal-plan") || !targets.some(target => target.destination === "saved_meal") || !targets.some(target => target.route === "/calories" && !target.destination)) throw new Error("recipe destinations changed");
+      if (await page.locator("[data-ios-recipe-placeholder]").isVisible()) throw new Error("decorative placeholder obscures iOS recipe identity");
+      if ((await page.locator("[data-ios-recipe-primary]").boundingBox())?.height < 52) throw new Error("Start Cooking primary target below 52px");
+      break;
+    }
+    case "ios-recipe-editor-adaptive": {
+      await page.locator("[data-ios-recipe-editor]").waitFor();
+      await page.evaluate(() => document.documentElement.style.setProperty("font-size", "200%", "important"));
+      const inputs = await page.locator("[data-ios-recipe-editor] input:not([type=file]), [data-ios-recipe-editor] textarea").evaluateAll(nodes => nodes.filter(node => node.getBoundingClientRect().width > 0).map(node => ({ width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height, size: parseFloat(getComputedStyle(node).fontSize), rootSize: parseFloat(getComputedStyle(document.documentElement).fontSize) })));
+      if (!inputs.length || inputs.some(input => input.width < 44 || input.height < 44 || input.size < input.rootSize - .5)) throw new Error("recipe editor fields must remain reachable and respect text scaling: " + JSON.stringify(inputs));
+      if ((await page.locator("[data-ios-recipe-save]").boundingBox())?.height < 52) throw new Error("Save Recipe primary target below 52px");
+      break;
+    }
+    case "ios-recipe-cooking-adaptive": {
+      await clickFirst(page, [/resume/i, /استئناف/]);
+      await page.locator("[data-ios-cooking-mode]").waitFor();
+      await page.evaluate(() => document.documentElement.style.setProperty("font-size", "200%", "important"));
+      const metrics = await page.locator("[data-ios-cooking-header]").evaluate(header => ({ titleWidth: header.querySelector("bdi").getBoundingClientRect().width, targets: [...header.querySelectorAll("button")].map(button => ({ width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })) }));
+      if (metrics.titleWidth < 44 || metrics.targets.some(target => target.width < 44 || target.height < 44)) throw new Error("cooking header collapses at enlarged text");
+      await page.locator("[data-ios-cooking-done]").waitFor();
+      if ((await page.locator("[data-ios-cooking-done]").boundingBox())?.height < 56) throw new Error("Done primary target below 56px");
+      break;
+    }
+    case "recipe-load-recovery": {
+      const input = page.getByPlaceholder("Search recipes");
+      const favorites = page.locator("[data-ios-recipe-search] button").filter({ hasText: "Favorites" });
+      await favorites.click();
+      await input.fill("Chicken");
+      await page.locator("[data-ios-recipe-error]").waitFor();
+      if (await page.locator("#all-recipes-heading").count()) throw new Error("load failure must not present an empty search result");
+      const retryResponse = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname === "/api/nutrition/v1/recipes" && url.searchParams.get("q") === "Chicken" && response.ok();
+      });
+      await Promise.all([retryResponse, page.locator("[data-ios-recipe-retry]").click()]);
+      await page.locator("[data-ios-recipe-error]").waitFor({ state: "detached" });
+      await page.locator("[data-ios-recipe-row]").first().waitFor();
+      if (await input.inputValue() !== "Chicken" || await favorites.getAttribute("aria-pressed") !== "true") throw new Error("retry must retain query and selected filter");
+      if (await page.getByText("Working Draft soup", { exact: true }).count()) throw new Error("filtered draft leaked into a recipe section");
+      const rowStyles = await page.locator("[data-ios-recipe-row] h3").evaluateAll(nodes => nodes.map(node => ({ whiteSpace: getComputedStyle(node).whiteSpace, overflow: getComputedStyle(node).overflowX })));
+      if (!rowStyles.length || rowStyles.some(style => style.whiteSpace !== "normal" || style.overflow !== "visible")) throw new Error("iOS recipe names must wrap rather than clip");
+      break;
+    }
     case "recipe-search": {
       const input = page.getByPlaceholder("Search recipes");
       if (await input.count()) await input.fill("Chicken");
@@ -483,7 +571,23 @@ async function collectMetrics(page) {
       const rect = target.getBoundingClientRect();
       return rect.width < 44 || rect.height < 44 ? [{ tag: element.tagName.toLowerCase(), text: String(element.textContent || element.getAttribute("aria-label") || "").trim().slice(0, 80), width: Math.round(rect.width), height: Math.round(rect.height) }] : [];
     });
-    return { horizontalOverflowPx: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth), unnamedInteractiveElements, compactInteractiveTargets: compact.length, compactTargetDetails: compact.slice(0, 16), interactiveElements: interactive.length, h1: document.querySelector("h1")?.textContent?.trim() || null, direction: document.documentElement.dir || getComputedStyle(document.documentElement).direction, htmlLanguage: document.documentElement.lang || null, bodyText: String(document.body?.innerText || "").slice(0, 12000) };
+    // Native select labels are not included in body.innerText by WebKit.
+    // Audit visible controls and their actual selections instead.
+    const shoppingStateControls = interactive.filter(element =>
+      element instanceof HTMLSelectElement && element.closest("section[aria-labelledby='derived-shopping'], section[aria-labelledby='manual-shopping']")
+    ).map(element => ({
+      name: element.getAttribute("aria-label"),
+      section: element.closest("section").getAttribute("aria-labelledby"),
+      value: element.value,
+      selectedLabel: element.selectedOptions[0]?.label ?? null,
+      disabled: element.matches(":disabled"),
+      options: Array.from(element.options, option => ({ value: option.value, label: option.label, disabled: option.matches(":disabled") }))
+    }));
+    const shoppingProgress = document.querySelector("[data-ios-shopping-progress]");
+    const shoppingCounts = Object.fromEntries([...document.querySelectorAll("[data-shopping-count]")].map(node => [node.getAttribute("data-shopping-count"), node.textContent]));
+    const cookingAttentionText = document.querySelector("section[aria-labelledby='attention-heading']")?.innerText ?? null;
+    const cookingTimerControls = interactive.filter(element => element.matches("button") && element.closest("section[aria-labelledby='running-heading']")).map(element => element.getAttribute("aria-label"));
+    return { cookingAttentionText, cookingTimerControls, shoppingStateControls, shoppingProgress: shoppingProgress instanceof HTMLProgressElement && visible(shoppingProgress) ? { value: shoppingProgress.value, max: shoppingProgress.max, label: shoppingProgress.getAttribute("aria-label") } : null, shoppingCounts, horizontalOverflowPx: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth), unnamedInteractiveElements, compactInteractiveTargets: compact.length, compactTargetDetails: compact.slice(0, 16), interactiveElements: interactive.length, h1: document.querySelector("h1")?.textContent?.trim() || null, direction: document.documentElement.dir || getComputedStyle(document.documentElement).direction, htmlLanguage: document.documentElement.lang || null, bodyText: String(document.body?.innerText || "").slice(0, 12000) };
   });
 }
 
@@ -502,11 +606,44 @@ function requiredEvidence(item) {
   return [];
 }
 
-function localizedAssertions(item, metrics) {
+export function localizedAssertions(item, metrics) {
   const failures = [];
   const body = metrics.bodyText || "";
   if (/Please sign in before using (?:Meal Plan|My Recipes)\./i.test(body)) failures.push("rendered authenticated state fell back to sign-in error");
-  if (item.name === "shopping-list-three-states") for (const text of ["Needed", "Purchased", "Don't need"]) if (!body.includes(text)) failures.push(`missing Shopping state evidence: ${text}`);
+  if (["normal", "attention", "parallel"].includes(item.cookingState)) {
+    const labels = item.language === "ar" ? { pause: "إيقاف مؤقت", resume: "استئناف", none: "لا يوجد مؤقت يحتاج إلى انتباه.", finished: "انتهى المؤقت" } : item.language === "de" ? { pause: "Pausieren", resume: "Fortsetzen", none: "Kein Timer benötigt Aufmerksamkeit.", finished: "Timer beendet" } : { pause: "Pause", resume: "Resume", none: "No timer needs attention.", finished: "timer finished" };
+    const expected = item.cookingState === "parallel" ? [`${labels.pause} Sauce`, `${labels.resume} Rest`] : item.cookingState === "normal" ? [`${labels.pause} Rest`] : [];
+    const controls = metrics.cookingTimerControls ?? [];
+    if (controls.length !== expected.length || expected.some(label => !controls.includes(label))) failures.push(`incorrect ${item.cookingState} Cooking timer controls: ${JSON.stringify(controls)}`);
+    const attention = metrics.cookingAttentionText ?? "";
+    if (!renderedTextContains(attention, item.cookingState === "attention" ? labels.finished : labels.none)) failures.push(`incorrect ${item.cookingState} Cooking attention evidence`);
+  }
+  if (item.name.startsWith("shopping-list-three-states")) {
+    const expected = [
+      { name: "Shopping state for Chicken breast", section: "derived-shopping", value: "Needed" },
+      { name: "Shopping state for Sparkling water", section: "manual-shopping", value: "Purchased" },
+      { name: "Shopping state for Napkins", section: "manual-shopping", value: "Don't need" }
+    ];
+    const controls = metrics.shoppingStateControls ?? [];
+    const choices = ["Needed", "Purchased", "Don't need"];
+    if (item.ios) {
+      if (metrics.shoppingProgress?.value !== 1 || metrics.shoppingProgress?.max !== 2 || !metrics.shoppingProgress?.label) failures.push("iOS shopping progress must count one purchased of two required");
+      for (const state of choices) if (metrics.shoppingCounts?.[state] !== "1") failures.push("incorrect iOS shopping count: " + state);
+    } else if (metrics.shoppingProgress) failures.push("Shopping progress must remain iOS-only");
+    if (controls.length !== expected.length) failures.push(`expected 3 visible Shopping state controls, received ${controls.length}`);
+    for (const { name, section, value } of expected) {
+      const matches = controls.filter(control => control.name === name && control.section === section);
+      if (matches.length !== 1) {
+        failures.push(`expected one Shopping state control: ${name} in ${section}`);
+        continue;
+      }
+      const control = matches[0];
+      if (control.disabled || control.value !== value || control.selectedLabel !== value) failures.push(`incorrect or disabled Shopping state selection: ${name}, expected ${value}`);
+      if (control.options.length !== choices.length || choices.some(choice =>
+        control.options.filter(option => option.value === choice && option.label === choice && !option.disabled).length !== 1
+      )) failures.push(`incorrect Shopping state choices: ${name}`);
+    }
+  }
   if (item.name === "meal-plan-offline-conflict-partial-estimated") for (const text of ["Waiting to sync", "Needs attention", "Conflict", "Partial", "Estimated"]) if (!body.includes(text)) failures.push(`missing offline Meal Plan evidence: ${text}`);
   for (const text of requiredEvidence(item)) if (!renderedTextContains(body, text)) failures.push(`missing rendered state evidence: ${text}`);
   if (item.language !== "ar") return failures;
@@ -551,7 +688,8 @@ export async function runNutritionV1Qa(options = {}) {
         const text = message.text();
         const expectedAutosaveFailure = item.recipeAutosaveStatus === 503 && /Failed to load resource.*503/i.test(text);
         const expectedBarcodeFailure = item.name === "food-library-mobile-barcode-fallback" && /Failed to load resource.*503/i.test(text);
-        if (!expectedAutosaveFailure && !expectedBarcodeFailure && !/favicon|Failed to load resource.*404/i.test(text)) consoleErrors.push(sanitizedText(text, 800));
+        const expectedRecipeRecoveryFailure = item.name === "recipes-mobile-load-recovery" && /Failed to load resource.*503/i.test(text);
+        if (!expectedAutosaveFailure && !expectedBarcodeFailure && !expectedRecipeRecoveryFailure && !/favicon|Failed to load resource.*404/i.test(text)) consoleErrors.push(sanitizedText(text, 800));
       });
       let response = null;
       let navigationError = null;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { Bell, CheckCircle2, MoreHorizontal, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -1360,7 +1360,7 @@ function Metric({ title, value, detail }: { title: string; value: string; detail
 
 function TrackerShell({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
   return (
-    <Card className="shadow-luxe">
+    <Card data-ios-wellness-tracker className="shadow-luxe">
       <CardHeader className="p-4 pb-0 sm:p-5 sm:pb-0">
         <CardTitle>{title}</CardTitle>
         <p className="text-sm text-muted-foreground">{description}</p>
@@ -1371,7 +1371,7 @@ function TrackerShell({ title, description, children }: { title: string; descrip
 }
 
 function ItemGrid({ children }: { children: React.ReactNode }) {
-  return <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{children}</div>;
+  return <div data-ios-wellness-items className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{children}</div>;
 }
 
 function ActionCard({
@@ -1394,8 +1394,8 @@ function ActionCard({
   onDelete: () => void;
 }) {
   return (
-    <div className="solid-row p-3">
-      <div className="flex items-start justify-between gap-3">
+    <div data-ios-wellness-row-card className="solid-row p-3">
+      <div data-ios-wellness-row-header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-semibold text-foreground text-sm sm:text-base">{title}</p>
           <p className="mt-1 text-sm text-muted-foreground">{detail}</p>
@@ -1405,7 +1405,7 @@ function ActionCard({
         ) : null}
       </div>
       {error ? <p className="mt-3 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-sm text-destructive">{error}</p> : null}
-      <div className="mt-3 flex items-center gap-2">
+      <div data-ios-wellness-row-actions className="mt-3 flex items-center gap-2">
         {onToggle ? (
           <Button className="h-12 flex-1" variant={done ? "secondary" : "default"} onClick={onToggle} disabled={pending}>
             <CheckCircle2 className="h-4 w-4" />
@@ -1433,19 +1433,22 @@ function ActionCard({
 }
 
 function Field({ label, value, onChange, type = "text", placeholder, inputMode, enterKeyHint }: { label: string; value: string; onChange: (value: string) => void; type?: string; placeholder?: string; inputMode?: React.InputHTMLAttributes<HTMLInputElement>['inputMode']; enterKeyHint?: React.InputHTMLAttributes<HTMLInputElement>['enterKeyHint'] }) {
+  const id = useId();
   return (
-    <div className="space-y-2">
-      <Label className="text-sm">{label}</Label>
-      <Input type={type} inputMode={inputMode} enterKeyHint={enterKeyHint} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder ?? label} className="h-12" />
+    <div data-ios-wellness-field className="space-y-2">
+      <Label htmlFor={id} className="text-sm">{label}</Label>
+      <Input id={id} type={type} inputMode={inputMode} enterKeyHint={enterKeyHint} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder ?? label} className="h-12" />
     </div>
   );
 }
 
 function SelectField({ label, value, values, onChange }: { label: string; value: string; values: string[]; onChange: (value: string) => void }) {
+  const id = useId();
   return (
-    <div className="space-y-2">
-      <Label className="text-sm">{label}</Label>
+    <div data-ios-wellness-field className="space-y-2">
+      <Label htmlFor={id} className="text-sm">{label}</Label>
       <select
+        id={id}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         className="flex h-12 w-full rounded-[14px] border bg-card px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"

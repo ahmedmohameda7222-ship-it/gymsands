@@ -3,13 +3,13 @@ import { PublicFooter } from "@/components/layout/public-footer";
 
 export default function AboutPage() {
   return (
-    <div className="premium-page-bg min-h-screen text-foreground">
+    <div data-ios-reading-page="about" className="premium-page-bg min-h-screen text-foreground">
       <PublicNav />
-      <main className="container py-12">
-        <section className="glass-card-strong max-w-4xl p-5 sm:p-8">
+      <main id="main-content" data-ios-reading-main className="container py-12">
+        <section data-ios-reading-content className="glass-card-strong max-w-4xl p-5 sm:p-8">
           <p className="text-sm font-semibold uppercase tracking-wide text-primary">About Plaivra</p>
           <h1 className="mt-3 text-4xl font-bold tracking-normal text-foreground">The Paradigm Shift in Fitness</h1>
-          <div className="mt-6 space-y-8 text-base leading-8 text-muted-foreground">
+          <div data-ios-reading-body className="mt-6 space-y-8 text-base leading-8 text-muted-foreground">
             <p>
               Artificial Intelligence has fundamentally democratized personal coaching. Today, anyone can open ChatGPT, speak
               naturally about their goals, injuries, and dietary preferences, and instantly receive a world-class,

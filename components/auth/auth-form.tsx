@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, Eye, EyeOff, Loader2, XCircle } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toaster";
@@ -260,7 +260,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   return (
     <Card className="w-full max-w-md rounded-[24px]">
       <CardHeader>
-        <CardTitle>{mode === "login" ? copy.loginTitle : copy.registerTitle}</CardTitle>
+        <h1 data-ios-auth-heading className="text-[15px] font-bold leading-5 tracking-[-0.015em] sm:text-base">{mode === "login" ? copy.loginTitle : copy.registerTitle}</h1>
         <CardDescription>
           {mode === "login" ? copy.loginDescription : copy.registerDescription}
         </CardDescription>
@@ -320,7 +320,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
                 className="h-12"
                 value={declaredAge}
                 onChange={(event) => setDeclaredAge(event.target.value)}
-                autoComplete="bday-year"
+                autoComplete="off"
                 required
                 aria-describedby="registration-age-help"
               />
@@ -351,13 +351,13 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
                 onChange={(event) => setPassword(event.target.value)}
                 autoComplete={mode === "login" ? "current-password" : "new-password"}
                 required
-                className="h-12 pr-12"
+                className="h-12 pe-12"
               />
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="absolute right-0 top-0 h-12 w-12"
+                className="absolute end-0 top-0 h-12 w-12"
                 onClick={() => setShowPassword((value) => !value)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
@@ -384,13 +384,13 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
                   onChange={(event) => setConfirmPassword(event.target.value)}
                   autoComplete="new-password"
                   required
-                  className="h-12 pr-12"
+                  className="h-12 pe-12"
                 />
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="absolute right-0 top-0 h-12 w-12"
+                  className="absolute end-0 top-0 h-12 w-12"
                   onClick={() => setShowConfirmPassword((value) => !value)}
                   aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
                 >

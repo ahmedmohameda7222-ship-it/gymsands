@@ -66,7 +66,7 @@ export function WellnessToday({
           ) : null}
           {state === "loaded" ? (
             <>
-              <div className="grid gap-4 md:grid-cols-3">
+              <div data-ios-today-wellness-grid className="grid gap-4 md:grid-cols-3">
                 <WellnessGroup
                   icon={<Pill className="h-5 w-5" />}
                   title={copy.supplements}
@@ -187,7 +187,7 @@ function WellnessGroup({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-w-0 border-b border-border/60 pb-4 last:border-b-0 md:border-b-0 md:border-e md:pb-0 md:pe-4 md:last:border-e-0 md:last:pe-0">
+    <div data-ios-today-wellness-group className="min-w-0 border-b border-border/60 pb-4 last:border-b-0 md:border-b-0 md:border-e md:pb-0 md:pe-4 md:last:border-e-0 md:last:pe-0">
       <CardHeader className="p-0 pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
           {icon}

@@ -83,20 +83,20 @@ export function TrainWeekSelector({
                   : "border-border/70 bg-card"
             )}
           >
-            <div className="flex items-start justify-between gap-2">
+            <div data-ios-week-date className="flex items-start justify-between gap-2">
               <div>
                 <p className="text-xs font-semibold uppercase text-muted-foreground">{item.date.toLocaleDateString(locale, { weekday: "short" })}</p>
                 <p className="mt-0.5 text-base font-semibold">{item.date.getDate()}</p>
               </div>
-              <div className="flex flex-col items-end gap-1">
+              <div data-ios-week-indicators className="flex flex-col items-end gap-1">
                 {item.isToday ? <Badge variant="outline" className="px-1.5 py-0 text-[10px]">{todayLabel}</Badge> : null}
                 {selected && !item.isToday ? <span className="text-[10px] font-semibold text-primary">{selectedLabel}</span> : null}
               </div>
             </div>
-            <p className="mt-1.5 line-clamp-1 text-xs font-semibold">{item.title}</p>
-            <span className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+            <p data-ios-week-title className="mt-1.5 line-clamp-1 text-xs font-semibold">{item.title}</p>
+            <span data-ios-week-status className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
               {item.status === "completed" ? <Check className="h-3.5 w-3.5 text-success" /> : <span className={cn("h-2 w-2 rounded-full", item.status === "active" ? "bg-primary" : item.status === "skipped" ? "bg-warning" : item.status === "scheduled" ? "bg-foreground/50" : "bg-muted-foreground/40")} />}
-              {item.stateLabel}
+              <span data-ios-week-status-label>{item.stateLabel}</span>
             </span>
           </button>
         );

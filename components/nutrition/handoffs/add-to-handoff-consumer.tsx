@@ -1,5 +1,7 @@
 "use client";
 
+import { NutritionModalSurface } from "@/components/nutrition/nutrition-modal-surface";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
@@ -224,8 +226,7 @@ export function AddToHandoffConsumer({ destination }: Props) {
     : [{ value: "Breakfast", label: "Breakfast" }, { value: "Lunch", label: "Lunch" }, { value: "Dinner", label: "Dinner" }, { value: "Snack", label: "Snack" }];
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/35 p-0 sm:items-center sm:p-6" role="presentation">
-      <section role="dialog" aria-modal="true" aria-labelledby={`handoff-${destination}-title`} className="w-full max-w-lg rounded-t-3xl border border-border bg-background p-5 shadow-2xl sm:rounded-3xl">
+    <NutritionModalSurface label={title} labelledBy={`handoff-${destination}-title`} onClose={() => router.back()} legacyDialogAt="panel" panelTag="section" outerClassName="fixed inset-0 z-[70] flex items-end justify-center bg-black/35 p-0 sm:items-center sm:p-6" panelClassName="w-full max-w-lg rounded-t-3xl border border-border bg-background p-5 shadow-2xl sm:rounded-3xl">
         <header className="flex items-center justify-between gap-3">
           <div><h2 id={`handoff-${destination}-title`} className="text-lg font-semibold">{title}</h2><p className="mt-1 text-sm text-muted-foreground">{sourceName || "Resolving canonical Nutrition source…"}</p></div>
           <button type="button" onClick={() => router.back()} className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-muted" aria-label="Close Add To"><X className="h-5 w-5" /></button>
@@ -244,7 +245,6 @@ export function AddToHandoffConsumer({ destination }: Props) {
 
         {error ? <p role="alert" className="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p> : null}
         <button type="button" onClick={() => void commit()} disabled={loading || !sourceName} className="mt-5 min-h-11 w-full rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{loading ? "Saving…" : action}</button>
-      </section>
-    </div>
+    </NutritionModalSurface>
   );
 }

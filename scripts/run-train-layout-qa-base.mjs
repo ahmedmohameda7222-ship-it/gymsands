@@ -367,6 +367,7 @@ async function openScenario({
   keyboardCheck = false,
   mobileKeyboard = false,
   variant = "default",
+  iosControllerTextScale = null,
 }) {
   const renderedViewport =
     zoom === 1
@@ -376,7 +377,7 @@ async function openScenario({
           width: Math.max(160, Math.floor(viewport.width / zoom)),
           height: Math.max(284, Math.floor(viewport.height / zoom)),
         };
-  const themeId = theme === "dark" ? "elite-noir" : "olive";
+  const themeId = "olive";
   const directSession =
     route.startsWith("/workouts/session/") &&
     !route.startsWith("/workouts/session/day/");
@@ -472,6 +473,10 @@ async function openScenario({
     viewport: renderedViewport,
     reducedMotion: "reduce",
     colorScheme: theme,
+    ...(iosControllerTextScale !== null ? {
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+      isMobile: true, hasTouch: true, deviceScaleFactor: 1
+    } : {}),
   });
   const setWritePayloads = [];
   await context.addCookies([
@@ -835,7 +840,7 @@ async function openScenario({
           user_id: "00000000-0000-4000-8000-000000000001",
           theme_id: themeId,
           theme,
-          accent_color: themeId,
+          accent_color: "olive",
           language,
           weight_unit: "kg",
           height_unit: "cm",
@@ -893,17 +898,17 @@ async function openScenario({
     },
   );
   await context.addInitScript(
-    ({ scenarioValue, languageValue, variantValue, themeIdValue }) => {
+    ({ scenarioValue, languageValue, variantValue, appearance }) => {
       localStorage.setItem("plaivra.qa.train-scenario", scenarioValue);
       localStorage.setItem("plaivra.language.v1", languageValue);
       localStorage.setItem("plaivra.qa.train-variant", variantValue);
-      localStorage.setItem("plaivra-theme-id", themeIdValue);
+      localStorage.setItem("plaivra-appearance-mode", appearance);
     },
     {
       scenarioValue: scenario,
       languageValue: language,
       variantValue: variant,
-      themeIdValue: themeId,
+      appearance: theme,
     },
   );
   const page = await context.newPage();
@@ -940,6 +945,71 @@ async function openScenario({
     await page
       .waitForSelector("[data-active-workout-controller]", { timeout: 20_000 })
       .catch(() => undefined);
+  }
+  let controllerTextScaleEvidence = null;
+  if (iosControllerTextScale !== null) {
+    await page.waitForFunction(() => document.documentElement.dataset.plaivraPresentation === "ios");
+    await page.locator("[data-active-workout-controller]").waitFor({ state: "visible" });
+    const targetSize = await page.evaluate(async scale => {
+      await document.fonts.ready;
+      const root = document.documentElement;
+      const expected = parseFloat(getComputedStyle(root).fontSize) * scale / 100;
+      root.style.setProperty("font-size", expected + "px", "important");
+      const probe = document.createElement("span");
+      probe.style.cssText = "position:absolute;visibility:hidden;width:1rem;height:1rem;pointer-events:none";
+      document.body.append(probe);
+      try {
+        for (let frame = 0; frame < 60; frame++) {
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          if (Math.abs(probe.getBoundingClientRect().width - expected) < .1) break;
+        }
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        if (Math.abs(probe.getBoundingClientRect().width - expected) >= .1) throw new Error("Root font geometry did not settle");
+      } finally { probe.remove(); }
+      return expected;
+    }, iosControllerTextScale);
+    controllerTextScaleEvidence = await page.evaluate(expected => {
+      const controller = document.querySelector("[data-active-workout-controller]");
+      const nav = document.querySelector("[data-ios-mobile-nav]");
+      const main = document.querySelector("#main-content");
+      const c = controller.getBoundingClientRect(), n = nav.getBoundingClientRect();
+      const controls = Array.from(controller.querySelectorAll("a,button")).filter(e => e.getBoundingClientRect().width > 0).map(e => {
+        const r = e.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return { label: e.getAttribute("aria-label") || e.textContent.trim(), width: r.width, height: r.height, withinViewport: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, hit: !!hit && e.contains(hit) };
+      });
+      const textFit = (selector) => {
+        const element = controller.querySelector(selector);
+        if (!element) return null;
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const boxes = Array.from(range.getClientRects());
+        const text = element.textContent.trim();
+        const { clientWidth, scrollWidth, clientHeight, scrollHeight } = element;
+        return {
+          text, clientWidth, scrollWidth, clientHeight, scrollHeight,
+          fontSize: parseFloat(getComputedStyle(element).fontSize),
+          unclipped: Boolean(text) && clientWidth > 0 && clientHeight > 0 &&
+            scrollWidth <= clientWidth + 1 && scrollHeight <= clientHeight + 1 && boxes.length > 0 &&
+            boxes.every(box => box.left >= c.left - 1 && box.right <= c.right + 1 &&
+              box.top >= c.top - 1 && box.bottom <= c.bottom + 1),
+        };
+      };
+      const metadata = textFit("[data-active-workout-minimized-meta]");
+      const timer = textFit("[data-active-workout-minimized-timer]");
+      const action = textFit("[data-ios-button-size]");
+      const rootFont = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const reserved = parseFloat(getComputedStyle(main).paddingBottom);
+      return {
+        scaleKind: "synthetic-root-font", rootFont, expected, controls, metadata, timer, action,
+        controller: c.toJSON(), nav: n.toJSON(), reserved,
+        passed: Math.abs(rootFont - expected) < .1 && c.top >= 0 && c.bottom <= n.top + .5 &&
+          reserved >= innerHeight - c.top - .5 && document.documentElement.scrollWidth <= innerWidth + 1 &&
+          controls.length === 2 && controls.every(a => a.label && a.width >= 44 && a.height >= 44 && a.withinViewport && a.hit) &&
+          metadata?.unclipped === true && timer?.unclipped === true &&
+          action?.unclipped === true && action.fontSize >= expected * .8125 - .5
+      };
+    }, targetSize);
   }
   if (step === 2) {
     await page.waitForSelector('[data-builder-step="details"]', {
@@ -1516,6 +1586,8 @@ async function openScenario({
     zoom,
     variant,
     mobileKeyboard,
+    iosControllerTextScale,
+    controllerTextScaleEvidence,
     renderedViewport: `${renderedViewport.width}x${renderedViewport.height}`,
     openPicker,
     openSetDetails,
@@ -1545,10 +1617,10 @@ async function openScenario({
     setDetailsState,
   };
   const safeRoute = route.replaceAll("/", "-").replace(/^-/, "") || "root";
-  const artifact = `${scenario}-${variant}-${catalogScenario}-${theme}-${language}-${viewport.name}-${safeRoute}${step ? `-step${step}` : ""}${openPicker ? "-picker" : ""}${openSetDetails ? "-set-details" : ""}${mobileKeyboard ? "-mobile-keyboard" : ""}${zoom !== 1 ? `-zoom${zoom}` : ""}.png`;
+  const artifact = `${scenario}-${variant}-${catalogScenario}-${theme}-${language}-${viewport.name}-${safeRoute}${step ? `-step${step}` : ""}${openPicker ? "-picker" : ""}${openSetDetails ? "-set-details" : ""}${mobileKeyboard ? "-mobile-keyboard" : ""}${zoom !== 1 ? `-zoom${zoom}` : ""}${iosControllerTextScale !== null ? `-ios-root-text-${iosControllerTextScale}` : ""}.png`;
   await page.screenshot({
     path: path.join(outputDir, artifact),
-    fullPage: true,
+    fullPage: iosControllerTextScale === null,
   });
   item.artifact = artifact;
   if (openSetDetails && setDetailsTrigger) {
@@ -1612,6 +1684,16 @@ if (!autosaveSmoke.setDetailsState.autosaveFlushed) {
   );
 }
 observations.push(autosaveSmoke);
+
+// Keep the minimized workout's controls and operational text usable above
+// the enlarged iOS tab bar, including localized and RTL text.
+for (const scene of [
+  { viewport: { name: "320x720", width: 320, height: 720 }, language: "de", theme: "light" },
+  { viewport: { name: "390x844", width: 390, height: 844 }, language: "ar", theme: "dark" },
+  { viewport: { name: "430x932", width: 430, height: 932 }, language: "en", theme: "light" },
+]) {
+  observations.push(await openScenario({ ...scene, scenario: "active", route: "/dashboard", iosControllerTextScale: 200 }));
+}
 
 // Exercise the longest connected builder interaction next.
 observations.push(
@@ -1953,7 +2035,7 @@ await browser.close();
 const failures = observations.filter((item) => {
   const sessionRoute = item.route.startsWith("/workouts/session");
   const expectedController = item.scenario === "active" && !sessionRoute;
-  const expectedThemeId = item.theme === "dark" ? "elite-noir" : "olive";
+  const expectedThemeId = "olive";
   const setDetailsFailed =
     item.openSetDetails &&
     (!item.setDetailsState.checked ||
@@ -2016,6 +2098,7 @@ const failures = observations.filter((item) => {
     item.pageErrors.length > 0 ||
     item.unexpectedConsoleErrors.length > 0 ||
     item.unexpectedConsoleWarnings.length > 0 ||
+    (item.iosControllerTextScale !== null && !item.controllerTextScaleEvidence?.passed) ||
     item.frameworkOverlayDetected ||
     item.horizontalOverflowPx > 1 ||
     item.appliedThemeId !== expectedThemeId ||

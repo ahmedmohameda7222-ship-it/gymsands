@@ -30,6 +30,7 @@ export function DialogContent({
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-[100] bg-foreground/45" />
       <DialogPrimitive.Content
+        data-ios-dialog={variant}
         className={cn(
           variant === "glass" ? "glass-shell" : "solid-tracking-card",
           layoutClasses,

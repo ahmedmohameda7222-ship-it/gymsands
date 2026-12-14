@@ -24,3 +24,25 @@ export function isMobileRouteActive(pathname: string, id: "today" | "train" | "e
   if (id === "train") return getTrainNavigationTarget(pathname) === "train";
   return pathname.startsWith("/calories") || pathname.startsWith("/my-meal-plan") || pathname.startsWith("/my-recipes");
 }
+
+// The iOS web presentation has separate destinations; the legacy contract remains unchanged.
+export const IOS_MOBILE_TABS = [
+  { id: "today", href: "/dashboard" },
+  { id: "train", href: "/my-workout/plans" },
+  { id: "eat", href: "/calories" },
+  { id: "progress", href: "/progress" }
+] as const;
+
+export type IosMobileTab = (typeof IOS_MOBILE_TABS)[number]["id"];
+
+function within(pathname: string, root: string) {
+  return pathname === root || pathname.startsWith(`${root}/`);
+}
+
+export function getIosMobileTab(pathname: string): IosMobileTab | null {
+  if (["/dashboard", "/wellness", "/hydration", "/sleep-recovery", "/habits", "/supplements", "/daily-fit-tasks"].some((root) => within(pathname, root))) return "today";
+  if (getTrainNavigationTarget(pathname)) return "train";
+  if (["/calories", "/my-meal-plan", "/my-recipes"].some((root) => within(pathname, root))) return "eat";
+  if (["/progress", "/personal-records"].some((root) => within(pathname, root))) return "progress";
+  return null;
+}

@@ -183,7 +183,7 @@ export default function HydrationPage() {
       ) : null}
 
       {!loadError && !isLoading ? (
-        <div className="space-y-4">
+        <div data-ios-hydration-content className="space-y-4">
           {/* Today progress — mobile hero */}
           <Card variant="glassStrong">
             <CardContent className="p-4 sm:p-5">
@@ -225,7 +225,7 @@ export default function HydrationPage() {
                 </div>
               ) : null}
 
-              <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div data-ios-hydration-quick className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {[250, 500, 750, 1000].map((amount) => (
                   <Button
                     key={amount}
@@ -243,7 +243,7 @@ export default function HydrationPage() {
               <p className="mt-2 text-xs leading-5 text-muted-foreground">Water logs update the dashboard and Calories hydration total.</p>
 
               {/* Manual input — compact */}
-              <div className="mt-3 flex items-center gap-2">
+              <div data-ios-hydration-manual className="mt-3 flex items-center gap-2">
                 <Input
                   type="number"
                   min="1"
@@ -343,7 +343,7 @@ export default function HydrationPage() {
               {target ? <Progress value={weeklyProgress} className="mt-4 h-2" /> : null}
 
               {/* Mobile: horizontal scroll row of 7 compact day indicators */}
-              <div className="mt-4 flex gap-2 overflow-x-auto pb-1 sm:hidden">
+              <div data-ios-hydration-week className="mt-4 flex gap-2 overflow-x-auto pb-1 sm:hidden">
                 {weekData.map((day) => {
                   const amount = Number(day.water_ml);
                   const dayProgress = target ? Math.min(100, Math.round((amount / target) * 100)) : amount ? 100 : 0;
@@ -369,7 +369,7 @@ export default function HydrationPage() {
               </div>
 
               {/* Desktop: 7-day grid */}
-              <div className="mt-4 hidden gap-2 sm:grid sm:grid-cols-7">
+              <div data-ios-hydration-week className="mt-4 hidden gap-2 sm:grid sm:grid-cols-7">
                 {weekData.map((day) => {
                   const amount = Number(day.water_ml);
                   const dayProgress = target ? Math.min(100, Math.round((amount / target) * 100)) : amount ? 100 : 0;

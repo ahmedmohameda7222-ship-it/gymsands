@@ -16,7 +16,7 @@ export function LanguageSwitcher({ className }: { className?: string }) {
   }
 
   return (
-    <div className={cn("inline-flex items-center gap-1 rounded-full border border-border/80 bg-card/90 p-1 shadow-sm", className)} role="group" aria-label="Language">
+    <div className={cn("inline-flex items-center gap-1 rounded-full border border-border/80 bg-card/90 p-1 shadow-sm", className)} data-ios-language-switcher role="group" aria-label="Language">
       <Globe2 className="mx-1 h-4 w-4 text-muted-foreground" aria-hidden="true" />
       {(["en", "ar"] as const).map((item) => (
         <Button

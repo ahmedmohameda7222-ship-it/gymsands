@@ -7,7 +7,7 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { Brand } from "@/components/layout/brand";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { FULL_ACCESS_WARNING, permissionGroupsForScopes } from "@/lib/mcp/permission-presentation";
 
 export function OAuthConsent() {
@@ -54,15 +54,15 @@ export function OAuthConsent() {
   }
 
   if (isLoading || !user) {
-    return <main className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">Preparing secure account linking...</main>;
+    return <main data-ios-auth-flow="oauth-authorize" data-ios-auth-state="loading" className="flex min-h-screen items-center justify-center text-sm text-muted-foreground"><p role="status">Preparing secure account linking...</p></main>;
   }
 
   if (!hasValidContinuation || permissions.groups.length === 0) {
     return (
-      <main className="premium-page-bg flex min-h-screen items-center justify-center p-4">
+      <main data-ios-auth-flow="oauth-authorize" data-ios-auth-state="error" className="premium-page-bg flex min-h-screen items-center justify-center p-4">
         <Card className="w-full max-w-xl">
           <CardHeader>
-            <CardTitle>Connection request unavailable</CardTitle>
+            <h1 data-ios-auth-heading className="text-[15px] font-bold leading-5 tracking-[-0.015em] sm:text-base">Connection request unavailable</h1>
             <CardDescription>This request is incomplete or has expired. Start the connection again from ChatGPT.</CardDescription>
           </CardHeader>
         </Card>
@@ -71,16 +71,16 @@ export function OAuthConsent() {
   }
 
   return (
-    <main className="premium-page-bg flex min-h-screen items-center justify-center p-4" id="main-content">
+    <main data-ios-auth-flow="oauth-authorize" data-ios-auth-state="ready" className="premium-page-bg flex min-h-screen items-center justify-center p-4" id="main-content">
       <div className="w-full max-w-2xl space-y-4">
         <Brand />
         <Card className="border-border/70">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-xl">
-              <Bot className="h-5 w-5 text-primary" /> Connect ChatGPT to Plaivra
-            </CardTitle>
+            <h1 data-ios-auth-heading className="flex items-center gap-2 text-xl font-bold leading-5 tracking-[-0.015em]">
+              <Bot className="h-5 w-5 text-primary" aria-hidden="true" /> Connect ChatGPT to Plaivra
+            </h1>
             <CardDescription>
-              ChatGPT is requesting access to the Plaivra account <span className="font-semibold text-foreground">{user.email ?? "currently signed in"}</span>.
+              ChatGPT is requesting access to the Plaivra account <bdi data-ios-auth-identity className="font-semibold text-foreground">{user.email ?? "currently signed in"}</bdi>.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -91,13 +91,13 @@ export function OAuthConsent() {
               </div>
             ) : null}
 
-            <div className="space-y-3">
+            <div data-ios-permission-list className="space-y-3">
               <h2 className="text-sm font-semibold">Requested permission groups</h2>
               {permissions.groups.map((group) => (
-                <div key={group.section} className="rounded-xl border border-border/70 bg-card p-4">
+                <div key={group.section} data-ios-permission-group className="rounded-xl border border-border/70 bg-card p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-semibold">{group.label}</p>
-                    <div className="flex gap-2">
+                    <div data-ios-permission-badges className="flex gap-2">
                       <Badge variant="outline">Read</Badge>
                       {group.canWrite ? <Badge variant="warning">Create & update</Badge> : null}
                       {group.sensitive ? <Badge variant="destructive">Sensitive fitness data</Badge> : null}
@@ -119,9 +119,9 @@ export function OAuthConsent() {
             <p className="text-xs leading-5 text-muted-foreground">
               Plaivra sends only the data needed for the ChatGPT action you approve. Plaivra is not approved or endorsed by OpenAI.
             </p>
-            {error ? <p className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p> : null}
+            {error ? <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p> : null}
 
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <div data-ios-auth-actions className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button type="button" variant="outline" onClick={() => void submitDecision("deny")} disabled={isSubmitting}>
                 Cancel
               </Button>

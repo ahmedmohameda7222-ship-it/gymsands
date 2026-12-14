@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useId, useState } from "react";
 import { Save } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Button } from "@/components/ui/button";
@@ -39,12 +39,15 @@ export function AdminUsersPanel() {
   const [defaultFrequency, setDefaultFrequency] = useState<WelcomeFrequency>("once_per_day");
   const [userMessages, setUserMessages] = useState<Record<string, UserMessageDraft>>({});
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
     let isMounted = true;
 
     async function loadAdminData() {
       setIsLoading(true);
+      setLoadError("");
       try {
         const [list, savedMessages, settings] = await Promise.all([
           adminListUsers(),
@@ -69,9 +72,9 @@ export function AdminUsersPanel() {
           };
         }
         setUserMessages(map);
-      } catch (error) {
+      } catch {
         if (!isMounted) return;
-        toast({ title: "Could not load admin users", description: errorMessage(error, "Saved welcome messages could not be loaded.") });
+        setLoadError("Admin users and saved welcome messages could not be loaded. Retry before making changes.");
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -81,7 +84,7 @@ export function AdminUsersPanel() {
     return () => {
       isMounted = false;
     };
-  }, [toast]);
+  }, [revision]);
 
   async function setRole(id: string, role: UserRole) {
     try {
@@ -140,8 +143,11 @@ export function AdminUsersPanel() {
     }));
   }
 
+  if (isLoading) return <p role="status" className="text-sm text-muted-foreground">Loading users and saved messages...</p>;
+  if (loadError) return <div data-ios-admin-users-unavailable className="space-y-3"><p role="alert" className="text-sm text-destructive">{loadError}</p><Button onClick={() => setRevision(value => value + 1)}>Retry</Button></div>;
+
   return (
-    <div className="space-y-4">
+    <div data-ios-admin-users-ready className="space-y-4">
       <Card>
         <CardHeader>
           <CardTitle>Default welcome message</CardTitle>
@@ -151,7 +157,7 @@ export function AdminUsersPanel() {
           <form className="space-y-3" onSubmit={saveDefault}>
             <TextField label="Message" value={defaultMessage} onChange={setDefaultMessage} placeholder="Welcome back to Plaivra. Ready for today?" />
             <Select value={defaultFrequency} onValueChange={(value) => setDefaultFrequency(value as WelcomeFrequency)}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Default welcome frequency">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -167,18 +173,16 @@ export function AdminUsersPanel() {
         </CardContent>
       </Card>
 
-      {isLoading ? <p className="text-sm text-muted-foreground">Loading users and saved messages...</p> : null}
-
       <div className="grid gap-4 md:grid-cols-2">
         {users.map((user) => (
-          <Card key={user.id}>
-            <CardContent className="pt-5">
+          <Card key={user.id} data-ios-admin-user-card>
+            <CardContent data-ios-admin-user-content className="pt-5">
               <p className="font-semibold">{user.full_name || "Plaivra member"}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{user.email}</p>
+              <p data-ios-admin-identity className="mt-1 text-sm text-muted-foreground"><bdi>{user.email}</bdi></p>
               <div className="mt-4">
                 <Label>Role</Label>
                 <Select value={user.role ?? "member"} onValueChange={(value) => setRole(user.id, value as UserRole)}>
-                  <SelectTrigger className="mt-2">
+                  <SelectTrigger className="mt-2" aria-label={`Role for ${user.full_name || user.email || "member"}`}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -187,7 +191,7 @@ export function AdminUsersPanel() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="solid-row mt-4 space-y-3 p-3">
+              <div data-ios-admin-message className="solid-row mt-4 space-y-3 p-3">
                 <p className="text-sm font-semibold">Welcome message</p>
                 <TextField
                   label="Message"
@@ -196,7 +200,7 @@ export function AdminUsersPanel() {
                   placeholder="Custom message for this user..."
                 />
                 <Select value={userMessages[user.id]?.frequency ?? "once_per_day"} onValueChange={(value) => updateUserMessage(user.id, { frequency: value as WelcomeFrequency })}>
-                  <SelectTrigger>
+                  <SelectTrigger aria-label={`Welcome frequency for ${user.full_name || user.email || "member"}`}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -249,7 +253,7 @@ export function AdminApiStatusPanel() {
       </CardHeader>
       <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {providers.map((item) => (
-          <div key={item.provider} className="solid-row flex items-center justify-between p-3">
+          <div key={item.provider} data-ios-admin-provider className="solid-row flex items-center justify-between p-3">
             <span className="font-medium">{item.provider}</span>
             <span className={item.configured ? "text-primary" : "text-muted-foreground"}>{item.configured ? "Configured" : "Not configured"}</span>
           </div>
@@ -272,10 +276,11 @@ function TextField({
   placeholder: string;
   type?: string;
 }) {
+  const id = useId();
   return (
     <div className="space-y-2">
-      <Label>{label}</Label>
-      <Input type={type} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} />
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} type={type} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} />
     </div>
   );
 }

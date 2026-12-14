@@ -1,5 +1,7 @@
 "use client";
 
+import { NutritionModalSurface } from "@/components/nutrition/nutrition-modal-surface";
+
 import { useEffect, useMemo, useState } from "react";
 import { Plus, ScanLine, X } from "lucide-react";
 
@@ -251,8 +253,7 @@ export function AddToPlanWorkspace({ date, mealSlotKey, onClose, onCommit }: { d
   async function commit() { if (!selectedItems.length || saving) return; setSaving(true); try { await onCommit(selectedItems); onClose(); } catch (cause) { setError(cause instanceof Error ? cause.message : nt("planSaveFailed")); } finally { setSaving(false); } }
 
   return (
-    <div dir={dir} className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 sm:items-center" role="dialog" aria-modal="true" aria-label={nt("addToMealSlot", { meal: mealSlotKey })}>
-      <div className="max-h-[92vh] w-full max-w-2xl overflow-auto rounded-t-3xl bg-background p-4 shadow-xl sm:rounded-3xl sm:p-6">
+    <NutritionModalSurface dir={dir} label={nt("addToMealSlot", { meal: mealSlotKey })} onClose={onClose} outerClassName="fixed inset-0 z-50 flex items-end justify-center bg-black/35 sm:items-center" panelClassName="max-h-[92vh] w-full max-w-2xl overflow-auto rounded-t-3xl bg-background p-4 shadow-xl sm:rounded-3xl sm:p-6">
         <div className="flex items-center justify-between gap-3"><div><h2 className="text-xl font-semibold">{nt("addToMealSlot", { meal: mealSlotKey })}</h2><p className="text-sm text-muted-foreground">{nt("selectMultipleThenAdd", { date })}</p></div><button type="button" onClick={onClose} aria-label={nt("close")} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-muted"><X className="h-5 w-5" /></button></div>
         <input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder={nt("searchFoodsRecipesMeals")} className="mt-4 min-h-12 w-full rounded-xl border border-border bg-background px-4 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring" />
         <div className="mt-2 flex flex-wrap gap-1" aria-label={nt("searchScope")}>
@@ -289,7 +290,6 @@ export function AddToPlanWorkspace({ date, mealSlotKey, onClose, onCommit }: { d
         <div className="mt-4 border-t border-border pt-4"><label className="text-sm font-medium" htmlFor="meal-plan-placeholder">{nt("placeholderLabel")}</label><div className="mt-2 flex gap-2"><input id="meal-plan-placeholder" value={placeholderName} onChange={(event) => setPlaceholderName(event.target.value)} placeholder={nt("placeholderExample")} className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-sm" /><button type="button" onClick={addPlaceholder} className="min-h-11 rounded-xl border border-border px-3 text-sm font-medium">{nt("addPlaceholder")}</button></div></div>
         {selectedItems.length ? <div className="mt-4 border-t border-border pt-4"><p className="text-sm font-semibold">{nt("selectedCount", { count: selectedItems.length })}</p><ul className="mt-2 space-y-1 text-sm text-muted-foreground">{selectedNames.map((name, index) => <li key={`${name}-${index}`}><bdi dir="auto">{name}</bdi></li>)}</ul></div> : null}
         <div className="sticky bottom-0 mt-4 flex justify-end gap-2 border-t border-border bg-background pt-4"><button type="button" onClick={onClose} className="min-h-11 rounded-xl px-4 text-sm font-medium">{nt("cancel")}</button><button type="button" disabled={!selectedItems.length || saving} onClick={() => void commit()} className="min-h-11 rounded-xl bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-50">{saving ? nt("saving") : `${nt("add")} ${selectedItems.length || ""}`.trim()}</button></div>
-      </div>
-    </div>
+    </NutritionModalSurface>
   );
 }

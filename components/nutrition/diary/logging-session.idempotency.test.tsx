@@ -115,19 +115,92 @@ describe("LoggingSession uncertain-submit idempotency", () => {
     (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = false;
   });
 
-  async function renderSession() {
+  async function renderSession(occurrence: Parameters<typeof LoggingSession>[0]["plannedOccurrence"] = plannedOccurrence) {
     await act(async () => {
       root.render(createElement(LoggingSession, {
         date: "2026-08-28",
         meal: "Lunch",
         savedMeals: [],
-        plannedOccurrence,
+        plannedOccurrence: occurrence,
         onClose: vi.fn(),
         onConfirmed: vi.fn(),
       }));
     });
     await flush();
   }
+
+  it("does not restore a removed final item when an ordinary diary draft is reopened", async () => {
+    const ordinaryKey = `plaivra:nutrition-v1:diary-draft:${ownerId}:2026-08-28:Lunch`;
+    const nutrition = { caloriesKcal: 120, proteinG: null, carbsG: null, fatG: null };
+    const storedDraft = JSON.stringify({
+      savedAt: Date.now(),
+      plate: [{ id: "food-1", foodName: "Quick food", servingLabel: "1 entry", quantity: 1, nutrition, source: { type: "quick_add", frozenSnapshot: { name: "Quick food", nutrition } } }],
+      pendingOperationId: "old-operation",
+    });
+    const anotherOwnerKey = ordinaryKey.replace(ownerId, "99999999-9999-4999-8999-999999999999");
+    localStorage.setItem(ordinaryKey, storedDraft);
+    localStorage.setItem(anotherOwnerKey, storedDraft);
+    await renderSession(null);
+    expect(host.textContent).toContain("Quick food");
+    const remove = Array.from(host.querySelectorAll("button")).find(button => button.textContent === "Remove");
+    expect(remove).toBeDefined();
+    await act(async () => { remove!.click(); });
+    await flush();
+    expect(host.querySelector("[data-ios-plate-dock]")).toBeNull();
+
+    await act(async () => { root.unmount(); });
+    root = createRoot(host);
+    await renderSession(null);
+    expect(host.querySelector("[data-ios-plate-dock]")).toBeNull();
+    expect(localStorage.getItem(ordinaryKey)).toBeNull();
+    expect(localStorage.getItem(anotherOwnerKey)).toBe(storedDraft);
+    expect(loggedOperationIds()).toEqual([]);
+  });
+
+  it("retains remaining ordinary draft items and clears the previous operation ID after removal", async () => {
+    const ordinaryKey = `plaivra:nutrition-v1:diary-draft:${ownerId}:2026-08-28:Lunch`;
+    const nutrition = { caloriesKcal: 120, proteinG: null, carbsG: null, fatG: null };
+    localStorage.setItem(ordinaryKey, JSON.stringify({
+      savedAt: Date.now(),
+      plate: ["First food", "Second food"].map((foodName, index) => ({
+        id: `food-${index}`, foodName, servingLabel: "1 entry", quantity: 1, nutrition,
+        source: { type: "quick_add", frozenSnapshot: { name: foodName, nutrition } },
+      })),
+      pendingOperationId: "old-operation",
+    }));
+    await renderSession(null);
+    const remove = Array.from(host.querySelectorAll("button")).find(button => button.textContent === "Remove");
+    expect(remove).toBeDefined();
+    await act(async () => { remove!.click(); });
+    await flush();
+    const draft = JSON.parse(localStorage.getItem(ordinaryKey)!);
+    expect(draft.plate.map((item: { foodName: string }) => item.foodName)).toEqual(["Second food"]);
+    expect(draft.pendingOperationId).toBeNull();
+    await act(async () => { root.unmount(); });
+    root = createRoot(host);
+    await renderSession(null);
+    expect(host.querySelector("[data-ios-plate-dock]")?.textContent).toContain("Second food");
+    expect(host.querySelector("[data-ios-plate-dock]")?.textContent).not.toContain("First food");
+  });
+
+  it("discards a cleared planned draft without changing fresh planned-meal prefilling", async () => {
+    await renderSession();
+    await act(async () => { setInputValue(quantityInput(host), "1.5"); });
+    await flush();
+    expect(quantityInput(host).value).toBe("1.5");
+    const remove = Array.from(host.querySelectorAll("button")).find(button => button.textContent === "Remove");
+    expect(remove).toBeDefined();
+    await act(async () => { remove!.click(); });
+    await flush();
+    expect(host.querySelector("[data-ios-plate-dock]")).toBeNull();
+    expect(localStorage.getItem(draftKey)).toBeNull();
+
+    await act(async () => { root.unmount(); });
+    root = createRoot(host);
+    await renderSession();
+    expect(quantityInput(host).value).toBe("1");
+    expect(loggedOperationIds()).toEqual([]);
+  });
 
   it("reuses the same operation ID when an ambiguous submit is retried without editing the Plate", async () => {
     await renderSession();

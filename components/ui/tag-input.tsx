@@ -38,13 +38,13 @@ export function TagInput({
   }
 
   return (
-    <div className="space-y-2">
+    <div data-ios-tag-input className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
       <div className="rounded-[14px] border border-input bg-card p-2 focus-within:ring-2 focus-within:ring-ring">
         {value.length ? (
           <div className="mb-2 flex flex-wrap gap-2">
             {value.map((item) => (
-              <span key={item} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary/10 py-1 ps-3 pe-1 text-sm font-semibold text-primary">
+              <span key={item} data-ios-tag-chip className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary/10 py-1 ps-3 pe-1 text-sm font-semibold text-primary">
                 {item}
                 <button
                   type="button"
@@ -61,7 +61,7 @@ export function TagInput({
             ))}
           </div>
         ) : null}
-        <div className="flex gap-2">
+        <div data-ios-tag-entry className="flex gap-2">
           <Input
             id={id}
             value={draft}

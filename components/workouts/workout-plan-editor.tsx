@@ -303,7 +303,7 @@ export function WorkoutPlanEditor() {
 
       {saveState === "restored" ? <div className="flex gap-3 rounded-2xl border border-warning/40 bg-warning/10 p-4 text-sm"><AlertTriangle className="h-5 w-5 shrink-0" /><div><p className="font-semibold">{tr("draftRestored")}</p><p className="text-muted-foreground">{tr("draftRestoredDescription")}</p></div></div> : null}
 
-      <Card><CardContent className="grid gap-4 p-5 md:grid-cols-2">
+      <Card data-ios-train-editor-basics><CardContent className="grid gap-4 p-5 md:grid-cols-2">
         <div className="space-y-2"><Label htmlFor="plan-name">{tr("planName")}</Label><Input id="plan-name" className="min-h-12" value={draft.name} onChange={(event) => patchPlan({ name: event.target.value })} /></div>
         <div className="space-y-2"><Label htmlFor="plan-goal">{tr("goal")}</Label><Input id="plan-goal" className="min-h-12" value={draft.goal ?? ""} onChange={(event) => patchPlan({ goal: event.target.value || null })} placeholder={tr("goalPlaceholder")} /></div>
         <div className="space-y-2"><Label htmlFor="plan-weeks">{tr("programDuration")}</Label><Input id="plan-weeks" type="number" min={1} max={104} value={draft.program_duration_weeks ?? ""} onChange={(event) => patchPlan({ program_duration_weeks: event.target.value ? Number(event.target.value) : null })} /><p className="text-xs text-muted-foreground">{tr("weeks")}</p></div>

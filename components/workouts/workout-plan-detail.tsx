@@ -168,7 +168,7 @@ export function WorkoutPlanDetail() {
   const exerciseCount = plan.days.reduce((sum, day) => sum + day.exercises.length, 0);
 
   return (
-    <TrainPageContainer className="space-y-8" dir={dir}>
+    <TrainPageContainer className="space-y-8" dir={dir} data-ios-train-detail>
       <Button asChild variant="ghost" className="min-h-11 px-2"><Link href="/my-workout/plans"><ArrowLeft className="h-4 w-4 rtl:rotate-180" /> {tr("backToTrain")}</Link></Button>
       <PageHeading
         title={plan.name}

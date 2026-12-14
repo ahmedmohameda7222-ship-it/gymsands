@@ -142,10 +142,10 @@ export function OAuthCompleteClient() {
 
   if (status === "error") {
     return (
-      <main className="premium-page-bg flex min-h-screen items-center justify-center px-4">
-        <div className="w-full max-w-md rounded-[24px] bg-card p-8 text-center shadow-luxe">
-          <h1 className="text-xl font-semibold">Sign-in incomplete</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{errorMessage}</p>
+      <main id="main-content" data-ios-auth-flow="oauth-return" data-ios-auth-state="error" className="premium-page-bg flex min-h-screen items-center justify-center px-4">
+        <div data-ios-auth-panel className="w-full max-w-md rounded-[24px] bg-card p-8 text-center shadow-luxe">
+          <h1 data-ios-auth-heading className="text-xl font-semibold">Sign-in incomplete</h1>
+          <p role="alert" className="mt-2 text-sm text-muted-foreground">{errorMessage}</p>
           <button
             onClick={handleRetry}
             className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
@@ -164,9 +164,9 @@ export function OAuthCompleteClient() {
   }
 
   return (
-    <main className="premium-page-bg flex min-h-screen items-center justify-center px-4">
-      <div className="flex flex-col items-center gap-3 text-muted-foreground">
-        <Loader2 className="h-6 w-6 animate-spin" />
+    <main data-ios-auth-flow="oauth-return" data-ios-auth-state="loading" className="premium-page-bg flex min-h-screen items-center justify-center px-4">
+      <div role="status" className="flex flex-col items-center gap-3 text-muted-foreground">
+        <Loader2 aria-hidden="true" className="h-6 w-6 animate-spin" />
         <p className="text-sm">Finishing sign-in...</p>
       </div>
     </main>

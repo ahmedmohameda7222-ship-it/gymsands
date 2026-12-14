@@ -38,9 +38,10 @@ function format(value: number | null, unit: string, locale: string) {
   return value === null ? "—" : `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(Math.round(value * 10) / 10)}${unit}`;
 }
 
-export function PlannedNutritionSummary({ occurrences, target }: {
+export function PlannedNutritionSummary({ occurrences, target, showProgress = false }: {
   occurrences: PlannedOccurrenceRow[];
   target: NutritionTargetValues | null;
+  showProgress?: boolean;
 }) {
   const { nt, language, dir, locale } = useNutritionV1Translation();
   const total = empty();
@@ -64,6 +65,9 @@ export function PlannedNutritionSummary({ occurrences, target }: {
   const difference = incomplete > 0 || target?.calories === null || target?.calories === undefined || knownCalories === null
     ? null
     : target.calories - knownCalories;
+  const plannedProgress = showProgress && incomplete === 0 && estimatedCount === 0 && knownCalories !== null && Number.isFinite(knownCalories) && target?.calories != null && Number.isFinite(target.calories) && target.calories > 0
+    ? { value: Math.min(knownCalories, target.calories), max: target.calories }
+    : null;
   const remainingText = difference === null
     ? (language === "ar" ? "لا توجد مقارنة مكتملة مع الهدف" : language === "de" ? "Kein vollständiger Zielvergleich" : "No complete target comparison")
     : difference >= 0
@@ -99,7 +103,8 @@ export function PlannedNutritionSummary({ occurrences, target }: {
         </div>
         {incomplete ? <p className="text-sm text-muted-foreground">{language === "ar" ? `+ ${incomplete} عنصر بتغذية غير مكتملة` : language === "de" ? `+ ${incomplete} Element(e) ohne vollständige Nährwerte` : `+ ${incomplete} item${incomplete === 1 ? "" : "s"} without complete nutrition`}</p> : null}
       </div>
-      <div className="mt-3 grid grid-cols-3 gap-3 text-sm">
+      {plannedProgress ? <progress data-ios-meal-plan-progress className="mt-3 block h-2 w-full" value={plannedProgress.value} max={plannedProgress.max} aria-label={language === "ar" ? "السعرات المخططة مقارنة بالهدف" : language === "de" ? "Geplante Kalorien im Verhältnis zum Ziel" : "Planned calories against target"} aria-valuetext={caloriesHeadline} /> : null}
+      <div data-ios-meal-plan-macros className="mt-3 grid grid-cols-3 gap-3 text-sm">
         <div><p className="text-muted-foreground">{nt("macroProtein")}</p><p className="font-medium" dir="auto">{format(total.protein_g, "g", locale)}{incomplete === 0 && target?.protein_g !== null && target?.protein_g !== undefined ? ` / ${format(target.protein_g, "g", locale)}` : ""}</p></div>
         <div><p className="text-muted-foreground">{nt("macroCarbs")}</p><p className="font-medium" dir="auto">{format(total.carbs_g, "g", locale)}{incomplete === 0 && target?.carbs_g !== null && target?.carbs_g !== undefined ? ` / ${format(target.carbs_g, "g", locale)}` : ""}</p></div>
         <div><p className="text-muted-foreground">{nt("macroFat")}</p><p className="font-medium" dir="auto">{format(total.fat_g, "g", locale)}{incomplete === 0 && target?.fat_g !== null && target?.fat_g !== undefined ? ` / ${format(target.fat_g, "g", locale)}` : ""}</p></div>

@@ -69,7 +69,7 @@ async function createContext(browser, spec) {
 
   await context.addInitScript(({ languageKey, userId, favoriteIds }) => {
     localStorage.setItem("plaivra.language.v1", languageKey);
-    localStorage.setItem("plaivra-theme-id", "olive");
+    localStorage.setItem("plaivra-appearance-mode", "light");
     localStorage.setItem(`plaivra-exercise-favorites:${userId}`, JSON.stringify(favoriteIds));
     localStorage.setItem(`plaivra-custom-exercises:${userId}`, JSON.stringify([]));
   }, { languageKey: spec.key, userId: mockUserId, favoriteIds: spec.favoriteIds || [] });
@@ -382,6 +382,8 @@ try {
 const report = {
   status: "pass",
   gate: "EXERCISE-LIBRARY-RUNTIME-LOCALE",
+  headSha: process.env.QA_HEAD_SHA || null,
+  workflowRunId: process.env.QA_WORKFLOW_RUN_ID || null,
   strictRawCatalogLocales: [...supportedCatalogLocales],
   scenarios: results
 };

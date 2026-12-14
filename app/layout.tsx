@@ -2,6 +2,9 @@ import type { Metadata, Viewport } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
 import "./globals.css";
+import "./ios-liquid-glass.css";
+import "./ios-domain-surfaces.css";
+import { iosPresentationBootstrapScript } from "@/lib/platform/ios-presentation";
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { SuccessFeedbackProvider } from "@/components/feedback/success-feedback";
 import { PerformanceReporter } from "@/components/observability/performance-reporter";
@@ -42,6 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: createThemeBootstrapScript() }} />
+        <script dangerouslySetInnerHTML={{ __html: iosPresentationBootstrapScript }} />
       </head>
       <body className="font-sans">
         <a

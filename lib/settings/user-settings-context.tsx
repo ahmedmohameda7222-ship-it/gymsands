@@ -13,7 +13,7 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { useToast } from "@/components/ui/toaster";
 import { readStoredLanguagePreference } from "@/lib/i18n/client-language-preference";
 import type { LanguagePreference } from "@/lib/i18n/config";
-import { isThemeId, legacyThemeCacheKey, themeCacheKey } from "@/lib/themes";
+import { cacheAppearance, readCachedAppearance } from "@/lib/themes";
 import {
   defaultUserAppSettings,
   normalizeUserAppSettings,
@@ -38,28 +38,6 @@ type UserSettingsProviderProps = {
 
 const UserSettingsContext = createContext<UserSettingsContextValue | null>(null);
 
-function readCachedThemeId() {
-  if (typeof window === "undefined") return null;
-  try {
-    const cached =
-      window.localStorage.getItem(themeCacheKey) ??
-      window.localStorage.getItem(legacyThemeCacheKey);
-    return isThemeId(cached) ? cached : null;
-  } catch {
-    return null;
-  }
-}
-
-function cacheThemeId(themeId: UserAppSettings["themeId"]) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(themeCacheKey, themeId);
-    window.localStorage.removeItem(legacyThemeCacheKey);
-  } catch {
-    // Local storage is only a paint cache; the bootstrap/database remains authoritative.
-  }
-}
-
 function withUser(
   settings: UserAppSettings,
   userId: string | null | undefined,
@@ -67,9 +45,8 @@ function withUser(
   return { ...settings, userId: userId ?? settings.userId };
 }
 
-function withCachedTheme(settings: UserAppSettings) {
-  const cachedThemeId = readCachedThemeId();
-  return cachedThemeId ? { ...settings, themeId: cachedThemeId } : settings;
+function withCachedAppearance(settings: UserAppSettings) {
+  return { ...settings, theme: readCachedAppearance() };
 }
 
 function withDevicePublicPreferences(
@@ -77,7 +54,7 @@ function withDevicePublicPreferences(
   initialLanguagePreference: LanguagePreference,
 ): UserAppSettings {
   return {
-    ...withCachedTheme(settings),
+    ...withCachedAppearance(settings),
     language: readStoredLanguagePreference() ?? initialLanguagePreference,
   };
 }
@@ -106,7 +83,7 @@ export function UserSettingsProvider({
   const userId = user?.id ?? null;
   const { toast } = useToast();
   const [settings, setSettings] = useState<UserAppSettings>(() =>
-    withCachedTheme({
+    withCachedAppearance({
       ...defaultUserAppSettings,
       language: initialLanguagePreference,
     }),
@@ -116,7 +93,7 @@ export function UserSettingsProvider({
   const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
-    setSettings((current) => withCachedTheme(current));
+    setSettings((current) => withCachedAppearance(current));
   }, []);
 
   useEffect(() => {
@@ -136,7 +113,7 @@ export function UserSettingsProvider({
 
     if (bootstrapStatus === "ready" && bootstrap?.userId === userId) {
       const authoritative = bootstrap.settings;
-      cacheThemeId(authoritative.themeId);
+      cacheAppearance(authoritative.theme);
       setSettings(authoritative);
       setSaveError(null);
       setIsLoadingSettings(false);
@@ -145,7 +122,7 @@ export function UserSettingsProvider({
 
     if (settings.userId !== userId) {
       setSettings(
-        withCachedTheme(authenticatedDefaults(userId, initialLanguagePreference)),
+        withCachedAppearance(authenticatedDefaults(userId, initialLanguagePreference)),
       );
     }
 
@@ -155,7 +132,7 @@ export function UserSettingsProvider({
       setSettings((current) =>
         current.userId === userId
           ? current
-          : withCachedTheme(
+          : withCachedAppearance(
               authenticatedDefaults(userId, initialLanguagePreference),
             ),
       );
@@ -183,7 +160,7 @@ export function UserSettingsProvider({
 
   const visibleSettings = useMemo(() => {
     if (userId && settings.userId !== userId) {
-      return withCachedTheme(
+      return withCachedAppearance(
         authenticatedDefaults(userId, initialLanguagePreference),
       );
     }
@@ -199,16 +176,16 @@ export function UserSettingsProvider({
   const updateSettings = useCallback(
     async (patch: Partial<UserAppSettings>) => {
       const previous = visibleSettings;
-      const optimistic = withUser({ ...visibleSettings, ...patch }, userId);
+      const optimistic = normalizeUserAppSettings(withUser({ ...visibleSettings, ...patch }, userId), userId ?? visibleSettings.userId);
 
       setSettings(optimistic);
-      cacheThemeId(optimistic.themeId);
+      cacheAppearance(optimistic.theme);
       if (!userId) return optimistic;
       setIsSavingSettings(true);
       setSaveError(null);
       try {
         const saved = await upsertUserAppSettings(userId, patch);
-        cacheThemeId(saved.themeId);
+        cacheAppearance(saved.theme);
         setSettings(saved);
         return saved;
       } catch (error) {
@@ -217,7 +194,7 @@ export function UserSettingsProvider({
             ? error.message
             : "Settings could not be saved.";
         setSettings(previous);
-        cacheThemeId(previous.themeId);
+        cacheAppearance(previous.theme);
         setSaveError(message);
         toast({
           title: "Settings could not be saved",
@@ -238,19 +215,19 @@ export function UserSettingsProvider({
     const optimistic = authenticatedDefaults(userId);
 
     setSettings(optimistic);
-    cacheThemeId(optimistic.themeId);
+    cacheAppearance(optimistic.theme);
     setIsSavingSettings(true);
     setSaveError(null);
     try {
       const saved = await resetUserAppSettings(userId);
-      cacheThemeId(saved.themeId);
+      cacheAppearance(saved.theme);
       setSettings(saved);
       return saved;
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Settings could not be reset.";
       setSettings(previous);
-      cacheThemeId(previous.themeId);
+      cacheAppearance(previous.theme);
       setSaveError(message);
       toast({
         title: "Settings could not be reset",

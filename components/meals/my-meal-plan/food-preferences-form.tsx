@@ -75,12 +75,18 @@ type FoodPreferencesCopy = { [Key in keyof typeof copy.en]: string };
 
 export function FoodPreferencesForm() {
   const { user } = useAuth();
-  const userId = user?.id;
+  return <FoodPreferencesEditor key={user?.id ?? "signed-out"} userId={user?.id} />;
+}
+
+function FoodPreferencesEditor({ userId }: { userId?: string }) {
   const { language, dir } = useTranslation();
   const c = copy[language];
   const { toast } = useToast();
   const [state, dispatch] = useReducer(foodPreferencesReducer, initialFoodPreferencesState);
   const requestId = useRef(0);
+  const pending = useRef(false);
+  const copyRef = useRef(c);
+  useEffect(() => { copyRef.current = c; }, [c]);
   const dirty = foodPreferencesIsDirty(state);
   const editable = foodPreferencesCanEdit(state);
   const validation = useMemo(() => state.form ? validateFoodPreferencesDraft(state.form) : {}, [state.form]);
@@ -89,7 +95,7 @@ export function FoodPreferencesForm() {
     const currentRequest = ++requestId.current;
     dispatch({ type: "load-start" });
     if (!userId) {
-      dispatch({ type: "load-error", message: c.signInError });
+      dispatch({ type: "load-error", message: copyRef.current.signInError });
       return;
     }
     try {
@@ -97,10 +103,10 @@ export function FoodPreferencesForm() {
       if (requestId.current === currentRequest) dispatch({ type: "load-success", value });
     } catch (error) {
       if (requestId.current === currentRequest) {
-        dispatch({ type: "load-error", message: userSafeError(error, c.loadError) });
+        dispatch({ type: "load-error", message: userSafeError(error, copyRef.current.loadError) });
       }
     }
-  }, [c.loadError, c.signInError, userId]);
+  }, [userId]);
 
   useEffect(() => {
     void loadPreferences();
@@ -108,40 +114,45 @@ export function FoodPreferencesForm() {
   }, [loadPreferences]);
 
   useEffect(() => {
-    if (!dirty || !editable) return;
+    if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty, editable]);
+  }, [dirty]);
 
   function change(patch: Partial<FoodPreferencesDraft>) {
-    if (!state.form || !editable) return;
+    if (!state.form || !editable || pending.current) return;
     dispatch({ type: "change", value: { ...state.form, ...patch } });
   }
 
   async function save() {
-    if (!userId || !state.form || !foodPreferencesCanSave(state)) return;
+    if (!userId || !state.form || !foodPreferencesCanSave(state) || pending.current) return;
+    const currentRequest = requestId.current;
+    pending.current = true;
     dispatch({ type: "save-start" });
     try {
       const value = await upsertNutritionPreferenceProfile(userId, foodPreferencesDraftToInput(state.form));
+      if (requestId.current !== currentRequest) return;
       dispatch({ type: "save-success", value });
       toast({ title: c.saved });
     } catch (error) {
-      dispatch({ type: "save-error", message: userSafeError(error, c.saveError) });
+      if (requestId.current === currentRequest) dispatch({ type: "save-error", message: userSafeError(error, c.saveError) });
+    } finally {
+      pending.current = false;
     }
   }
 
   if (state.phase === "idle" || state.phase === "loading") {
-    return <div className="space-y-5" dir={dir}><p className="max-w-3xl text-sm leading-6 text-muted-foreground">{c.intro}</p><p className="text-sm text-muted-foreground" role="status" aria-live="polite">{c.loading}</p></div>;
+    return <div data-ios-food-preferences-form className="space-y-5" dir={dir}><p className="max-w-3xl text-sm leading-6 text-muted-foreground">{c.intro}</p><p className="text-sm text-muted-foreground" role="status" aria-live="polite">{c.loading}</p></div>;
   }
 
   if (state.phase === "load-error") {
-    return <div className="space-y-5" dir={dir}><p className="max-w-3xl text-sm leading-6 text-muted-foreground">{c.intro}</p><div className="rounded-[18px] border border-destructive/30 bg-destructive/10 p-4" role="alert"><div className="flex items-center gap-2 font-semibold"><AlertTriangle className="h-5 w-5" />{c.loadError}</div><p className="mt-2 text-sm text-muted-foreground">{state.loadError}</p><p className="mt-1 text-sm text-muted-foreground">{c.loadErrorHelp}</p><Button className="mt-4 min-h-11" onClick={() => void loadPreferences()}><RefreshCw className="h-4 w-4" />{c.retry}</Button></div></div>;
+    return <div data-ios-food-preferences-form className="space-y-5" dir={dir}><p className="max-w-3xl text-sm leading-6 text-muted-foreground">{c.intro}</p><div className="rounded-[18px] border border-destructive/30 bg-destructive/10 p-4" role="alert"><div className="flex items-center gap-2 font-semibold"><AlertTriangle className="h-5 w-5" />{c.loadError}</div>{state.loadError && state.loadError !== c.loadError ? <p className="mt-2 text-sm text-muted-foreground">{state.loadError}</p> : null}<p className="mt-1 text-sm text-muted-foreground">{c.loadErrorHelp}</p><Button className="mt-4 min-h-11" disabled={!userId} onClick={() => void loadPreferences()}><RefreshCw className="h-4 w-4" />{c.retry}</Button></div></div>;
   }
 
   const form = state.form!;
   const disabled = state.phase === "saving";
-  return <div className="space-y-5" dir={dir}>
+  return <div data-ios-food-preferences-form className="space-y-5" dir={dir}>
     <p className="max-w-3xl text-sm leading-6 text-muted-foreground">{c.intro}</p>
     <PreferenceSection title={c.taste} description={c.tasteDesc}>
       <TagInput id="preferred-cuisines" label={c.cuisines} value={form.preferred_cuisines} onChange={(preferred_cuisines) => change({ preferred_cuisines })} addLabel={c.add} removeLabel={c.remove} disabled={disabled} />
@@ -160,7 +171,7 @@ export function FoodPreferencesForm() {
       <Field id="shopping-routine" label={c.shopping} value={form.grocery_style_preference ?? ""} disabled={disabled} onChange={(value) => change({ grocery_style_preference: value || null })} />
     </PreferenceSection>
     {state.saveError ? <div className="rounded-[14px] border border-destructive/30 bg-destructive/10 p-3 text-sm" role="alert">{state.saveError}</div> : null}
-    <div className="sticky bottom-20 z-10 flex flex-col gap-3 rounded-[16px] border bg-card/95 p-3 shadow-lg backdrop-blur sm:bottom-3 sm:flex-row sm:items-center sm:justify-between"><p className={dirty ? "text-sm font-medium text-warning" : "text-sm text-muted-foreground"}>{dirty ? c.unsaved : c.current}</p><Button className="min-h-12" onClick={() => void save()} disabled={!foodPreferencesCanSave(state)}><Save className="h-4 w-4" />{state.phase === "saving" ? c.saving : c.save}</Button></div>
+    <div data-ios-context-actions className="sticky bottom-20 z-10 flex flex-col gap-3 rounded-[16px] border bg-card/95 p-3 shadow-lg backdrop-blur sm:bottom-3 sm:flex-row sm:items-center sm:justify-between"><p role="status" className={dirty ? "text-sm font-medium text-warning" : "text-sm text-muted-foreground"}>{dirty ? c.unsaved : c.current}</p><Button className="min-h-12" onClick={() => void save()} disabled={!foodPreferencesCanSave(state)}><Save className="h-4 w-4" />{state.phase === "saving" ? c.saving : c.save}</Button></div>
   </div>;
 }
 
@@ -172,7 +183,7 @@ function validationMessage(code: FoodPreferencesValidationErrors[keyof FoodPrefe
 }
 
 function PreferenceSection({ title, description, children }: { title: string; description: string; children: ReactNode }) {
-  return <section className="border-t pt-5 first:border-t-0 first:pt-0"><h2 className="text-lg font-semibold">{title}</h2><p className="mt-1 text-sm text-muted-foreground">{description}</p><div className="mt-4 grid gap-4 sm:grid-cols-2">{children}</div></section>;
+  return <section data-ios-context-section className="border-t pt-5 first:border-t-0 first:pt-0"><h2 className="text-lg font-semibold">{title}</h2><p className="mt-1 text-sm text-muted-foreground">{description}</p><div className="mt-4 grid gap-4 sm:grid-cols-2">{children}</div></section>;
 }
 
 function Field({ id, label, value, onChange, type = "text", inputMode, min, max, step, error, disabled }: { id: string; label: string; value: string; onChange: (value: string) => void; type?: string; inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"]; min?: string; max?: string; step?: string; error?: string; disabled?: boolean }) {

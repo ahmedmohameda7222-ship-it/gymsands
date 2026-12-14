@@ -59,17 +59,17 @@ export function ProfileSummaryCard({ onboarding }: ProfileSummaryCardProps) {
   }
 
   return (
-    <Card variant="glassStrong" className="overflow-hidden">
+    <Card data-ios-profile-card variant="glassStrong" className="overflow-hidden">
       <CardContent className="p-5">
         <div className="flex items-center gap-4">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-3xl bg-primary/10 text-xl font-semibold text-primary">
+          <div data-ios-profile-avatar className="flex h-16 w-16 shrink-0 items-center justify-center rounded-3xl bg-primary/10 text-xl font-semibold text-primary">
             {initials}
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
               {completionLabel}
             </p>
-            <h2 className="mt-1 truncate text-lg font-semibold tracking-tight text-foreground">
+            <h2 data-ios-profile-name className="mt-1 truncate text-lg font-semibold tracking-tight text-foreground">
               {hideProfileDetails ? t("nav.member") : profile?.full_name || t("profile.complete")}
             </h2>
             {!hideProfileDetails ? (
@@ -96,7 +96,7 @@ export function ProfileSummaryCard({ onboarding }: ProfileSummaryCardProps) {
           </Button>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2">
+        <div data-ios-profile-actions className="mt-4 grid grid-cols-2 gap-2">
           <Button asChild variant="outline" className="min-h-12 w-full">
             <Link href="/profile">
               <UserRound className="h-4 w-4" />

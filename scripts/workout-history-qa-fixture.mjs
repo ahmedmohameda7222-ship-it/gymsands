@@ -315,8 +315,8 @@ export async function installWorkoutHistoryQaFixture(
       localStorage.setItem("plaivra.qa.workout-history-scenario", name);
       localStorage.setItem("plaivra.language.v1", language);
       localStorage.setItem(
-        "plaivra-theme-id",
-        theme === "dark" ? "elite-noir" : "olive",
+        "plaivra-appearance-mode",
+        theme,
       );
       Object.defineProperty(window.navigator, "onLine", {
         configurable: true,
