@@ -552,7 +552,7 @@ async function assertShellHeader(page, scene) {
 
 // Keep the full week reachable without horizontal scrolling and allow
 // weekday labels to scale independently of the day number.
-async function assertIosMealPlanWeekStrip(page) {
+async function assertIosMealPlanWeekStrip(page, evidenceDir, name) {
   const strip = page.locator('[data-ios-route="/my-meal-plan"] .grid:has(> button[aria-current="date"])');
   await strip.waitFor();
   const initial = await page.evaluate(() => ({
@@ -579,6 +579,8 @@ async function assertIosMealPlanWeekStrip(page) {
             range.selectNodeContents(label);
             const text = range.getBoundingClientRect();
             return {
+              label: label.textContent,
+              labelWidth: text.width,
               width: box.width, height: box.height,
               contained: box.left >= bounds.left - .5 && box.right <= bounds.right + .5,
               labelContained: text.left >= box.left - .5 && text.right <= box.right + .5,
@@ -587,6 +589,7 @@ async function assertIosMealPlanWeekStrip(page) {
           }),
         };
       });
+      await writeFile(path.join(evidenceDir, name + "-week-root-text-" + scale * 100 + "-geometry.json"), JSON.stringify(metrics, null, 2));
       assert.equal(metrics.count, 7, "all seven days remain available");
       assert.equal(metrics.selected, 1, "one selected day");
       assert.ok(metrics.overflow <= 1, "week strip does not require horizontal scrolling: " + JSON.stringify(metrics));
@@ -661,7 +664,7 @@ async function checkDomainHierarchy(page, scene, baseUrl, evidenceDir) {
         const navTop = (await page.locator("[data-ios-mobile-nav]").boundingBox())?.y;
         const summaryTop = (await page.locator(summary).boundingBox())?.y;
         assert.ok(navTop !== undefined && summaryTop !== undefined && summaryTop < navTop, "planned nutrition headline above floating navigation");
-        await assertIosMealPlanWeekStrip(page);
+        await assertIosMealPlanWeekStrip(page, evidenceDir, scene.id + "-domain-my-meal-plan");
       }
     }
     if (route === "/settings") {

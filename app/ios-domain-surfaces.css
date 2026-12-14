@@ -143,9 +143,38 @@
 
   /* 11 — Planning and shopping: one compact week, actual meal slots,
      independent grocery and derived-needs groups. */
+  html[data-plaivra-presentation="ios"] [data-ios-meal-plan-header] {
+    padding-block-end: 12px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-plan-intro] {
+    gap: 10px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-plan-top-actions] {
+    width: 100%;
+    gap: 6px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-plan-top-actions] > :is(button, a) {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    padding-inline: 8px;
+    justify-content: center;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-plan-top-actions] svg {
+    flex: none;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-plan-week-controls] {
+    margin-block-start: 12px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-meal-plan-selected-day] {
+    padding-block: 12px;
+  }
   html[data-plaivra-presentation="ios"] [data-ios-meal-plan-week-strip] {
     container: ios-plan-week / inline-size;
     min-width: 0;
+    margin-block-start: 8px;
   }
   html[data-plaivra-presentation="ios"] [data-ios-meal-plan-week-strip] > .grid {
     gap: 0;
@@ -166,9 +195,14 @@
       grid-template-columns: repeat(4, minmax(44px, 1fr));
     }
   }
-  @container ios-plan-week (max-width: 10rem) {
+  @container ios-plan-week (max-width: 16rem) {
     html[data-plaivra-presentation="ios"] [data-ios-meal-plan-week-strip] > .grid {
       grid-template-columns: repeat(3, minmax(44px, 1fr));
+    }
+  }
+  @container ios-plan-week (max-width: 13rem) {
+    html[data-plaivra-presentation="ios"] [data-ios-meal-plan-week-strip] > .grid {
+      grid-template-columns: repeat(2, minmax(44px, 1fr));
     }
   }
   html[data-plaivra-presentation="ios"] [data-ios-route="/my-meal-plan"] main > section[dir] {
