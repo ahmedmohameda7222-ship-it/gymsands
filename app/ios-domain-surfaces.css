@@ -488,8 +488,57 @@
     letter-spacing: -.025em;
     font-variant-numeric: tabular-nums;
   }
-  html[data-plaivra-presentation="ios"] [data-ios-route^="/personal-records"] main header {
+  html[data-plaivra-presentation="ios"] [data-ios-records-page] {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-records-page] header {
     flex-wrap: wrap;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-records-page] header > div {
+    flex: 1 1 11rem;
+    min-width: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-record-row] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    min-height: 56px;
+    align-items: center;
+    overflow-wrap: anywhere;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-record-row] > div {
+    grid-column: 1;
+    min-width: 0;
+    text-align: start;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-record-chevron] {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-record-current-best] {
+    background: var(--surface);
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--ios-card-radius);
+    padding: 16px;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-record-history-row] {
+    flex-wrap: wrap;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-record-history-row] > div:first-child {
+    flex: 1 1 8rem;
+    min-width: 0;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-record-actions] {
+    flex-wrap: wrap;
+    margin-inline-start: auto;
+  }
+  html[data-plaivra-presentation="ios"] [data-ios-records-page] :is(button, a[data-ios-button-variant]) {
+    min-width: 44px;
+    min-height: 44px;
+    max-width: 100%;
+    height: auto;
+    white-space: normal;
   }
   html[data-plaivra-presentation="ios"] [data-ios-route^="/personal-records"] #your-records + div {
     background: var(--surface);

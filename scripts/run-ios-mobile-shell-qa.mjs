@@ -975,6 +975,61 @@ async function checkIosProgressForms(page, scene, baseUrl, evidenceDir) {
   }
 }
 
+// Read-only record fixtures exercise both routes without altering record authority.
+async function checkIosPersonalRecords(page, scene, baseUrl, evidenceDir) {
+  const subject = { identityKind: "verified_activity", identity: "strength:qa-record", name: "Standing unilateral overhead shoulder press", sportDomain: "strength", sportName: "Strength" };
+  const definition = { id: "highest-load-v1", key: "highest_load", version: "1", label: "Highest load", comparisonDirection: "higher_better", canonicalUnit: "kg" };
+  const currentBest = { eventId: "qa-current", lineageId: "qa-lineage", subject, definition, value: 42.5, context: [], achievedAt: "2026-12-01T12:00:00Z", rawAchievedAt: "2026-12-01T12:00:00Z", source: "verified", sourceWorkoutId: "qa-workout", notes: null, editable: false, eventSemanticsVersion: "verified-set-event-v2", editAuthority: null };
+  const previousBest = { ...currentBest, eventId: "qa-previous", value: 40, source: "manual", sourceWorkoutId: null, editable: true, notes: "QA record note", eventSemanticsVersion: "manual-event-time-v1", editAuthority: { catalogRevisionId: null, authoritySnapshot: {} } };
+  const lineage = { lineageId: currentBest.lineageId, subject, definition, currentBest, previousBest };
+  const list = { latestAchievement: currentBest, representedSports: [{ domain: "strength", name: "Strength" }], groups: [{ sportDomain: "strength", sportName: "Strength", records: [lineage] }], nextCursor: null, notices: [] };
+  const detail = { lineage, history: [currentBest, previousBest], selectedEventId: currentBest.eventId, nextCursor: null };
+  const pattern = url => ["/api/personal-records", "/api/personal-records/qa-lineage"].includes(url.pathname);
+  const handler = async route => {
+    assert.equal(route.request().method(), "GET", "read-only record QA must not mutate record history");
+    const body = new URL(route.request().url()).pathname.endsWith("qa-lineage") ? detail : list;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  };
+  await page.route(pattern, handler);
+  try {
+    assert.equal((await page.goto(baseUrl + "/personal-records", { waitUntil: "networkidle", timeout: 30000 }))?.status(), 200);
+    const row = page.locator("[data-ios-record-row]");
+    await row.waitFor();
+    assert.equal(await page.locator("main").count(), 1, "records use the App Shell main landmark");
+    assert.equal(await row.getAttribute("href"), "/personal-records/qa-lineage");
+    for (const scale of [100, 200]) {
+      await page.evaluate(scale => document.documentElement.style.setProperty("font-size", scale + "%", "important"), scale);
+      await waitForRootFontLayout(page, scale === 200 ? 32 : 16);
+      const metrics = await row.evaluate(element => {
+        const box = element.getBoundingClientRect();
+        const arrow = element.querySelector("[data-ios-record-chevron]").getBoundingClientRect();
+        return { height: box.height, arrowOffset: Math.abs(arrow.top + arrow.height / 2 - box.top - box.height / 2), overflow: document.documentElement.scrollWidth > innerWidth + 1 };
+      });
+      assert.ok(metrics.height >= 56 && metrics.arrowOffset < 2 && !metrics.overflow, "record row geometry: " + JSON.stringify(metrics));
+      await captureSettledRoute(page, evidenceDir, scene.id + "-records-" + scale, { top: true });
+    }
+    await row.click();
+    const best = page.locator("[data-ios-record-current-best]");
+    await best.waitFor();
+    assert.equal(await page.locator("main").count(), 1, "record detail uses the App Shell main landmark");
+    assert.equal(await best.locator('a[href="/workout-history/qa-workout"]').count(), 1, "record source is preserved");
+    const history = page.locator("[data-ios-record-history]");
+    assert.equal(await history.locator("article").count(), 2);
+    assert.equal(await history.locator("[data-ios-record-actions] button").count(), 2, "only the manual event has edit/delete actions");
+    for (const scale of [100, 200]) {
+      await page.evaluate(scale => document.documentElement.style.setProperty("font-size", scale + "%", "important"), scale);
+      await waitForRootFontLayout(page, scale === 200 ? 32 : 16);
+      const metrics = await history.locator("[data-ios-record-actions] button").evaluateAll(nodes => nodes.map(node => ({ width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height, label: node.getAttribute("aria-label") })));
+      assert.ok(metrics.every(item => item.width >= 44 && item.height >= 44 && item.label), "manual record action geometry: " + JSON.stringify(metrics));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "record detail horizontal overflow");
+      await captureSettledRoute(page, evidenceDir, scene.id + "-record-detail-" + scale, { top: true });
+    }
+  } finally {
+    await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+    await page.unroute(pattern, handler);
+  }
+}
+
 // Browser emulation on the actual Next.js target; not real-device Safari certification.
 export async function runIosMobileShellQa({ browser, createContext, baseUrl, evidenceDir }) {
   const cases = [
@@ -1098,6 +1153,7 @@ export async function runIosMobileShellQa({ browser, createContext, baseUrl, evi
       if (scene.ios) await checkIosWellnessRoutes(page, scene, baseUrl, evidenceDir);
       if (scene.ios) await checkIosSettingsChildren(page, scene, baseUrl, evidenceDir);
       if (scene.ios) await checkIosProgressForms(page, scene, baseUrl, evidenceDir);
+      if (scene.ios) await checkIosPersonalRecords(page, scene, baseUrl, evidenceDir);
       await checkPlanEditorScope(page, scene, baseUrl, evidenceDir);
       const welcome = await page.goto(`${baseUrl}/welcome`, { waitUntil: "networkidle", timeout: 30_000 });
       assert.equal(welcome?.status(), 200);

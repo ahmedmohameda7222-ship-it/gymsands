@@ -156,7 +156,7 @@ for (const viewport of viewports) {
           const unnamed = interactive.filter((element) => !String(element.getAttribute("aria-label") || element.textContent || element.getAttribute("placeholder") || element.getAttribute("title") || "").trim());
           return {
             h1: document.querySelector("h1")?.textContent?.trim() || null,
-            dir: document.querySelector("main[dir]")?.getAttribute("dir") || root.dir || "ltr",
+            dir: document.querySelector("[data-ios-records-page][dir], main[dir]")?.getAttribute("dir") || root.dir || "ltr",
             theme: root.dataset.theme || null,
             dark: root.classList.contains("dark"),
             hasMain: Boolean(document.querySelector("main")),
