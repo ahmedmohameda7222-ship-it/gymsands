@@ -8,23 +8,25 @@ export type SettingsToggleRowProps = {
   label: string;
   description?: string;
   defaultOn?: boolean;
+  checked?: boolean;
   disabled?: boolean;
   status?: "pending" | "saved" | "error";
   statusText?: string;
   onChange?: (value: boolean) => void;
 };
 
-export function SettingsToggleRow({ label, description, defaultOn = false, disabled = false, status, statusText, onChange }: SettingsToggleRowProps) {
-  const [on, setOn] = useState(defaultOn);
+export function SettingsToggleRow({ label, description, defaultOn = false, checked, disabled = false, status, statusText, onChange }: SettingsToggleRowProps) {
+  const [localOn, setLocalOn] = useState(defaultOn);
+  const on = checked ?? localOn;
 
   useEffect(() => {
-    setOn(defaultOn);
+    setLocalOn(defaultOn);
   }, [defaultOn]);
 
   function toggle() {
     if (disabled) return;
     const next = !on;
-    setOn(next);
+    if (checked === undefined) setLocalOn(next);
     onChange?.(next);
   }
 
