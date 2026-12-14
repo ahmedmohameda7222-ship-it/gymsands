@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect, useMemo, type ReactNode } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { AlertCircle, Ban, CheckCircle2, Eye, EyeOff, KeyRound, Loader2, RefreshCcw, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,6 +10,7 @@ import {
   getAiPermissionSettingsWithStatus,
   saveAiPermissionSettings,
   getDefaultAiPermissionConfig,
+  configToScopes,
   type AiPermissionConfig,
   ALL_AI_PERMISSION_SECTIONS
 } from "@/services/database/ai-permissions";
@@ -31,6 +32,10 @@ const permissionExamples: Record<string, string> = {
 
 export function AiPermissionsCard() {
   const { user } = useAuth();
+  return <AiPermissionsEditor key={user?.id ?? "signed-out"} userId={user?.id} />;
+}
+
+function AiPermissionsEditor({ userId }: { userId?: string }) {
   const { toast } = useToast();
   const { dialog: confirmDialog, ask: confirmAsk } = useConfirm();
   const [isLoading, setIsLoading] = useState(true);
@@ -40,74 +45,116 @@ export function AiPermissionsCard() {
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [loadError, setLoadError] = useState("");
   const [saveError, setSaveError] = useState("");
+  const requestId = useRef(0);
+  const mounted = useRef(false);
+  const ready = useRef(false);
+  const pending = useRef(false);
 
   const loadData = useCallback(async () => {
-    if (!user?.id) {
+    if (!mounted.current || pending.current) return;
+    const request = ++requestId.current;
+    ready.current = false;
+    setHasSavedSettings(false);
+    setSavedAt(null);
+    setSaveError("");
+    if (!userId) {
       setIsLoading(false);
       setLoadError("Sign in again to load your AI permission settings.");
       return;
     }
     setIsLoading(true);
     setLoadError("");
-    setSaveError("");
     try {
-      const result = await getAiPermissionSettingsWithStatus(user.id);
+      const result = await getAiPermissionSettingsWithStatus(userId);
+      if (requestId.current !== request) return;
+      if (result.status.state === "failed") {
+        setLoadError(result.status.message);
+        setConfig(getDefaultAiPermissionConfig());
+        return;
+      }
+      if (result.status.state === "loaded" && !result.config) throw new Error("Unverified permission configuration");
       setConfig(result.config ?? getDefaultAiPermissionConfig());
       setHasSavedSettings(result.status.state === "loaded");
-      if (result.status.state === "failed") setLoadError(result.status.message);
-    } catch (error) {
-      console.warn("Could not load AI permissions:", error);
+      ready.current = true;
+    } catch {
+      if (requestId.current !== request) return;
       setConfig(getDefaultAiPermissionConfig());
-      setHasSavedSettings(false);
       setLoadError("Plaivra could not confirm your saved AI permissions. Retry before making changes.");
     } finally {
-      setIsLoading(false);
+      if (requestId.current === request) setIsLoading(false);
     }
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => {
+    mounted.current = true;
     void loadData();
+    return () => { mounted.current = false; ready.current = false; requestId.current += 1; };
   }, [loadData]);
 
+  function canModify(request = requestId.current) {
+    return mounted.current && ready.current && !pending.current && requestId.current === request;
+  }
+
   async function handleSave() {
-    if (!user?.id || loadError) return;
+    if (!userId || !canModify() || loadError) return;
+    pending.current = true;
+    const request = ++requestId.current;
     setIsSaving(true);
     setSaveError("");
     setSavedAt(null);
     try {
-      await saveAiPermissionSettings(user.id, config);
+      const saved = await saveAiPermissionSettings(userId, config);
+      if (requestId.current !== request) return;
+      const expectedScopes = configToScopes(config).sort();
+      if (!saved || saved.user_id !== userId || saved.access_mode !== config.accessMode ||
+          !Array.isArray(saved.scopes) || JSON.stringify([...saved.scopes].sort()) !== JSON.stringify(expectedScopes)) {
+        ready.current = false;
+        setHasSavedSettings(false);
+        setLoadError("The saved permissions could not be verified. Reload permission settings before making another change.");
+        return;
+      }
       toast({ title: "AI Permissions saved", description: "Your AI access settings have been updated." });
       setHasSavedSettings(true);
       setSavedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
     } catch (error) {
+      if (requestId.current !== request) return;
       const message = userSafeError(error);
       setSaveError(message);
       toast({ title: "Could not save", description: message });
     } finally {
-      setIsSaving(false);
+      pending.current = false;
+      if (requestId.current === request) setIsSaving(false);
     }
   }
 
+  function updateDraft(request: number, update: (current: AiPermissionConfig) => AiPermissionConfig) {
+    if (!canModify(request)) return;
+    setConfig(update);
+    setSavedAt(null);
+    setSaveError("");
+  }
+
   function selectFullAccess() {
-    if (config.accessMode === "full" || loadError || isSaving) return;
+    if (config.accessMode === "full" || !canModify()) return;
+    const request = requestId.current;
     confirmAsk({
       title: "Grant ChatGPT access to all Plaivra areas?",
       description:
         "This lets ChatGPT view and change every supported Plaivra area through authorized tools. You can revoke or narrow access later.",
       confirmLabel: "Grant full access",
-      onConfirm: () => setConfig((current) => ({ ...current, accessMode: "full" }))
+      onConfirm: () => updateDraft(request, (current) => ({ ...current, accessMode: "full" }))
     });
   }
 
   function selectCustomAccess() {
-    if (loadError || isSaving) return;
-    setConfig((current) => ({ ...current, accessMode: "custom" }));
+    updateDraft(requestId.current, (current) => ({ ...current, accessMode: "custom" }));
   }
 
   function toggleRead(section: (typeof ALL_AI_PERMISSION_SECTIONS)[number]) {
-    if (loadError || isSaving) return;
+    if (!canModify()) return;
+    const request = requestId.current;
     const enabled = config.sections[section].read;
-    const apply = () => setConfig((current) => ({
+    const apply = () => updateDraft(request, (current) => current.accessMode !== "custom" || current.sections[section].read !== enabled ? current : ({
       ...current,
       sections: {
         ...current.sections,
@@ -125,9 +172,10 @@ export function AiPermissionsCard() {
   }
 
   function toggleWrite(section: (typeof ALL_AI_PERMISSION_SECTIONS)[number]) {
-    if (loadError || isSaving) return;
+    if (!canModify()) return;
+    const request = requestId.current;
     const enabled = config.sections[section].write;
-    const apply = () => setConfig((current) => ({
+    const apply = () => updateDraft(request, (current) => current.accessMode !== "custom" || current.sections[section].write !== enabled ? current : ({
       ...current,
       sections: {
         ...current.sections,
@@ -162,7 +210,7 @@ export function AiPermissionsCard() {
       <Card data-ios-connection-permissions className="border-border/70">
         <CardContent className="flex items-center gap-3 py-6">
           <Loader2 className="h-5 w-5 animate-spin text-primary" />
-          <p className="text-sm text-muted-foreground">Loading AI permissions...</p>
+          <p role="status" className="text-sm text-muted-foreground">Loading AI permissions...</p>
         </CardContent>
       </Card>
     );
@@ -201,7 +249,7 @@ export function AiPermissionsCard() {
             ) : null}
           </div>
           {loadError ? (
-            <div className="flex gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+            <div role="alert" className="flex gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <p>{loadError}</p>
             </div>
