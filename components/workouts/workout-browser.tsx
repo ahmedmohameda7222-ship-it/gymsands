@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, CheckCircle2, ChevronDown, ExternalLink, Heart, MoreHorizontal, Play, Plus, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -211,7 +211,10 @@ export function WorkoutBrowser() {
     try {
       const result = await getCanonicalWorkoutFilterOptionsWithStatus(catalogLocale);
       setFilterOptions(result.data);
-      setFilters((current) => resolveCanonicalWorkoutFilterValues(current, result.data) as Record<FilterKey, string[]>);
+      setFilters((current) => {
+        const next = resolveCanonicalWorkoutFilterValues(current, result.data) as Record<FilterKey, string[]>;
+        return JSON.stringify(current) === JSON.stringify(next) ? current : next;
+      });
       setFilterStatus(result.status);
     } catch (error) {
       const message = userSafeError(error, tr("exerciseFiltersLoadFallback"));
@@ -235,8 +238,11 @@ export function WorkoutBrowser() {
     persistFilterState(query, filters, showAllWorkouts);
   }, [filters, isHydrated, query, showAllWorkouts]);
 
+  const priorSearchText = useRef("");
   useEffect(() => {
     if (!isHydrated) return;
+    const textChanged = priorSearchText.current !== query.trim();
+    priorSearchText.current = query.trim();
     if (!hasActiveLibraryRequest) {
       setWorkouts([]);
       setNextProviderCursor(null);
@@ -248,11 +254,12 @@ export function WorkoutBrowser() {
       return;
     }
     let active = true;
+    const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setIsLoading(true);
       setNextProviderCursor(null);
       setResultError("");
-      getWorkoutsWithStatus(query.trim(), requestFilters, null, catalogLocale)
+      getWorkoutsWithStatus(query.trim(), requestFilters, null, catalogLocale, { signal: controller.signal })
         .then((result) => {
           if (!active) return;
           setWorkouts(result.data);
@@ -270,20 +277,26 @@ export function WorkoutBrowser() {
         .finally(() => {
           if (active) setIsLoading(false);
         });
-    }, 220);
+    }, textChanged ? 220 : 0);
 
     return () => {
       active = false;
+      controller.abort();
       window.clearTimeout(timer);
     };
   }, [catalogLocale, filters, hasActiveLibraryRequest, isHydrated, query, reloadResultsNonce, requestFilters, tr]);
 
-  const currentCriteria: SuccessfulBrowseCriteria = { query: query.trim(), filters };
-  const displayCriteria = resultError && lastSuccessfulCriteria ? lastSuccessfulCriteria : currentCriteria;
-  const visibleCustomExercises = hasActiveLibraryRequest ? customExercises.filter((workout) => matchesWorkoutRecord(workout, displayCriteria.query, displayCriteria.filters, filterOptions)) : [];
-  const visibleGlobalExercises = hasActiveLibraryRequest ? workouts.filter((workout) => matchesWorkoutRecord(workout, displayCriteria.query, displayCriteria.filters, filterOptions)) : [];
-  const allVisibleWorkouts = [...visibleCustomExercises, ...visibleGlobalExercises].filter((workout, index, all) => all.findIndex((item) => item.id === workout.id) === index);
-  const filteredWorkouts = favoritesOnly ? allVisibleWorkouts.filter((workout) => favoriteIds.includes(workout.id)) : allVisibleWorkouts;
+  const filteredWorkouts = useMemo(() => {
+    if (!hasActiveLibraryRequest) return [];
+    const criteria = resultError && lastSuccessfulCriteria ? lastSuccessfulCriteria : { query: query.trim(), filters };
+    const seen = new Set<string>();
+    const favorites = new Set(favoriteIds);
+    return [...customExercises, ...workouts].filter((workout) => {
+      if (seen.has(workout.id) || !matchesWorkoutRecord(workout, criteria.query, criteria.filters, filterOptions)) return false;
+      seen.add(workout.id);
+      return !favoritesOnly || favorites.has(workout.id);
+    });
+  }, [hasActiveLibraryRequest, resultError, lastSuccessfulCriteria, query, filters, favoriteIds, favoritesOnly, customExercises, workouts, filterOptions]);
   const duplicateExerciseNames = useMemo(() => duplicateWorkoutNames(filteredWorkouts), [filteredWorkouts]);
   const qualityCounts = useMemo(() => summarizeExerciseQuality(filteredWorkouts, duplicateExerciseNames), [duplicateExerciseNames, filteredWorkouts]);
 

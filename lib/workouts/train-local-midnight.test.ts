@@ -118,6 +118,29 @@ describe("Train local-midnight refresh", () => {
     cleanup();
   });
 
+  it("coalesces paired focus and visibility events and avoids reloading the obsolete date", () => {
+    vi.useFakeTimers();
+    let now = new Date(2026, 6, 13, 12, 0, 0);
+    const windowTarget = new EventTargetHarness();
+    const documentTarget = new EventTargetHarness();
+    const onWake = vi.fn();
+    const onDateChange = vi.fn();
+    const cleanup = startTrainLocalDateRefresh({
+      initialDate: "2026-07-13", onDateChange, onWake,
+      dependencies: { getNow: () => now, setTimer: (fn, delay) => setTimeout(fn, delay) as unknown as number,
+        clearTimer: (timer) => clearTimeout(timer as unknown as ReturnType<typeof setTimeout>),
+        windowTarget, documentTarget, isDocumentVisible: () => true }
+    });
+    windowTarget.dispatch("focus");
+    documentTarget.dispatch("visibilitychange");
+    expect(onWake).toHaveBeenCalledTimes(1);
+    now = new Date(2026, 6, 14, 12, 0, 0);
+    windowTarget.dispatch("focus");
+    expect(onDateChange).toHaveBeenCalledWith("2026-07-14");
+    expect(onWake).toHaveBeenCalledTimes(1);
+    cleanup();
+  });
+
   it("cleans up the midnight timer and focus/visibility listeners", () => {
     vi.useFakeTimers();
     const windowTarget = new EventTargetHarness();

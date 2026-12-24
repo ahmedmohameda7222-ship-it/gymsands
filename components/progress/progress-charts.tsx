@@ -17,9 +17,11 @@ import type { CanonicalWorkoutActivity, ProgressEntry } from "@/types";
 export function ProgressCharts({
   entries,
   workoutActivity = [],
+  workoutActivityPending = false,
 }: {
   entries: ProgressEntry[];
   workoutActivity?: CanonicalWorkoutActivity[];
+  workoutActivityPending?: boolean;
 }) {
   const progressData = entries.map((entry) => ({
     date: formatShortDate(entry.entry_date),
@@ -95,7 +97,7 @@ export function ProgressCharts({
           <CardTitle>Workout consistency</CardTitle>
         </CardHeader>
         <CardContent className="h-72">
-          {workoutData.length ? (
+          {workoutActivityPending ? <p className="text-sm text-muted-foreground">Workout context unavailable until loaded.</p> : workoutData.length ? (
             <ResponsiveContainer
               width="100%"
               height="100%"

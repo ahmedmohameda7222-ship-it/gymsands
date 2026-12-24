@@ -74,6 +74,20 @@ describe("canonical Workout History reader authentication", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(listResponse()));
   });
 
+  it("cancels the cursor chain on navigation and never writes an aborted page to cache", async () => {
+    const controller = new AbortController();
+    vi.mocked(fetch).mockImplementationOnce(async () => {
+      controller.abort();
+      const body = await listResponse().json();
+      return new Response(JSON.stringify({...body, nextCursor: "another-page"}), {status:200});
+    });
+    await expect(getCanonicalWorkoutActivity(ownerId, 180, { accessToken:"progress-token", signal:controller.signal })).rejects.toMatchObject({name:"AbortError"});
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({signal:controller.signal}));
+    expect(mocks.writeCache).not.toHaveBeenCalled();
+    expect(mocks.readCache).not.toHaveBeenCalled();
+  });
+
   it("uses an explicit token with zero compatibility session or user lookups", async () => {
     await getCanonicalWorkoutActivity(ownerId, 1, {
       accessToken: "progress-token",

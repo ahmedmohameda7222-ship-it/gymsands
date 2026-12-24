@@ -61,7 +61,7 @@ type PerformedLogRow = DerivedMetricLog & {
   completed_at: string | null;
 };
 
-type SnapshotRow = { id: string; workout_session_id: string; workload_model_version: string };
+type SnapshotRow = { id: string; workout_session_id: string; workload_model_version: string; items: SnapshotItemRow[] };
 type SnapshotItemRow = {
   snapshot_id: string;
   source_plan_exercise_id: string | null;
@@ -245,7 +245,10 @@ async function readSummary(
       "Workout history could not load.",
       503,
     );
-  const row = ((result.data ?? [])[0] ?? {}) as SummaryRow;
+  return normalizeSummary(((result.data ?? [])[0] ?? {}) as SummaryRow);
+}
+
+function normalizeSummary(row: SummaryRow): WorkoutHistoryListSummary {
   return {
     eligibleWorkoutCount: numeric(row.eligible_workout_count) ?? 0,
     trustedDurationMinutes: numeric(row.trusted_duration_minutes),
@@ -255,6 +258,44 @@ async function readSummary(
     reliableVolume: null,
     verifiedRecordCount: numeric(row.verified_record_count),
   };
+}
+
+async function readFirstPage(
+  supabase: SupabaseClient,
+  userId: string,
+  request: WorkoutHistoryListRequest,
+  cursorSecret: string,
+): Promise<[RootPageRow[], WorkoutHistoryListSummary]> {
+  const result = await supabase.rpc("get_workout_history_first_page_v1", {
+    ...rpcParameters(userId, request),
+    p_sort: request.sort ?? "newest",
+    p_limit: Math.min(50, Math.max(1, request.limit ?? 20)) + 1,
+  });
+  // Keep old deployments readable during an additive migration rollout.
+  // Never fall back on permission, validation, network or execution errors.
+  if (result.error?.code === "PGRST202") {
+    return Promise.all([
+      readRootRows(supabase, userId, request, cursorSecret),
+      readSummary(supabase, userId, request),
+    ]);
+  }
+  const summary = result.data?.summary;
+  if (result.error || !Array.isArray(result.data?.roots)
+      || !summary || typeof summary !== "object" || Array.isArray(summary)
+      || !["eligible_workout_count", "trusted_duration_minutes", "completed_set_count",
+        "reliable_volume", "verified_record_count"].every((key) => Object.hasOwn(summary, key))
+      || !Number.isInteger(numeric(summary.eligible_workout_count))
+      || Number(summary.eligible_workout_count) < 0) {
+    throw new WorkoutHistoryReaderError(
+      "history_read_failed",
+      "Workout history could not load.",
+      503,
+    );
+  }
+  return [
+    result.data.roots as RootPageRow[],
+    normalizeSummary(summary as SummaryRow),
+  ];
 }
 
 async function readPageMetadata(
@@ -280,19 +321,15 @@ async function readPageMetadata(
     readInChunks<SnapshotRow>(
       supabase,
       "workout_session_muscle_snapshots",
-      "id,workout_session_id,workload_model_version",
+      "id,workout_session_id,workload_model_version,items:workout_session_muscle_snapshot_items!workout_session_muscle_snapshot_items_owner_fk(snapshot_id,source_plan_exercise_id,source_plan_activity_id,activity_name_snapshot,actual_name_snapshot,planned_global_exercise_id,actual_global_exercise_id,planned_custom_exercise_id,actual_custom_exercise_id,planned_provider,actual_provider,planned_provider_activity_id,actual_provider_activity_id,planned_mapping_set_id,actual_mapping_set_id,planned_custom_mapping_entries,actual_custom_mapping_entries,performed_total_sets)",
       "workout_session_id",
       sessionIds,
     ),
     readWorkoutHistoryPersonalRecordSessions(supabase, userId, sessionIds),
   ]);
-  const items = await readInChunks<SnapshotItemRow>(
-    supabase,
-    "workout_session_muscle_snapshot_items",
-    "snapshot_id,source_plan_exercise_id,source_plan_activity_id,activity_name_snapshot,actual_name_snapshot,planned_global_exercise_id,actual_global_exercise_id,planned_custom_exercise_id,actual_custom_exercise_id,planned_provider,actual_provider,planned_provider_activity_id,actual_provider_activity_id,planned_mapping_set_id,actual_mapping_set_id,planned_custom_mapping_entries,actual_custom_mapping_entries,performed_total_sets",
-    "snapshot_id",
-    snapshots.map((snapshot) => snapshot.id),
-  );
+  // Embed the children over the existing (snapshot_id,user_id) owner FK.
+  // This retains the exact child projection and avoids a second HTTP trip.
+  const items = snapshots.flatMap((snapshot) => snapshot.items);
   const mappingEntries = await readInChunks<MappingEntryRow>(
     supabase,
     "exercise_muscle_mapping_entries",
@@ -444,18 +481,23 @@ export async function listWorkoutHistoryKeyset(
   cursorSecret: string,
 ): Promise<WorkoutHistoryListResponse> {
   const limit = Math.min(50, Math.max(1, request.limit ?? 20));
-  const [rootRows, summary] = await Promise.all([
-    readRootRows(supabase, userId, request, cursorSecret),
-    request.cursor ? Promise.resolve(undefined) : readSummary(supabase, userId, request),
-  ]);
+  const [rootRows, summary] = request.cursor
+    ? [await readRootRows(supabase, userId, request, cursorSecret), undefined] as const
+    : await readFirstPage(supabase, userId, request, cursorSecret);
   const hasMore = rootRows.length > limit;
   const pageRoots = rootRows.slice(0, limit);
-  const [performed, scheduled] = await Promise.all([
+  // The root RPC has already validated ownership and the page boundary.
+  // Read page-scoped metadata alongside the session rows, not after them.
+  // Only session rows returned by the subsequent owner-scoped read can
+  // become activities; an item removed concurrently is never presented.
+  const performedIds = pageRoots
+    .filter((row) => row.source_kind === "performed")
+    .map((row) => row.root_id);
+  const [performed, scheduled, metadata] = await Promise.all([
     readPerformedRoots(supabase, userId, pageRoots),
     readScheduledRoots(supabase, userId, pageRoots),
+    readPageMetadata(supabase, userId, performedIds),
   ]);
-  const performedIds = performed.map((session) => session.id);
-  const metadata = await readPageMetadata(supabase, userId, performedIds);
   const metadataById = new Map(pageRoots.map((row) => [row.root_id, row]));
   const candidates: PerformedWorkoutHistoryCandidate[] = performed.map((session) => {
     const root = metadataById.get(session.id);

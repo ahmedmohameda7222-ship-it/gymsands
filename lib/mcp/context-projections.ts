@@ -468,7 +468,7 @@ async function workoutAdjustment(supabase: SupabaseClient, userId: string, input
   }
   const [plans, constraints, sessions] = await Promise.all([
     supabase.from("user_workout_plans")
-      .select("id,name,goal,is_active,updated_at,user_workout_plan_days(id,day_name,day_number,focus,user_workout_plan_exercises(id,exercise_name,block_type,sets,reps,weight,rest_seconds,tempo,order_index))")
+      .select("id,name,goal,is_active,updated_at,user_workout_plan_days(id,day_name,day_number,focus,user_workout_plan_exercises(id,source_workout_id,exercise_name,block_type,sets,reps,weight,rest_seconds,tempo,order_index))")
       .eq("user_id", userId).eq("is_active", true).limit(1).maybeSingle(),
     supabase.from("user_fitness_constraints")
       .select("injury_or_limitation_labels,areas_to_protect,movement_restrictions,legacy_context_notes")
@@ -771,7 +771,7 @@ export const progressContextOutputSchema = projectionSchema("progress_review", {
   }
 });
 
-const adjustmentExerciseSchema = { type: "object", additionalProperties: false, properties: { id: stringValue, exercise_name: storedTextSchema, block_type: storedTextSchema, sets: numberValue, reps: storedTextSchema, weight: storedTextSchema, rest_seconds: numberValue, tempo: storedTextSchema, order_index: numberValue } } as const;
+const adjustmentExerciseSchema = { type: "object", additionalProperties: false, properties: { id: stringValue, source_workout_id: stringValue, exercise_name: storedTextSchema, block_type: storedTextSchema, sets: numberValue, reps: storedTextSchema, weight: storedTextSchema, rest_seconds: numberValue, tempo: storedTextSchema, order_index: numberValue } } as const;
 const adjustmentDaySchema = { type: "object", additionalProperties: false, properties: { id: stringValue, day_name: storedTextSchema, day_number: numberValue, focus: storedTextSchema, user_workout_plan_exercises: { type: "array", items: adjustmentExerciseSchema } } } as const;
 const adjustmentPlanSchema = { type: "object", additionalProperties: false, properties: { id: stringValue, name: storedTextSchema, goal: storedTextSchema, is_active: booleanValue, updated_at: stringValue, user_workout_plan_days: { type: "array", items: adjustmentDaySchema } } } as const;
 const performedSetSchema = { type: "object", additionalProperties: false, properties: { id: stringValue, plan_exercise_id: stringValue, exercise_name: storedTextSchema, set_number: numberValue, reps: numberValue, weight_kg: numberValue, completed_at: stringValue } } as const;

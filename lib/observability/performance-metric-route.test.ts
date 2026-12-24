@@ -74,6 +74,23 @@ describe("performance metric intake", () => {
     expect(JSON.stringify(logOperationalEvent.mock.calls)).not.toMatch(/user_id|email|prompt|notes/);
   });
 
+  it("logs SPA private gate readiness as milliseconds, without applying the document cold boot budget", async () => {
+    const response = await POST(request(JSON.stringify({
+      ...validPayload(),
+      metric: "PRIVATE_GATE_READY",
+      metricId: "private_gate_ready-250",
+      value: 250,
+      delta: 250,
+    })));
+    expect(response.status).toBe(202);
+    expect(logOperationalEvent).toHaveBeenCalledWith(expect.objectContaining({
+      metric: "PRIVATE_GATE_READY",
+      metric_unit: "ms",
+      budget_maximum: undefined,
+      within_budget: undefined,
+    }));
+  });
+
   it("records release mismatches without rejecting otherwise valid telemetry", async () => {
     const response = await POST(request(JSON.stringify({
       ...validPayload(),

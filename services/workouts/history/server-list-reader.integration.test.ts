@@ -14,9 +14,12 @@ const secret = "workout-history-keyset-test-secret-at-least-32-characters";
 function clientFor(
   rootPages: Array<Record<string, unknown>[]>,
   customizeRows?: (rows: Record<string, Record<string, unknown>[]>) => void,
+  beforeRead?: (table: string) => Promise<void>,
+  firstPageResponse?: { data: unknown; error: { code: string } | null },
 ) {
   const calls: Array<{ kind: "rpc" | "table"; name: string; values?: unknown }> = [];
   let pageIndex = 0;
+  const selections: Array<{ table: string; fields: string }> = [];
   const rows: Record<string, Record<string, unknown>[]> = {
     workout_sessions: [
       {
@@ -82,9 +85,10 @@ function clientFor(
       set_details: { set_type: "working", rpe: 8, rir: 2 },
       segments: [],
     }],
-    workout_session_muscle_snapshots: [{ id: snapshotId, workout_session_id: firstId, workload_model_version: "resistance_sets_v1" }],
+    workout_session_muscle_snapshots: [{ id: snapshotId, workout_session_id: firstId, user_id: userId, workload_model_version: "resistance_sets_v1" }],
     workout_session_muscle_snapshot_items: [{
       snapshot_id: snapshotId,
+      user_id: userId,
       source_plan_exercise_id: "77777777-7777-4777-8777-777777777777",
       source_plan_activity_id: null,
       activity_name_snapshot: "Bench press",
@@ -133,17 +137,21 @@ function clientFor(
   const client = {
     rpc: vi.fn(async (name: string, parameters: Record<string, unknown>) => {
       calls.push({ kind: "rpc", name, values: parameters });
+      const summary = {
+        eligible_workout_count: 2,
+        trusted_duration_minutes: 115,
+        completed_set_count: 2,
+        reliable_volume: null,
+        verified_record_count: null,
+      };
       if (name === "get_workout_history_period_context_v2") {
-        return {
-          data: [{
-            eligible_workout_count: 2,
-            trusted_duration_minutes: 115,
-            completed_set_count: 2,
-            reliable_volume: null,
-            verified_record_count: null,
-          }],
-          error: null,
-        };
+        return { data: [summary], error: null };
+      }
+      if (name === "get_workout_history_first_page_v1") {
+        if (firstPageResponse) return firstPageResponse;
+        const roots = rootPages[Math.min(pageIndex, rootPages.length - 1)] ?? [];
+        pageIndex += 1;
+        return { data: { roots, summary }, error: null };
       }
       if (name === "get_workout_history_pr_projection_inputs_v1") {
         return { data: rows.personal_records, error: null };
@@ -156,7 +164,12 @@ function clientFor(
       const filters = new Map<string, unknown[]>();
       const equalities = new Map<string, unknown>();
       const builder: Record<string, unknown> = {};
-      builder.select = vi.fn(() => builder);
+      let selection = "";
+      builder.select = vi.fn((fields: string) => {
+        selection = fields;
+        selections.push({ table, fields });
+        return builder;
+      });
       builder.eq = vi.fn((field: string, value: unknown) => {
         equalities.set(field, value);
         return builder;
@@ -175,12 +188,22 @@ function clientFor(
         const selected = (rows[table] ?? []).filter((row) =>
           [...equalities].every(([field, value]) => row[field] === value)
           && [...filters].every(([field, values]) => values.includes(row[field])));
-        return Promise.resolve({ data: selected, error: null }).then(resolve, reject);
+        // Model the catalog-backed composite owner foreign key used by the
+        // PostgREST nested selection, while keeping row ownership in fixtures.
+        const data = table === "workout_session_muscle_snapshots"
+          && selection.includes("items:workout_session_muscle_snapshot_items!workout_session_muscle_snapshot_items_owner_fk(")
+          ? selected.map((snapshot) => ({
+              ...snapshot,
+              items: rows.workout_session_muscle_snapshot_items!.filter((item) =>
+                item.snapshot_id === snapshot.id && item.user_id === snapshot.user_id),
+            }))
+          : selected;
+        return Promise.resolve(beforeRead?.(table)).then(() => ({ data, error: null })).then(resolve, reject);
       };
       return builder;
     }),
   };
-  return { client: client as unknown as SupabaseClient, calls };
+  return { client: client as unknown as SupabaseClient, calls, selections };
 }
 
 function root(id: string, effectiveAt: string, durationMinutes: number) {
@@ -231,6 +254,108 @@ describe("Workout History keyset list reader", () => {
     const childCalls = calls.filter((call) => call.kind === "table");
     expect(childCalls.some((call) => JSON.stringify(call.values).includes(secondId))).toBe(false);
     expect(childCalls.some((call) => JSON.stringify(call.values).includes(firstId))).toBe(true);
+  });
+
+  it("loads first-page roots and period context in one request, preserving an empty page summary", async () => {
+    const { client, calls } = clientFor([[]]);
+    const response = await listWorkoutHistoryKeyset(client, userId, {
+      from: "2026-08-01T00:00:00.000Z",
+      to: "2026-09-01T00:00:00.000Z",
+      timezone: "UTC",
+      limit: 1,
+      sort: "longest_duration",
+    }, secret);
+    expect(response.items).toEqual([]);
+    expect(response.summary).toEqual({
+      eligibleWorkoutCount: 2,
+      trustedDurationMinutes: 115,
+      completedSetCount: 2,
+      reliableVolume: null,
+      verifiedRecordCount: null,
+    });
+    expect(response.nextCursor).toBeNull();
+    expect(calls.map((call) => call.name)).toEqual(["get_workout_history_first_page_v1"]);
+    expect(calls[0]?.values).toMatchObject({ p_sort: "longest_duration", p_limit: 2 });
+  });
+
+  it("retains the old read contract only while the additive RPC is absent", async () => {
+    const { client, calls } = clientFor([[]], undefined, undefined, {
+      data: null, error: { code: "PGRST202" },
+    });
+    const response = await listWorkoutHistoryKeyset(client, userId, {
+      from: "2026-08-01T00:00:00.000Z",
+      to: "2026-09-01T00:00:00.000Z",
+      timezone: "UTC",
+    }, secret);
+    expect(response.items).toEqual([]);
+    expect(response.summary?.eligibleWorkoutCount).toBe(2);
+    expect(calls.map((call) => call.name)).toEqual([
+      "get_workout_history_first_page_v1",
+      "get_workout_history_root_page_v1",
+      "get_workout_history_period_context_v2",
+    ]);
+  });
+
+  it.each([
+    { data: null, error: { code: "42501" } },
+    { data: null, error: { code: "57014" } },
+    { data: { roots: [] }, error: null },
+    { data: { roots: [], summary: {} }, error: null },
+  ])("fails closed on a denied, failed or malformed bundle instead of retrying another read path (%j)", async (result) => {
+    const { client, calls } = clientFor([[]], undefined, undefined, result);
+    await expect(listWorkoutHistoryKeyset(client, userId, {
+      from: "2026-08-01T00:00:00.000Z",
+      to: "2026-09-01T00:00:00.000Z",
+      timezone: "UTC",
+    }, secret)).rejects.toMatchObject({ code: "history_read_failed", status: 503 });
+    expect(calls.map((call) => call.name)).toEqual(["get_workout_history_first_page_v1"]);
+  });
+
+  it("starts metadata reads for authorized page roots without waiting for session rows", async () => {
+    const first = root(firstId, "2026-08-10T09:00:00.000Z", 60);
+    const second = root(secondId, "2026-08-09T09:00:00.000Z", 55);
+    let release!: () => void;
+    const slowSessionRead = new Promise<void>((resolve) => { release = resolve; });
+    const { client, calls } = clientFor(
+      [[first, second]],
+      undefined,
+      async (table) => { if (table === "workout_sessions") await slowSessionRead; },
+    );
+    const pending = listWorkoutHistoryKeyset(client, userId, {
+      from: "2026-08-01T00:00:00.000Z",
+      to: "2026-09-01T00:00:00.000Z",
+      timezone: "UTC",
+      limit: 1,
+      statuses: ["completed"],
+      sort: "newest",
+    }, secret);
+    try {
+      await vi.waitFor(() => {
+        expect(calls.some((call) => call.name === "workout_sessions")).toBe(true);
+        const logs = calls.find((call) => call.name === "exercise_logs");
+        expect(logs?.values).toEqual({ field: "workout_session_id", values: [firstId] });
+      }, { timeout: 500 });
+    } finally {
+      release();
+      await pending;
+    }
+  });
+
+  it("reads owner-linked snapshot items with their parent instead of an additional request", async () => {
+    const first = root(firstId, "2026-08-10T09:00:00.000Z", 60);
+    const { client, calls, selections } = clientFor([[first]]);
+    const response = await listWorkoutHistoryKeyset(client, userId, {
+      from: "2026-08-01T00:00:00.000Z",
+      to: "2026-09-01T00:00:00.000Z",
+      timezone: "UTC",
+      limit: 1,
+      statuses: ["completed"],
+      sort: "newest",
+    }, secret);
+    expect(response.items[0]?.muscleIds).toEqual(["pectoralis_major"]);
+    expect(selections.find((selection) => selection.table === "workout_session_muscle_snapshots")?.fields)
+      .toContain("items:workout_session_muscle_snapshot_items!workout_session_muscle_snapshot_items_owner_fk(");
+    expect(calls.some((call) => call.name === "workout_session_muscle_snapshot_items")).toBe(false);
   });
 
   it("passes the signed cursor boundary into the database page RPC", async () => {

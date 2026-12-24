@@ -86,14 +86,11 @@ export async function getProgressPhotos(userId: string) {
   }
 
   const photos = (data ?? []) as Record<string, unknown>[];
-  const signed = await Promise.all(
-    photos.map(async (photo) => {
-      const path = String(photo.storage_path);
-      const result = await client.storage.from(bucket).createSignedUrl(path, 60 * 60);
-      return normalizePhoto(photo, result.data?.signedUrl ?? null);
-    })
-  );
-  return signed;
+  if (!photos.length) return [];
+  const paths = photos.map((photo) => String(photo.storage_path));
+  const result = await client.storage.from(bucket).createSignedUrls(paths, 60 * 60);
+  const signedByPath = new Map((result.data ?? []).map((item) => [item.path, item.error ? null : item.signedUrl]));
+  return photos.map((photo) => normalizePhoto(photo, signedByPath.get(String(photo.storage_path)) ?? null));
 }
 
 export async function uploadProgressPhoto({ userId, type, takenOn, file }: { userId: string; type: ProgressPhotoType; takenOn: string; file: File }) {

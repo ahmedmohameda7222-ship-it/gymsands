@@ -6,7 +6,7 @@ import { isUuid } from "@/lib/utils";
 import { todayIso } from "@/lib/date-utils";
 import { getMockTrainActivity } from "@/lib/fixtures/train-mock";
 import { isMockAuthUserId } from "@/lib/fixtures/mock-auth";
-import { getCanonicalWorkoutActivity } from "@/services/workouts/history/client";
+import { getCanonicalWorkoutActivityWithCompatibilitySession } from "@/services/workouts/history/client";
 import { refreshVerifiedRecordsAuthenticated } from "@/services/workouts/history/verified-records-client";
 import type {
   ExerciseLog,
@@ -766,9 +766,9 @@ export async function getWorkoutHistoryDetailedWithStatus(
 export async function getWorkoutActivity(
   userId: string,
   limit = 180,
-  options?: { throwOnError?: boolean },
+  options?: { throwOnError?: boolean; signal?: AbortSignal },
 ) {
-  const result = await getCanonicalWorkoutActivity(userId, limit);
+  const result = await getCanonicalWorkoutActivityWithCompatibilitySession(userId, limit, options?.signal);
   const failedSources = Object.values(result.sources).filter(
     (source) => source.state === "failed",
   );

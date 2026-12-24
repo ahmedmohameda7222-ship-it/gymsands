@@ -11,10 +11,14 @@ import {
   type CimdClientMetadata
 } from "@/lib/mcp/cimd";
 import { MCP_DEFAULT_SCOPES, MCP_PUBLIC_OAUTH_SCOPES, MCP_SCOPES, normalizeMcpScopes, resolveSavedAiPermissionScopes } from "@/lib/mcp/scopes";
+import { checkUserLaunchEligibility } from "@/lib/auth/eligibility";
 import { CHATGPT_CONNECTION_CONSENT_VERSION } from "@/lib/legal/versions";
 
 const AUTH_CODE_EXPIRY_MS = 5 * 60 * 1000;
 const ACCESS_TOKEN_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000;
+const REFRESH_TOKEN_IDLE_EXPIRY_MS = 90 * 24 * 60 * 60 * 1000;
+const newRefreshToken = () => `plaivra_mcp_rt_${crypto.randomBytes(32).toString("base64url")}`;
+const refreshTokenHash = (token: string) => hashValue(`refresh:${token}`);
 const AUTHORIZE_RATE_LIMIT = 10;
 const TOKEN_RATE_LIMIT = 10;
 const RATE_LIMIT_WINDOW_SECONDS = 60;
@@ -419,9 +423,10 @@ async function verifyAuthorizationCode(
   };
 }
 
-async function createAccessToken(connection: ResolvedConnection, clientId: string, scope: string, resource: string, issuer: string) {
+async function createAccessToken(connection: ResolvedConnection, clientId: string, scope: string, resource: string, issuer: string, refreshEnabled = false) {
   const rawToken = `plaivra_mcp_at_${crypto.randomBytes(32).toString("base64url")}`;
   const tokenHash = hashAccessToken(rawToken);
+  const refreshToken = refreshEnabled ? newRefreshToken() : null;
   const supabase = createSupabaseAdminClient();
 
   const { error } = await supabase.from("mcp_oauth_access_tokens").insert({
@@ -433,11 +438,12 @@ async function createAccessToken(connection: ResolvedConnection, clientId: strin
     resource,
     issuer,
     not_before: new Date().toISOString(),
-    expires_at: new Date(Date.now() + ACCESS_TOKEN_EXPIRY_MS).toISOString()
+    expires_at: new Date(Date.now() + ACCESS_TOKEN_EXPIRY_MS).toISOString(),
+    ...(refreshToken ? { refresh_token_hash: refreshTokenHash(refreshToken), refresh_expires_at: new Date(Date.now() + REFRESH_TOKEN_IDLE_EXPIRY_MS).toISOString() } : {})
   });
 
   if (error) throw new Error(`Failed to store access token: ${error.message}`);
-  return rawToken;
+  return { accessToken: rawToken, refreshToken };
 }
 
 export async function getAccessTokenAuthenticationRecord(token: string) {
@@ -517,7 +523,7 @@ export function oauthAuthorizationServerMetadata(request: Request) {
       token_endpoint: `${origin}/api/oauth/token`,
       revocation_endpoint: `${origin}/api/oauth/revoke`,
       response_types_supported: ["code"],
-      grant_types_supported: ["authorization_code"],
+      grant_types_supported: ["authorization_code", "refresh_token"],
       client_id_metadata_document_supported: true,
       token_endpoint_auth_methods_supported: ["private_key_jwt", "none"],
       code_challenge_methods_supported: ["S256"],
@@ -786,6 +792,54 @@ async function authenticateOAuthClientForTokenRequest(form: URLSearchParams, req
   return oauthClient;
 }
 
+async function handleRefreshGrant(form: URLSearchParams, request: Request, canonicalResource: string) {
+  const clientId = getClientIdFromTokenRequest(form);
+  const token = form.get("refresh_token") ?? "";
+  const resource = form.get("resource")?.trim() || canonicalResource;
+  const error = (code: string, status = 400) => NextResponse.json({ error: code }, { status, headers: metadataHeaders() });
+  if (!clientId.startsWith("https://")) return error("invalid_client", 401);
+  if (!/^plaivra_mcp_rt_[A-Za-z0-9_-]{43}$/.test(token)) return error("invalid_grant");
+  if (resource !== canonicalResource) return error("invalid_target");
+  const limit = await oauthRateLimit(`token:${oauthClientIp(request)}:${rateLimitDigest(clientId)}`, TOKEN_RATE_LIMIT, RATE_LIMIT_WINDOW_SECONDS);
+  if (limit) return error(limit.status === 503 ? "temporarily_unavailable" : "invalid_request", limit.status);
+  try {
+    await authenticateOAuthClientForTokenRequest(form, request, "");
+    const supabase = createSupabaseAdminClient();
+    const hash = refreshTokenHash(token);
+    const { data: row, error: lookupError } = await supabase.from("mcp_oauth_access_tokens")
+      .select("user_id,connection_id,client_id,scope,resource,issuer")
+      .eq("refresh_token_hash", hash).eq("client_id", clientId).maybeSingle();
+    if (lookupError) return error("temporarily_unavailable", 503);
+    if (!row || row.client_id !== clientId || row.resource !== resource || row.issuer !== serverEnv.plaivraOAuthIssuer) return error("invalid_grant");
+    const connection = await resolveConnectionById(row.connection_id, row.user_id);
+    if (!connection || connection.canonicalClientId !== clientId) return error("invalid_grant");
+    const { data: state, error: stateError } = await supabase.from("account_access_states").select("state").eq("user_id", row.user_id).maybeSingle();
+    if (stateError) return error("temporarily_unavailable", 503);
+    if (state && state.state !== "active") return error("invalid_grant");
+    const eligibility = await checkUserLaunchEligibility(supabase, row.user_id);
+    if (!eligibility.eligible) return error(eligibility.code === "age_verification_failed" ? "temporarily_unavailable" : "invalid_grant", eligibility.code === "age_verification_failed" ? 503 : 400);
+    const original = Array.isArray(row.scope) ? row.scope as string[] : [];
+    const requested = form.get("scope")?.trim().split(/\s+/).filter(Boolean);
+    if (requested?.some(scope => !original.includes(scope))) return error("invalid_scope");
+    const permissions = await supabase.from("user_ai_permission_settings").select("access_mode,scopes").eq("user_id", row.user_id).maybeSingle();
+    if (permissions.error) return error("temporarily_unavailable", 503);
+    const allowed = resolveSavedAiPermissionScopes(permissions.data?.access_mode, permissions.data?.scopes);
+    const effective = original.filter(scope => allowed.includes(scope) && connection.scopes.includes(scope) && MCP_PUBLIC_OAUTH_SCOPES.includes(scope as typeof MCP_PUBLIC_OAUTH_SCOPES[number]) && (!requested || requested.includes(scope)));
+    if (!effective.length || (requested && requested.some(scope => !effective.includes(scope)))) return error("invalid_scope");
+    const accessToken = `plaivra_mcp_at_${crypto.randomBytes(32).toString("base64url")}`;
+    const refreshToken = newRefreshToken();
+    const result = await supabase.rpc("rotate_mcp_oauth_refresh_token", {
+      p_refresh_hash: hash, p_client_id: clientId, p_resource: resource, p_issuer: serverEnv.plaivraOAuthIssuer,
+      p_scope: effective, p_new_access_hash: hashAccessToken(accessToken), p_new_refresh_hash: refreshTokenHash(refreshToken)
+    });
+    if (result.error) return error("temporarily_unavailable", 503);
+    if (result.data?.status !== "rotated") return error("invalid_grant");
+    return NextResponse.json({ access_token: accessToken, refresh_token: refreshToken, token_type: "Bearer", expires_in: Math.floor(ACCESS_TOKEN_EXPIRY_MS / 1000), scope: effective.join(" ") }, { headers: metadataHeaders() });
+  } catch (cause) {
+    return error(cause instanceof CimdValidationError ? "invalid_client" : "temporarily_unavailable", cause instanceof CimdValidationError ? 401 : 503);
+  }
+}
+
 export async function handleOAuthToken(request: Request) {
   const form = await readTokenRequestForm(request);
   const grantType = form.get("grant_type");
@@ -796,6 +850,7 @@ export async function handleOAuthToken(request: Request) {
   const requestedResource = form.get("resource")?.trim() ?? "";
   const canonicalResource = getCanonicalResource(request);
 
+  if (grantType === "refresh_token") return handleRefreshGrant(form, request, canonicalResource);
   if (grantType !== "authorization_code") {
     return NextResponse.json({ error: "unsupported_grant_type" }, { status: 400, headers: metadataHeaders() });
   }
@@ -851,11 +906,12 @@ export async function handleOAuthToken(request: Request) {
       return NextResponse.json({ error: "invalid_client", error_description: "Plaivra connection is invalid, cross-user, or revoked." }, { status: 401, headers: metadataHeaders() });
     }
 
-    const accessToken = await createAccessToken(connection, clientId, payload.scope, resource, serverEnv.plaivraOAuthIssuer);
+    const { accessToken, refreshToken } = await createAccessToken(connection, clientId, payload.scope, resource, serverEnv.plaivraOAuthIssuer, oauthClient.kind === "cimd");
 
     return NextResponse.json(
       {
         access_token: accessToken,
+        ...(refreshToken ? { refresh_token: refreshToken } : {}),
         token_type: "Bearer",
         expires_in: Math.floor(ACCESS_TOKEN_EXPIRY_MS / 1000),
         scope: payload.scope || MCP_DEFAULT_SCOPES.join(" ")
@@ -884,6 +940,11 @@ export async function handleOAuthRevoke(request: Request) {
     // The revocation endpoint uses the same CIMD client authentication contract.
     await authenticateOAuthClientForTokenRequest(form, request, "");
     const supabase = createSupabaseAdminClient();
+    if (token.startsWith("plaivra_mcp_rt_")) {
+      const { error } = await supabase.rpc("revoke_mcp_oauth_refresh_token", { p_refresh_hash: refreshTokenHash(token), p_client_id: clientId });
+      if (error) throw new Error("Refresh token revocation failed.");
+      return new NextResponse(null, { status: 200, headers: metadataHeaders() });
+    }
     const { error } = await supabase
       .from("mcp_oauth_access_tokens")
       .update({ revoked_at: new Date().toISOString() })

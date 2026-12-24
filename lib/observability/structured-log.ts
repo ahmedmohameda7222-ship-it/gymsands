@@ -27,6 +27,8 @@ export type OperationalLog = {
   catalog_domain?: string;
   http_status?: number;
   provider_duration_ms?: number;
+  auth_duration_ms?: number;
+  account_state_duration_ms?: number;
   total_duration_ms?: number;
   result_count?: number;
   page?: number;

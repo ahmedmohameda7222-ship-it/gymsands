@@ -154,24 +154,26 @@ function normalizePlan(row: RawWorkoutPlan): UserWorkoutPlan {
   } as UserWorkoutPlan & Record<string, unknown>;
 }
 
-async function queryPlans(userId: string, select: string) {
-  const { data, error } = await supabase!
+async function queryPlans(userId: string, select: string, planId?: string, activeOnly = false) {
+  let query = supabase!
     .from("user_workout_plans")
     .select(select)
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false });
+    .eq("user_id", userId);
+  if (planId) query = query.eq("id", planId);
+  if (activeOnly) query = query.eq("is_active", true);
+  const { data, error } = await query.order("created_at", { ascending: false });
 
   if (error) return { plans: null, error };
   const rawPlans = (data ?? []) as unknown as RawWorkoutPlan[];
   return { plans: sortPlans(rawPlans.map(normalizePlan)), error: null };
 }
 
-export async function getAllUserWorkoutPlans(userId: string) {
-  if (env.useMockAuth && isMockAuthUserId(userId)) return getMockTrainPlans();
+async function readUserWorkoutPlans(userId: string, planId?: string, activeOnly = false) {
+  if (env.useMockAuth && isMockAuthUserId(userId)) return getMockTrainPlans().filter((plan) => (!planId || plan.id === planId) && (!activeOnly || plan.is_active));
   if (!supabase || !isUuid(userId)) return [];
 
   for (const select of [fullPlanSelect, compatPlanSelect, legacyPlanSelect]) {
-    const result = await queryPlans(userId, select);
+    const result = await queryPlans(userId, select, planId, activeOnly);
     if (result.plans) return result.plans;
     if (!isCompatibilityError(result.error)) {
       throw result.error ?? new Error("Workout plans could not load.");
@@ -181,14 +183,22 @@ export async function getAllUserWorkoutPlans(userId: string) {
   throw new Error("Workout plans could not load with the available database schema.");
 }
 
+export async function getAllUserWorkoutPlans(userId: string) {
+  return readUserWorkoutPlans(userId);
+}
+
 export async function getActiveWorkoutPlan(userId: string) {
-  const plans = await getAllUserWorkoutPlans(userId);
-  const availablePlans = plans.filter((plan) => !plan.archived_at);
+  const activePlans = await readUserWorkoutPlans(userId, undefined, true);
+  const active = activePlans.find((plan) => !plan.archived_at && plan.is_active);
+  if (active) return active;
+  // Preserve legacy/default fallback behavior when no active plan exists.
+  const availablePlans = (await getAllUserWorkoutPlans(userId)).filter((plan) => !plan.archived_at);
   return availablePlans.find((plan) => plan.is_active) ?? availablePlans.find((plan) => plan.is_default) ?? null;
 }
 
 export async function getWorkoutPlanById(userId: string, planId: string) {
-  const plans = await getAllUserWorkoutPlans(userId);
+  if (!(env.useMockAuth && isMockAuthUserId(userId)) && !isUuid(planId)) return null;
+  const plans = await readUserWorkoutPlans(userId, planId);
   return plans.find((plan) => plan.id === planId) ?? null;
 }
 

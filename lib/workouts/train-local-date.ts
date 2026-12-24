@@ -28,16 +28,23 @@ export function startTrainLocalDateRefresh(input: {
   let active = true;
   let currentDate = input.initialDate;
   let timer: number | null = null;
+  let lastWakeAt = -Infinity;
   const { dependencies } = input;
 
   const checkDate = () => {
     if (!active) return;
-    const nextDate = localDateToIso(dependencies.getNow());
+    const now = dependencies.getNow();
+    const nextDate = localDateToIso(now);
     if (nextDate !== currentDate) {
       currentDate = nextDate;
+      lastWakeAt = now.getTime();
       input.onDateChange(nextDate);
+      // The date dependency starts a fresh read; don't also load the former date.
+    } else if (Math.abs(now.getTime() - lastWakeAt) >= 500) {
+      // Browsers often emit visibilitychange and focus together on resume.
+      lastWakeAt = now.getTime();
+      input.onWake?.();
     }
-    input.onWake?.();
     schedule();
   };
 

@@ -1223,3 +1223,54 @@ describe("OAuth resource binding", () => {
     expect(json.scopes_supported).not.toContain("plaivra.all");
   });
 });
+
+describe("persistent CIMD authorization", () => {
+  const clientId = "https://chatgpt.com/oauth/plaivra/client.json";
+  const redirectUri = "https://chatgpt.com/connector/oauth/callback_123-abc";
+  const resource = "https://plaivra.com/api/mcp";
+  const scope = ["plaivra.workouts.read"];
+  const rawRefresh = "plaivra_mcp_rt_" + "a".repeat(43);
+  const connection = { ...mockConnection, oauth_client_id: clientId };
+  const refreshRow = { connection_id: TEST_CONNECTION_ID, user_id: TEST_USER_ID, client_id: clientId, scope, resource, issuer: "https://plaivra.com" };
+  function tokenRequest(params: Record<string,string>) {
+    return new Request("https://plaivra.com/api/oauth/token", { method: "POST", body: new URLSearchParams({ client_id:clientId, ...params }) });
+  }
+  beforeEach(() => {
+    vi.clearAllMocks(); vi.unstubAllGlobals();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ client_id:clientId, client_name:"ChatGPT", redirect_uris:[redirectUri], token_endpoint_auth_methods_supported:["none"] }), { headers: { "Content-Type":"application/json" } })));
+  });
+  it("advertises the refresh grant in discovery", async () => {
+    const response = oauthAuthorizationServerMetadata(new Request("https://plaivra.com/.well-known/oauth-authorization-server"));
+    expect((await response.json()).grant_types_supported).toContain("refresh_token");
+  });
+  it("issues a separate refresh token with CIMD authorization code exchange", async () => {
+    setupMockSupabase({ chatgpt_connections:{data:connection,error:null}, consume_mcp_oauth_authorization_code:{data:{user_id:TEST_USER_ID,connection_id:TEST_CONNECTION_ID,scope},error:null}, mcp_oauth_access_tokens:{data:null,error:null} });
+    const response=await handleOAuthToken(tokenRequest({grant_type:"authorization_code",code:"synthetic-code",redirect_uri:redirectUri,code_verifier:"a".repeat(43),resource}));
+    expect(response.status).toBe(200); const json=await response.json();
+    expect(json.refresh_token).toMatch(/^plaivra_mcp_rt_[A-Za-z0-9_-]{43}$/); expect(json.access_token).not.toEqual(json.refresh_token);
+  });
+  it("refreshes a grant without login or code verifier, rotating both tokens", async () => {
+    const mock=setupMockSupabase({chatgpt_connections:{data:connection,error:null},mcp_oauth_access_tokens:{data:refreshRow,error:null},user_ai_permission_settings:{data:mockPermissionSettings,error:null},rotate_mcp_oauth_refresh_token:{data:{status:"rotated"},error:null}});
+    const response=await handleOAuthToken(tokenRequest({grant_type:"refresh_token",refresh_token:rawRefresh}));
+    expect(response.status).toBe(200); const json=await response.json();
+    expect(json.access_token).toMatch(/^plaivra_mcp_at_/); expect(json.refresh_token).toMatch(/^plaivra_mcp_rt_/); expect(json.refresh_token).not.toEqual(rawRefresh); expect(json.scope).toBe(scope[0]);
+    expect(mock.rpc).toHaveBeenCalledWith("rotate_mcp_oauth_refresh_token",expect.objectContaining({p_client_id:clientId,p_resource:resource,p_scope:scope}));
+  });
+  it("denies refresh if the requested scope expands beyond the original grant", async () => {
+    const mock=setupMockSupabase({chatgpt_connections:{data:connection,error:null},mcp_oauth_access_tokens:{data:refreshRow,error:null},user_ai_permission_settings:{data:mockPermissionSettings,error:null}});
+    const response=await handleOAuthToken(tokenRequest({grant_type:"refresh_token",refresh_token:rawRefresh,scope:"plaivra.workouts.write"}));
+    expect(response.status).toBe(400); expect((await response.json()).error).toBe("invalid_scope");
+    expect(mock.rpc).not.toHaveBeenCalledWith("rotate_mcp_oauth_refresh_token",expect.anything());
+  });
+  it("does not broaden the grant after permissions change or turn a temporary lookup failure into a reconnect", async () => {
+    const mock=setupMockSupabase({chatgpt_connections:{data:connection,error:null},mcp_oauth_access_tokens:{data:refreshRow,error:null},user_ai_permission_settings:{data:null,error:{message:"temporary"}}});
+    const response=await handleOAuthToken(tokenRequest({grant_type:"refresh_token",refresh_token:rawRefresh}));
+    expect(response.status).toBe(503); expect((await response.json()).error).toBe("temporarily_unavailable");
+    expect(mock.rpc).not.toHaveBeenCalledWith("rotate_mcp_oauth_refresh_token",expect.anything());
+  });
+  it("denies a replayed or revoked refresh even when the caller has the original grant", async () => {
+    setupMockSupabase({chatgpt_connections:{data:connection,error:null},mcp_oauth_access_tokens:{data:refreshRow,error:null},user_ai_permission_settings:{data:mockPermissionSettings,error:null},rotate_mcp_oauth_refresh_token:{data:{status:"invalid"},error:null}});
+    const response=await handleOAuthToken(tokenRequest({grant_type:"refresh_token",refresh_token:rawRefresh}));
+    expect(response.status).toBe(400); expect((await response.json()).error).toBe("invalid_grant");
+  });
+});

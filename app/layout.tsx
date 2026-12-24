@@ -17,11 +17,8 @@ import { createThemeBootstrapScript } from "@/lib/themes";
 
 export const metadata: Metadata = {
   title: "Plaivra",
-  description: "Simple workout, meal, and progress tracking for real life.",
-  icons: {
-    icon: [{ url: "/plaivra-logo.png", type: "image/png" }],
-    apple: [{ url: "/plaivra-logo.png", type: "image/png" }]
-  }
+  // Next.js file metadata uses the right-sized icon.png and apple-icon.png.
+  description: "Simple workout, meal, and progress tracking for real life."
 };
 
 export const viewport: Viewport = {

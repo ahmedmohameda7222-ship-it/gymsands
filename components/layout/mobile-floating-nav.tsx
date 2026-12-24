@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { BarChart3, Dumbbell, Home, Plus, Utensils } from "lucide-react";
+import { RouteLinkLabel } from "@/components/layout/route-link-label";
 import { OpenAiBlossom } from "@/components/brand/openai-blossom";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -87,4 +88,4 @@ function QuickLogAction({ pathname, compact = false }: { pathname: string; compa
 }
 
 function priority(section: string) { return section === "meal" ? 0 : section === "water" ? 1 : 2; }
-function RouteItem({ href, label, icon, active }: { href: string; label: string; icon: React.ReactNode; active: boolean }) { return <Link href={href} aria-current={active ? "page" : undefined} className={cn("flex min-h-12 flex-col items-center justify-center gap-1 rounded-[18px] px-1 text-[10px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", active ? "text-primary" : "text-muted-foreground hover:text-primary")}>{icon}<span className="max-w-full truncate">{label}</span></Link>; }
+function RouteItem({ href, label, icon, active }: { href: string; label: string; icon: React.ReactNode; active: boolean }) { return <Link href={href} aria-current={active ? "page" : undefined} className={cn("flex min-h-12 flex-col items-center justify-center gap-1 rounded-[18px] px-1 text-[10px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", active ? "text-primary" : "text-muted-foreground hover:text-primary")}>{icon}<RouteLinkLabel className="max-w-full truncate">{label}</RouteLinkLabel></Link>; }

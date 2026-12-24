@@ -40,7 +40,7 @@ Include:
 
 - connection/capability status;
 - training and nutrition context projections;
-- meal-plan and workout-plan read/write;
+- meal-plan and workout-plan read/write, including authoritative Exercise Library search;
 - food, workout, hydration, grocery, task, and progress actions;
 - correction and deletion tools with appropriate confirmation.
 
@@ -105,6 +105,8 @@ Signed client assertions are verified against a same-origin JWKS with bounded al
 
 This follows the current [OpenAI Apps SDK authentication guidance](https://developers.openai.com/apps-sdk/build/auth). The implementation does not advertise DCR or OIDC and does not honor `id_token_hint`; those capabilities must not be claimed until separately implemented and tested.
 
+CIMD token exchange issues a rotating refresh token in addition to the seven-day access token. Refresh grants are bound to the original client, resource, account and connection, and never broaden the original scope. A refresh token expires after 90 days of inactivity; every successful rotation renews that window. Explicit disconnect, revocation, expired grants or replay invalidate authorization. Refresh digests are retained only under the existing approved cleanup policy, and raw tokens are never stored. Existing access-only credentials need one new consent after this migration and deployment.
+
 Manual UUID/client-secret setup is retired. The connection begins in ChatGPT, and Plaivra creates the user-owned connection only after signed continuation validation, Plaivra authentication, eligibility checks, permission minimization, and explicit OAuth consent. Repository implementation does not prove OpenAI Platform configuration or a successful production connection.
 
 ## 8. Execution rules
@@ -114,6 +116,7 @@ Manual UUID/client-secret setup is retired. The connection begins in ChatGPT, an
 - Destructive actions require explicit confirmation before the tool call.
 - No success claim before a successful tool result.
 - Repeated calls must be idempotent where duplication is harmful.
+- Before creating workouts, use `search_exercises` to select exact verified exercise IDs and names. The server independently resolves the full plan against the same authoritative catalog used by the manual plan picker before committing a transaction. Active plans require explicit unique weekdays. Ambiguous, mismatched, inaccessible or missing exercises are rejected without saving a partial plan. Verified identity without a reviewed mapping is reported as unmapped, never guessed.
 - ChatGPT-created records are normal user-owned Plaivra records and remain editable/deletable.
 
 ## 9. Submission readiness

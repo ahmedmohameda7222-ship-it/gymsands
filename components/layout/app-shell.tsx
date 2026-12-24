@@ -25,6 +25,7 @@ import {
   WifiOff
 } from "lucide-react";
 import { Brand } from "@/components/layout/brand";
+import { RouteLinkLabel } from "@/components/layout/route-link-label";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -247,8 +248,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main id="main-content" data-ios-route={pathname} className="pb-[var(--app-bottom-reserved-space)] lg:ml-72 lg:pb-[var(--desktop-app-bottom-reserved-space)]">
         <motion.div
           key={detailSubtreeAnimationKey(pathname)}
-          initial={reduceRouteMotion ? false : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
+          initial={reduceRouteMotion ? false : { y: 8 }}
+          animate={{ y: 0 }}
           transition={reduceRouteMotion ? { duration: 0 } : { duration: 0.22, ease: "easeOut" }}
           data-ios-route-content={focusedDetail ? "focused" : "standard"}
           className={cn("mx-auto w-full max-w-7xl", focusedDetail ? "px-3 py-0 sm:px-5 sm:py-0 lg:px-8 lg:py-7" : "px-4 py-5 sm:px-6 sm:py-7 lg:px-8")}
@@ -346,7 +347,7 @@ function SidebarLink({ item, active, mobile = false, onClick }: { item: NavItem;
       )}
     >
       <Icon className="h-4 w-4 shrink-0" />
-      <span>{t(item.labelKey)}</span>
+      <RouteLinkLabel>{t(item.labelKey)}</RouteLinkLabel>
     </Link>
   );
 }

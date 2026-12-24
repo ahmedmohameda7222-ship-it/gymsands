@@ -46,6 +46,7 @@ describe("MCP AW-3A performance metric source authority", () => {
     const result = await executeMcpTool(contextWith(supabase), "log_exercise_sets", {
       workout_session_id: sessionId,
       exercise_name: "Bench Press",
+      exercise_order: 1,
       sets: [{ set_number: 1, reps: 8, weight_kg: 50 }]
     });
 
