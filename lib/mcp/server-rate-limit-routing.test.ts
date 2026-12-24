@@ -21,8 +21,25 @@ describe("MCP server-owned rate-limit lane",()=>{
    await post({jsonrpc:"2.0",id:1,method:"tools/list"});
    expect(mockedAuth).toHaveBeenLastCalledWith(expect.any(Request),"read");
  });
- it.each([{method:"tools/call",params:{name:"unknown"}},{method:"unknown"},{method:"tools/call",params:{}}])("charges unsupported methods conservatively",async(body)=>{
+ it.each([{method:"tools/call",params:{name:"unknown"}},{method:"tools/call",params:{}}])("charges rejected unknown tool calls to read, never to the write budget",async(body)=>{
    await post({jsonrpc:"2.0",id:1,...body});
-   expect(mockedAuth).toHaveBeenLastCalledWith(expect.any(Request),"write");
+   expect(mockedAuth).toHaveBeenLastCalledWith(expect.any(Request),"read");
+ });
+ it.each(["notifications/initialized","notifications/cancelled"])("acknowledges data-free protocol notification %s without consuming either tool budget",async(method)=>{
+   const response=await post({jsonrpc:"2.0",method});
+   expect(response.status).toBe(202);
+   expect(await response.text()).toBe("");
+   expect(mockedAuth).not.toHaveBeenCalled();
+ });
+ it("answers stateless protocol ping without a user-data call",async()=>{
+   const response=await post({jsonrpc:"2.0",id:1,method:"ping"});
+   expect(response.status).toBe(200);
+   expect(await response.json()).toMatchObject({jsonrpc:"2.0",id:1,result:{}});
+   expect(mockedAuth).not.toHaveBeenCalled();
+ });
+ it.each(["resources/list","prompts/list","unknown"])("rejects unsupported protocol method %s before touching account state",async(method)=>{
+   const response=await post({jsonrpc:"2.0",id:1,method});
+   expect(response.status).toBe(404);
+   expect(mockedAuth).not.toHaveBeenCalled();
  });
 });
