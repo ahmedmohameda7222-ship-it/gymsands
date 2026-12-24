@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { MuscleHeatMap, type MuscleHeatMapState } from "@/components/train/muscle-heat-map/muscle-heat-map";
 import { Button } from "@/components/ui/button";
@@ -13,9 +13,13 @@ import {
 } from "@/lib/train/muscle-intelligence/muscle-intelligence-ui-copy";
 import {
   calculatePlanAdvancedMuscleExposure,
+  planMappingIdentifier,
+  type LibraryPlanMappings,
   type PlanMuscleDayLike
 } from "@/lib/train/muscle-intelligence/plan-advanced-analysis";
 import { cn } from "@/lib/utils";
+import { getLibraryPlanMappings } from "@/services/activity-catalog/client";
+import { getReviewedAdvancedMappingByExerciseId } from "@/lib/train/muscle-intelligence/advanced-mapping-registry";
 
 export type PlanMuscleLoadPanelProps = {
   days: readonly PlanMuscleDayLike[];
@@ -53,20 +57,50 @@ export function PlanMuscleLoadPanel({
 }: PlanMuscleLoadPanelProps) {
   const [scope, setScope] = useState<"current_day" | "entire_plan">(defaultScope);
   const [mobileView, setMobileView] = useState<"front" | "back">("front");
+  const [detailOpen, setDetailOpen] = useState(false);
+  const selectedIds = useMemo(() => {
+    const selection = scope === "current_day" ? days.slice(activeDayIndex,activeDayIndex+1) : days;
+    // Local curated legacy IDs do not require network lookups.
+    return [...new Set(selection.flatMap(day=>day.exercises.map(planMappingIdentifier)).filter((id): id is string=>Boolean(id)&&!getReviewedAdvancedMappingByExerciseId(id)))].sort().join(",");
+  },[days,scope,activeDayIndex]);
+  const shouldLoad = selectedIds.length>0 && (variant!=="details" || detailOpen);
+  const [resolvedMappings,setResolvedMappings] = useState<{key:string;mappings:LibraryPlanMappings}|null>(null);
+  useEffect(()=>{
+    if(!shouldLoad) return;
+    const controller=new AbortController();
+    const ids=selectedIds.split(",");
+    void (async()=>{
+      const mappings: Record<string,LibraryPlanMappings[string]> = {};
+      for(let offset=0;offset<ids.length;offset+=50) {
+        const batch=ids.slice(offset,offset+50);
+        try {
+          const result=await getLibraryPlanMappings(batch,{signal:controller.signal});
+          for(const id of batch) if(Object.hasOwn(result.mappings,id)) mappings[id]=result.mappings[id];
+        } catch {
+          if(controller.signal.aborted) return;
+          for(const id of batch) mappings[id]=null;
+        }
+      }
+      if(!controller.signal.aborted) setResolvedMappings({key:selectedIds,mappings});
+    })();
+    return ()=>controller.abort();
+  },[selectedIds,shouldLoad]);
+  const libraryMappings = resolvedMappings?.key===selectedIds ? resolvedMappings.mappings : undefined;
+  const mappingLoading = shouldLoad && !libraryMappings;
   const resolvedLanguage = language ?? "en";
   const text = getMuscleIntelligenceCopy(resolvedLanguage);
   const labels = useMemo(() => getMuscleHeatMapLabels(resolvedLanguage), [resolvedLanguage]);
   const calculation = useMemo(() => {
     try {
       return {
-        analysis: calculatePlanAdvancedMuscleExposure({ days, scope, activeDayIndex }),
+        analysis: calculatePlanAdvancedMuscleExposure({ days, scope, activeDayIndex, libraryMappings }),
         failed: false
       };
     } catch {
       return { analysis: null, failed: true };
     }
-  }, [activeDayIndex, days, scope]);
-  const state = stateForAnalysis(calculation.analysis, calculation.failed);
+  }, [activeDayIndex, days, scope, libraryMappings]);
+  const state = mappingLoading ? "loading" : stateForAnalysis(calculation.analysis, calculation.failed);
   const title = titleOverride ?? (variant === "review" ? text.balanceTitle : variant === "details" ? text.weeklyTitle : text.plannedTitle);
   const description = descriptionOverride ?? (variant === "review"
     ? text.balanceDescription
@@ -74,7 +108,7 @@ export function PlanMuscleLoadPanel({
       ? text.weeklyDescription
       : text.plannedDescription);
   const coverage = calculation.analysis?.coverage ?? { totalItemCount: 0, includedItemCount: 0, unmappedItemCount: 0 };
-  const coverageText = interpolateMuscleCopy(text.covered, {
+  const coverageText = mappingLoading ? text.loading : (variant === "details" && !detailOpen && selectedIds && !libraryMappings) ? "—" : interpolateMuscleCopy(text.covered, {
     included: coverage.includedItemCount,
     total: coverage.totalItemCount
   });
@@ -161,7 +195,7 @@ export function PlanMuscleLoadPanel({
   if (variant !== "details") return content;
 
   return (
-    <details className="group" data-phase4b-weekly-muscle-load>
+    <details className="group" data-phase4b-weekly-muscle-load onToggle={(event)=>setDetailOpen(event.currentTarget.open)}>
       <summary className="min-h-12 cursor-pointer list-none rounded-2xl border border-border/70 bg-card px-4 py-3 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {text.weeklyTitle}
         <span className="ms-2 text-sm font-normal text-muted-foreground">{coverageText}</span>

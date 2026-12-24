@@ -65,3 +65,28 @@ describe("Phase 4B plan and exercise preview analysis", () => {
     expect(calculateExerciseAdvancedMusclePreview({ id: "Barbell Bench Press" })).toBeNull();
   });
 });
+
+describe("Library V2 plan mappings", () => {
+  const id = "760f16b5-28d9-57ea-a2cd-e820197f5e72";
+  const mapping = {...bench.reference, targetId:id, mappingSetId:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"};
+  it("uses the current authoritative mapping by exact persisted source workout ID", () => {
+    const result = calculatePlanAdvancedMuscleExposure({
+      scope:"entire_plan", days:[{exercises:[{source_workout_id:id,sets:3}]}],
+      libraryMappings:{[id]:mapping},
+    });
+    expect(result.coverage).toEqual({totalItemCount:1,includedItemCount:1,unmappedItemCount:0});
+    expect(result.mappingVersionsUsed[0]?.targetId).toBe(id);
+    expect(result.targets.some(target=>target.rawExposure>0)).toBe(true);
+  });
+  it("does not fall back to an old reviewed mapping when V2 reports that its workload is not supported", () => {
+    const known = bench.reference.targetId;
+    const result = calculatePlanAdvancedMuscleExposure({
+      scope:"entire_plan",days:[{exercises:[{id:known,sets:3}]}],libraryMappings:{[known]:null},
+    });
+    expect(result.coverage.includedItemCount).toBe(0);
+  });
+  it("does not accept cross-identity mapping data",()=>{
+    const result=calculatePlanAdvancedMuscleExposure({scope:"entire_plan",days:[{exercises:[{source_workout_id:id,sets:3}]}],libraryMappings:{[id]:bench.reference}});
+    expect(result.coverage.includedItemCount).toBe(0);
+  });
+});

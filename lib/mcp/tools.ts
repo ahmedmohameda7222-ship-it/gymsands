@@ -24,7 +24,7 @@ export type McpToolDefinition = {
 
 type McpToolSource = Omit<McpToolDefinition, "annotations" | "outputSchema"> & { outputSchema?: Record<string, unknown> };
 
-export const MCP_CATALOG_VERSION = "2026-12-1";
+export const MCP_CATALOG_VERSION = "2026-12-2";
 
 const isoDate = { type: "string", description: "ISO date YYYY-MM-DD, or today where supported." };
 const uuid = { type: "string", format: "uuid" };
@@ -144,7 +144,7 @@ const toolDefinitions: McpToolSource[] = [
   { name: "add_water_log", title: "Add water log", description: "Add an explicit hydration amount in milliliters.", inputSchema: objectSchema({ amount_ml: { type: "number" }, date: isoDate }, ["amount_ml"]), risk: "low" },
   { name: "get_water_summary", title: "Get water summary", description: "Return water target, logged amount, and remaining amount.", inputSchema: objectSchema({ date: isoDate }), risk: "read" },
 
-  { name: "search_exercises", title: "Search Exercise Library", description: "Read authoritative exercise identities, equipment, muscles and reviewed plan heatmap coverage. Search before saving a plan; choose the exact exercise variant and reuse its exercise_id.", inputSchema: objectSchema({ query: { type: "string", maxLength: 200 }, locale: { type: "string", enum: ["en","de","ar"] }, limit: { type: "number", minimum: 1, maximum: 20 } }, ["query"]), risk: "read" },
+  { name: "search_exercises", title: "Search Exercise Library", description: "Read authoritative exercise identities, equipment, muscles and reviewed plan heatmap coverage. Search before saving a plan; choose the exact exercise variant and reuse its exercise_id.", inputSchema: objectSchema({ query: { type: "string", maxLength: 200 }, domain: { type: "string", enum: ["strength","mobility","cardio_conditioning","general_home","calisthenics","cycling","running","swimming","pilates","yoga"], description: "Library domain; defaults to strength." }, locale: { type: "string", enum: ["en","de","ar"] }, limit: { type: "number", minimum: 1, maximum: 20 } }, ["query"]), risk: "read" },
   { name: "create_custom_workout_plan", title: "Create workout plan", description: "Persist a confirmed workout plan using verified Exercise Library IDs. Search exercises before saving and include each exact exercise_id and canonical name. Active plans require a unique weekday for each training day. Never invent IDs.", inputSchema: objectSchema({ name: { type: "string" }, goal: { type: "string" }, description: { type: "string" }, duration_weeks: { type: "number" }, days_per_week: { type: "number" }, session_duration_minutes: { type: "number" }, activate: { type: "boolean" }, start_date: { type: "string", description: "Explicit user-local calendar date YYYY-MM-DD; never today." }, locale: { type: "string", enum: ["en","de","ar"] }, days: arrayOf(dayInput, ["day_name", "day_number"]) }, ["name", "start_date", "days"]), risk: "medium" },
   { name: "get_workout_plan_by_id", title: "Get workout plan", description: "Return one user-owned plan with days and exercises.", inputSchema: objectSchema({ plan_id: uuid }, ["plan_id"]), risk: "read" },
   { name: "activate_workout_plan", title: "Activate workout plan", description: "Make one user-owned plan active from an explicit user-local schedule date only if its version timestamp still matches.", inputSchema: objectSchema({ plan_id: uuid, schedule_start_date: isoDate, expected_updated_at: { type: "string" } }, ["plan_id", "schedule_start_date", "expected_updated_at"]), risk: "medium" },
