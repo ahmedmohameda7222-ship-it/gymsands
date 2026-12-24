@@ -25,6 +25,7 @@ import {
   WifiOff
 } from "lucide-react";
 import { Brand } from "@/components/layout/brand";
+import { RouteLinkLabel } from "@/components/layout/route-link-label";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -346,7 +347,7 @@ function SidebarLink({ item, active, mobile = false, onClick }: { item: NavItem;
       )}
     >
       <Icon className="h-4 w-4 shrink-0" />
-      <span>{t(item.labelKey)}</span>
+      <RouteLinkLabel>{t(item.labelKey)}</RouteLinkLabel>
     </Link>
   );
 }
