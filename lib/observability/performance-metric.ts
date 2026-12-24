@@ -1,8 +1,9 @@
+import type { PrivateGateMetric } from "./private-gate-timing";
 import { env } from "@/lib/env";
 import { getReleaseVersion } from "@/lib/release/version";
 import { coarseBrowser, sanitizeClientRoute } from "@/lib/observability/client-error";
 
-const METRIC_NAMES = ["CLS", "FCP", "INP", "LCP", "TTFB", "APP_BOOT"] as const;
+const METRIC_NAMES = ["CLS", "FCP", "INP", "LCP", "TTFB", "APP_BOOT", "PRIVATE_GATE_READY"] as const;
 const METRIC_NAME_SET = new Set<string>(METRIC_NAMES);
 const RATINGS = new Set(["good", "needs-improvement", "poor", "unrated"]);
 const NAVIGATION_TYPES = new Set([
@@ -221,12 +222,11 @@ export function reportWebVitalMetric(metric: WebVitalLike) {
   if (envelope) sendPerformanceMetric(envelope);
 }
 
-export function reportAuthenticatedAppBoot() {
-  if (!performanceReportingEnabled() || typeof performance === "undefined") return;
-  const value = Math.max(0, performance.now());
+export function reportPrivateGateMetric({ name, value }: PrivateGateMetric) {
+  if (!performanceReportingEnabled()) return;
   const envelope = buildPerformanceMetricEnvelope({
-    id: `app-boot-${Math.round(value)}`,
-    name: "APP_BOOT",
+    id: `${name.toLowerCase()}-${Math.round(value)}`,
+    name,
     value,
     delta: value,
     rating: "unrated",

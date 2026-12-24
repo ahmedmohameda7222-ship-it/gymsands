@@ -182,6 +182,19 @@ function applyMealCompletion(
   };
 }
 
+// This is an ephemeral presentation hint, not an authorization or data authority.
+// Weak identity means a signed-out/re-authenticated session cannot retrieve it.
+const recentTodayPreview = new WeakMap<object, { key: string; projection: TodayProjectionResponseV1; expiresAt: number }>();
+const TODAY_PREVIEW_TTL_MS = 15_000;
+function sessionLineage(token: string | null | undefined): string {
+  try {
+    const payload = JSON.parse(atob((token?.split(".")[1] ?? "").replace(/-/g, "+").replace(/_/g, "/"))) as { session_id?: unknown };
+    return typeof payload.session_id === "string" ? payload.session_id : "";
+  } catch {
+    return "";
+  }
+}
+
 export function TodayDashboard() {
   const { user, profile, session } = useAuth();
   const { language, dir } = useTranslation();
@@ -192,8 +205,13 @@ export function TodayDashboard() {
   const today = useTodayDate();
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const userId = user?.id ?? null;
-  const currentRequestKey = dashboardRequestKey(userId, today, timezone);
+  const currentRequestKey = JSON.stringify([dashboardRequestKey(userId, today, timezone), sessionLineage(session?.access_token)]);
   const accessTokenRef = useRef<string | null>(session?.access_token ?? null);
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+  const previewRef = useRef(false);
+  const previewSessionRef = useRef<typeof session>(null);
+  const [isPreview, setIsPreview] = useState(false);
   const authorityRef = useRef<RequestAuthority>({
     key: null,
     generation: INITIAL_GENERATION,
@@ -241,9 +259,12 @@ export function TodayDashboard() {
   );
 
   const publishProjection = useCallback(
-    (next: TodayProjectionResponseV1, key: string, generation: number) => {
+    (next: TodayProjectionResponseV1, key: string, generation: number, requestSession: typeof session) => {
       if (!operationIsCurrent(key, generation)) return false;
       projectionRef.current = next;
+      previewRef.current = false;
+      setIsPreview(false);
+      if (requestSession && sessionRef.current === requestSession) recentTodayPreview.set(requestSession, { key, projection: next, expiresAt: Date.now() + TODAY_PREVIEW_TTL_MS });
       authorityRef.current.resolvedKey = key;
       setProjection(next);
       setResolvedKey(key);
@@ -279,12 +300,13 @@ export function TodayDashboard() {
       if (options.preserveContent && projectionRef.current) setIsRefreshing(true);
       else setLoadState("loading");
 
+      const requestSession = sessionRef.current;
       const request = getTodayProjection(userId, today, timezone, {
         accessToken: accessTokenRef.current,
         signal: controller.signal,
       })
         .then((next) => {
-          publishProjection(next, currentRequestKey, generation);
+          publishProjection(next, currentRequestKey, generation, requestSession);
           return next;
         })
         .catch((error) => {
@@ -292,6 +314,16 @@ export function TodayDashboard() {
             return null;
           }
           setIsRefreshing(false);
+          if (previewRef.current) {
+            // A failed authorization/revalidation must not leave the preview visible.
+            if (sessionRef.current) recentTodayPreview.delete(sessionRef.current);
+            previewRef.current = false;
+            setIsPreview(false);
+            projectionRef.current = null;
+            authorityRef.current.resolvedKey = null;
+            setResolvedKey(null);
+            setProjection(null);
+          }
           if (!projectionRef.current) setLoadState("failed");
           toast({
             title: copy.sectionUnavailable,
@@ -341,6 +373,8 @@ export function TodayDashboard() {
       projectionRef.current = null;
       setProjection(null);
       setResolvedKey(null);
+      previewRef.current = false;
+      setIsPreview(false);
       setLoadState(userId ? "loading" : "idle");
       setIsRefreshing(false);
       setShoppingExpanded(false);
@@ -349,7 +383,35 @@ export function TodayDashboard() {
       setPendingGroceryIds(new Set());
       setFeedback("");
     }
-    if (userId) void loadProjectionRef.current();
+    let expiryTimer: ReturnType<typeof setTimeout> | null = null;
+    if (userId) {
+      const cached = sessionRef.current ? recentTodayPreview.get(sessionRef.current) : undefined;
+      if (cached?.key === currentRequestKey && cached.expiresAt > Date.now()) {
+        previewRef.current = true;
+        previewSessionRef.current = sessionRef.current;
+        setIsPreview(true);
+        projectionRef.current = cached.projection;
+        authority.resolvedKey = currentRequestKey;
+        setProjection(cached.projection);
+        setResolvedKey(currentRequestKey);
+        setLoadState("loaded");
+        void loadProjectionRef.current({ force: true, preserveContent: true });
+        expiryTimer = setTimeout(() => {
+          if (!previewRef.current || authorityRef.current.key !== currentRequestKey) return;
+          previewRef.current = false;
+          setIsPreview(false);
+          projectionRef.current = null;
+          authorityRef.current.resolvedKey = null;
+          setProjection(null);
+          setResolvedKey(null);
+          setLoadState("loading");
+          setIsRefreshing(false);
+        }, Math.max(0, cached.expiresAt - Date.now()));
+      } else {
+        void loadProjectionRef.current();
+      }
+    }
+    return () => { if (expiryTimer !== null) clearTimeout(expiryTimer); };
   }, [currentRequestKey, userId]);
 
   useEffect(
@@ -376,8 +438,22 @@ export function TodayDashboard() {
     [retryProjection, today],
   );
 
+  useEffect(() => {
+    if (!previewRef.current || session === previewSessionRef.current) return;
+    previewRef.current = false;
+    setIsPreview(false);
+    const authority = authorityRef.current;
+    authority.controller?.abort();
+    authority.promise = null;
+    authority.resolvedKey = null;
+    authority.generation += 1;
+    projectionRef.current = null;
+    setProjection(null);
+    setResolvedKey(null);
+    void loadProjectionRef.current({ force: true });
+  }, [session]);
   const visibleProjection =
-    resolvedKey === currentRequestKey ? projection : null;
+    resolvedKey === currentRequestKey && (!isPreview || session === previewSessionRef.current) ? projection : null;
   const workoutState = projectionSourceState(
     visibleProjection,
     visibleProjection?.workout.state,
@@ -472,6 +548,7 @@ export function TodayDashboard() {
   const alreadyHave = groceryItems.filter((item) => item.alreadyHave);
 
   const publishedDashboardContext = useMemo<QuickPromptContext>(() => {
+    if (isPreview) return { route: "/dashboard", today, localHour, units: { energy: settings.energyUnit, liquid: settings.liquidUnit, weight: settings.weightUnit } };
     const source = visibleProjection?.promptContext;
     return {
       route: "/dashboard",
@@ -519,6 +596,7 @@ export function TodayDashboard() {
     };
   }, [
     localHour,
+    isPreview,
     settings.energyUnit,
     settings.liquidUnit,
     settings.weightUnit,
@@ -540,6 +618,7 @@ export function TodayDashboard() {
       const current = projectionRef.current;
       if (!current || authorityRef.current.resolvedKey !== operationKey) return false;
       const next = transform(current);
+      if (sessionRef.current) recentTodayPreview.delete(sessionRef.current);
       projectionRef.current = next;
       setProjection(next);
       return true;
@@ -548,7 +627,8 @@ export function TodayDashboard() {
   );
 
   async function markMealDone(item: TodayMealPlanItemProjection) {
-    if (!userId || pendingMealIds.has(item.id) || item.status !== "planned") return;
+    if (isPreview || !userId || pendingMealIds.has(item.id) || item.status !== "planned") return;
+    if (sessionRef.current) recentTodayPreview.delete(sessionRef.current);
     const operationKey = currentRequestKey;
     const generation = authorityRef.current.generation;
     setPendingMealIds((current) => new Set(current).add(item.id));
@@ -583,12 +663,13 @@ export function TodayDashboard() {
 
   async function skipMealItems(items: TodayMealPlanItemProjection[]) {
     if (
-      !userId ||
+      isPreview || !userId ||
       !items.length ||
       items.some((item) => pendingMealIds.has(item.id))
     ) {
       return;
     }
+    if (sessionRef.current) recentTodayPreview.delete(sessionRef.current);
     const operationKey = currentRequestKey;
     const generation = authorityRef.current.generation;
     const ids = new Set(items.map((item) => item.id));
@@ -640,7 +721,8 @@ export function TodayDashboard() {
   }
 
   async function toggleBought(item: TodayShoppingItemProjection) {
-    if (!userId || pendingGroceryIds.has(item.id)) return;
+    if (isPreview || !userId || pendingGroceryIds.has(item.id)) return;
+    if (sessionRef.current) recentTodayPreview.delete(sessionRef.current);
     const operationKey = currentRequestKey;
     const generation = authorityRef.current.generation;
     const previousChecked = item.checked;
@@ -767,7 +849,7 @@ export function TodayDashboard() {
       ))}
     </div>
   ) : null;
-  const workoutAction = workout?.actionHref ? (
+  const workoutAction = !isPreview && workout?.actionHref ? (
     <Button key="workout-action" data-ios-workout-action asChild variant="outline" className="min-h-11">
       <Link href={workout.actionHref}>
         {iosMobile ? workout.state === "completed" ? <Check className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" /> : null}
@@ -779,7 +861,7 @@ export function TodayDashboard() {
       </Link>
     </Button>
   ) : null;
-  const prioritizeWorkoutAction = iosMobile && Boolean(workout?.actionHref);
+  const prioritizeWorkoutAction = !isPreview && iosMobile && Boolean(workout?.actionHref);
   const workoutDetails = prioritizeWorkoutAction && workout?.previewExercises.length ? (
     <div key="workout-preview" data-ios-today-preview-disclosure>
       <Disclosure title={copy.workoutExerciseDetails} className="border-0 bg-transparent" contentClassName="border-0 p-0">
@@ -888,7 +970,7 @@ export function TodayDashboard() {
                       <Button
                         type="button"
                         onClick={() => void markMealDone(relevantMeal)}
-                        disabled={pendingMealIds.has(relevantMeal.id)}
+                        disabled={isPreview || pendingMealIds.has(relevantMeal.id)}
                         className="min-h-11"
                       >
                         <Check className="h-4 w-4" />
@@ -900,7 +982,7 @@ export function TodayDashboard() {
                         type="button"
                         variant="outline"
                         onClick={() => void skipMealItems([relevantMeal])}
-                        disabled={pendingMealIds.has(relevantMeal.id)}
+                        disabled={isPreview || pendingMealIds.has(relevantMeal.id)}
                         className="min-h-11"
                       >
                         {copy.skip}
@@ -913,7 +995,7 @@ export function TodayDashboard() {
                             meals.filter((item) => item.status === "planned"),
                           )
                         }
-                        disabled={!meals.some((item) => item.status === "planned")}
+                        disabled={isPreview || !meals.some((item) => item.status === "planned")}
                         className="min-h-11"
                       >
                         {copy.skipAll}
@@ -979,6 +1061,7 @@ export function TodayDashboard() {
         }
       />
       )}
+      {isPreview ? <p role="status" className="mb-2 text-sm text-muted-foreground">{copy.loading}</p> : null}
       <div className="space-y-4" data-ios-today-sections>
         {iosMobile ? [planSection, progressSection] : [progressSection, planSection]}
 
@@ -1063,7 +1146,7 @@ export function TodayDashboard() {
                         <input
                           type="checkbox"
                           checked={item.checked}
-                          disabled={pendingGroceryIds.has(item.id)}
+                          disabled={isPreview || pendingGroceryIds.has(item.id)}
                           onChange={() => void toggleBought(item)}
                           className="h-5 w-5 accent-primary"
                         />
@@ -1103,7 +1186,7 @@ export function TodayDashboard() {
                               <input
                                 type="checkbox"
                                 checked
-                                disabled={pendingGroceryIds.has(item.id)}
+                                disabled={isPreview || pendingGroceryIds.has(item.id)}
                                 onChange={() => void toggleBought(item)}
                                 className="h-5 w-5 accent-primary"
                               />

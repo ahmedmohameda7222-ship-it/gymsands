@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { env as publicEnv } from "@/lib/env";
 import { checkUserLaunchEligibility } from "@/lib/auth/eligibility";
+import { logOperationalEvent } from "@/lib/observability/structured-log";
 
 const ACTIVITY_CATALOG_PRODUCTION_ORIGIN = "https://plaivra-activity-catalog-api.vercel.app";
 const isStrictProductionRuntime = process.env.VERCEL_ENV === "production"
@@ -78,6 +79,25 @@ export function createSupabaseServerClient(authorization?: string | null, useSer
   });
 }
 
+// Only record slow authorization checks. Keep individual provider timing
+// observable without logging user IDs, access tokens, account states or URLs.
+function logSlowAuth(
+  authDuration: number,
+  accountDuration: number | undefined,
+  outcome: "success" | "rejected" | "failed_closed",
+) {
+  const totalDuration = authDuration + (accountDuration ?? 0);
+  if (totalDuration < 500) return;
+  logOperationalEvent({
+    event: "protected_api_auth_slow",
+    level: "warn",
+    auth_duration_ms: Math.round(authDuration),
+    ...(accountDuration !== undefined ? { account_state_duration_ms: Math.round(accountDuration) } : {}),
+    total_duration_ms: Math.round(totalDuration),
+    outcome,
+  });
+}
+
 export async function requireUser(request: Request): Promise<RouteContext | NextResponse> {
   const authorization = request.headers.get("authorization");
   if (!authorization) return jsonError("Please sign in before using this feature.", 401);
@@ -85,23 +105,33 @@ export async function requireUser(request: Request): Promise<RouteContext | Next
   if (!accessToken) return jsonError("Please sign in before using this feature.", 401);
 
   const supabase = createSupabaseServerClient(authorization);
+  const authStartedAt = performance.now();
   const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) return jsonError("Your session expired. Please sign in again.", 401);
+  const authDuration = performance.now() - authStartedAt;
+  if (error || !data.user) {
+    logSlowAuth(authDuration, undefined, "rejected");
+    return jsonError("Your session expired. Please sign in again.", 401);
+  }
+  const accountStartedAt = performance.now();
   const accountState = await supabase
     .from("account_access_states")
     .select("state")
     .eq("user_id", data.user.id)
     .maybeSingle();
+  const accountDuration = performance.now() - accountStartedAt;
   if (accountState.error) {
+    logSlowAuth(authDuration, accountDuration, "failed_closed");
     console.error("Plaivra account state check failed:", accountState.error.message);
     return jsonError("Account access could not be verified.", 503);
   }
   if (["deletion_pending", "deletion_processing", "legal_hold", "disabled"].includes(accountState.data?.state ?? "")) {
+    logSlowAuth(authDuration, accountDuration, "rejected");
     return NextResponse.json(
       { error: "This account is being deleted and can no longer access Plaivra.", code: "account_deletion_processing" },
       { status: 403 }
     );
   }
+  logSlowAuth(authDuration, accountDuration, "success");
   return { supabase, user: data.user, accessToken };
 }
 

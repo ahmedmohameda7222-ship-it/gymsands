@@ -82,7 +82,14 @@ export function DiaryPage() {
   const rawDate = searchParams.get("date");
   const plannedOccurrenceId = searchParams.get("plannedOccurrence");
   const date = rawDate && isIsoDate(rawDate) ? rawDate : today;
-  const [projection, setProjection] = useState<DiaryProjection | null>(null);
+  const scope = JSON.stringify([session?.user.id ?? "", date]);
+  const scopeRef = useRef<string | null>(scope);
+  scopeRef.current = scope;
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
+  const readController = useRef<AbortController | null>(null);
+  const [loaded, setProjection] = useState<{ scope: string; projection: DiaryProjection } | null>(null);
+  const projection = loaded?.scope === scope ? loaded.projection : null;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [loggingMeal, setLoggingMeal] = useState<string | null>(null);
@@ -91,20 +98,34 @@ export function DiaryPage() {
   const [planPending, setPlanPending] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    if (scopeRef.current !== scope) return;
+    readController.current?.abort();
+    const controller = new AbortController();
+    readController.current = controller;
+    const isCurrent = () => scopeRef.current === scope && readController.current === controller && !controller.signal.aborted;
     setLoading(true);
+    setError("");
     try {
-      const response = await fetch(`/api/nutrition/v1/diary?date=${encodeURIComponent(date)}`, { headers: headers(token) });
+      const response = await fetch(`/api/nutrition/v1/diary?date=${encodeURIComponent(date)}`, { headers: headers(tokenRef.current), signal: controller.signal });
       if (!response.ok) throw new Error(copy.loadFailed);
-      setProjection(await response.json() as DiaryProjection);
-      setError("");
+      const projection = await response.json() as DiaryProjection;
+      if (isCurrent()) setProjection({ scope, projection });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : copy.loadFailed);
+      if (isCurrent()) setError(cause instanceof Error ? cause.message : copy.loadFailed);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [copy.loadFailed, date, token]);
+  }, [copy.loadFailed, date, scope]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    scopeRef.current = scope;
+    setLoggingMeal(null);
+    void load();
+    return () => {
+      scopeRef.current = null;
+      readController.current?.abort();
+    };
+  }, [load, scope]);
   useEffect(() => { if (rawDate !== date) router.replace(`/calories?date=${encodeURIComponent(date)}`, { scroll: false }); }, [date, rawDate, router]);
 
   const actualDomain = projection?.domains.actual;

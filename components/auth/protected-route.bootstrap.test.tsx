@@ -27,7 +27,7 @@ vi.mock("@/components/auth/auth-provider", () => ({
   }),
 }));
 vi.mock("@/components/observability/performance-reporter", () => ({
-  AuthenticatedAppBootReporter: () => null,
+  usePrivateGatePerformance: () => undefined,
 }));
 vi.mock("@/lib/auth/private-route-gate", () => ({
   resolvePrivateRouteGate: () => ({ kind: "bootstrap-error" }),

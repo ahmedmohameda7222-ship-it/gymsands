@@ -73,6 +73,14 @@ export default function ProgressPage() {
   const [loadError, setLoadError] = useState("");
   const [sourceIssues, setSourceIssues] = useState<string[]>([]);
   const [photoLoadError, setPhotoLoadError] = useState("");
+  const [contextReady, setContextReady] = useState(false);
+  const [historyReady, setHistoryReady] = useState(false);
+  const [photoLoading, setPhotoLoading] = useState(false);
+  const [photoOwner, setPhotoOwner] = useState("");
+  const photoGeneration = useRef(0);
+  const [loadedOwner, setLoadedOwner] = useState("");
+  const progressGeneration = useRef(0);
+  const historyReadController = useRef<AbortController | null>(null);
   const [activeTab, setActiveTab] = useState("overview");
   const [goalSaveStatus, setGoalSaveStatus] = useState<GoalSaveStatus>("idle");
   const [goalStatusMessage, setGoalStatusMessage] = useState("");
@@ -91,65 +99,97 @@ export default function ProgressPage() {
   }, [session?.access_token]);
 
   const loadProgress = useCallback(async () => {
+    historyReadController.current?.abort();
+    const controller = new AbortController();
+    historyReadController.current = controller;
+    const generation = ++progressGeneration.current;
+    const isCurrent = () => progressGeneration.current === generation;
     if (!userId) {
       setIsLoading(false);
       return;
     }
-
     setIsLoading(true);
+    setLoadedOwner("");
     setLoadError("");
     setSourceIssues([]);
-    setPhotoLoadError("");
+    setContextReady(false);
+    setHistoryReady(false);
+    setEntries([]);
+    setWorkoutActivity([]);
+    setNutritionWeek([]);
 
-    const [progressResult, activityResult, weekResult, photosResult] = await Promise.allSettled([
-      getProgressEntries(userId, { throwOnError: true }),
-      getCanonicalWorkoutActivity(userId, 180, { accessToken: accessTokenRef.current }),
-      getNutritionWeek(userId, currentWeekStart),
-      settings.hideProgressPhotos ? Promise.resolve([] as ProgressPhoto[]) : getProgressPhotos(userId)
-    ]);
-
-    if (progressResult.status === "fulfilled") {
-      setEntries(progressResult.value);
-    } else {
-      const message = messageFromError(progressResult.reason, "Progress entries could not load.");
-      setEntries([]);
-      setLoadError(message);
-      setIsLoading(false);
-      return;
-    }
-
-    const issues: string[] = [];
-    if (activityResult.status === "fulfilled") {
-      setWorkoutActivity(activityResult.value.activities);
-      if (Object.values(activityResult.value.sources).some((source) => source.state !== "loaded")) {
-        issues.push("Workout consistency is using partial history.");
+    // Keep ancillary network and storage reads out of the body-progress critical path.
+    const contextTask = Promise.allSettled([
+      getCanonicalWorkoutActivity(userId, 180, { accessToken: accessTokenRef.current, signal: controller.signal }),
+      getNutritionWeek(userId, currentWeekStart)
+    ]).then(([activityResult, weekResult]) => {
+      if (!isCurrent()) return;
+      const issues: string[] = [];
+      if (activityResult.status === "fulfilled") {
+        setWorkoutActivity(activityResult.value.activities);
+        setHistoryReady(true);
+        if (Object.values(activityResult.value.sources).some((source) => source.state !== "loaded")) {
+          issues.push("Workout consistency is using partial history.");
+        }
+      } else {
+        issues.push("Workout consistency could not load.");
       }
-    } else {
-      setWorkoutActivity([]);
-      issues.push("Workout consistency could not load.");
-    }
+      if (weekResult.status === "fulfilled") setNutritionWeek(weekResult.value);
+      else issues.push("Nutrition context could not load.");
+      setSourceIssues(issues);
+      setContextReady(issues.length === 0);
+    });
 
-    if (weekResult.status === "fulfilled") {
-      setNutritionWeek(weekResult.value);
-    } else {
-      setNutritionWeek([]);
-      issues.push("Nutrition context could not load.");
+    try {
+      const result = await getProgressEntries(userId, { throwOnError: true });
+      if (isCurrent()) setEntries(result);
+    } catch (cause) {
+      if (isCurrent()) setLoadError(messageFromError(cause, "Progress entries could not load."));
+    } finally {
+      if (isCurrent()) {
+        setLoadedOwner(userId);
+        setIsLoading(false);
+      }
     }
-
-    if (photosResult.status === "fulfilled") {
-      setPhotos(photosResult.value);
-    } else {
-      setPhotos([]);
-      setPhotoLoadError(messageFromError(photosResult.reason, "Progress photos could not load."));
-    }
-
-    setSourceIssues(issues);
-    setIsLoading(false);
-  }, [currentWeekStart, settings.hideProgressPhotos, userId]);
+    await contextTask;
+  }, [currentWeekStart, userId]);
 
   useEffect(() => {
     void loadProgress();
+    return () => { progressGeneration.current += 1; historyReadController.current?.abort(); };
   }, [loadProgress]);
+
+  const loadPhotos = useCallback(async () => {
+    if (!userId || settings.hideProgressPhotos) return;
+    const generation = ++photoGeneration.current;
+    setPhotoLoading(true);
+    setPhotoLoadError("");
+    try {
+      const result = await getProgressPhotos(userId);
+      if (photoGeneration.current === generation) {
+        setPhotos(result);
+        setPhotoOwner(userId);
+      }
+    } catch (cause) {
+      if (photoGeneration.current === generation) {
+        setPhotoLoadError(messageFromError(cause, "Progress photos could not load."));
+        setPhotoOwner(userId);
+      }
+    } finally { if (photoGeneration.current === generation) setPhotoLoading(false); }
+  }, [settings.hideProgressPhotos, userId]);
+
+  useEffect(() => {
+    photoGeneration.current += 1;
+    setPhotos([]);
+    setPhotoOwner("");
+    setPhotoLoadError("");
+    setPhotoLoading(false);
+    return () => { photoGeneration.current += 1; };
+  }, [settings.hideProgressPhotos, userId]);
+
+  useEffect(() => {
+    if (activeTab === "photos" && photoOwner !== userId && !settings.hideProgressPhotos) void loadPhotos();
+  }, [activeTab, loadPhotos, photoOwner, settings.hideProgressPhotos, userId]);
 
   useEffect(() => {
     // TODO(migration): Move goal weight to Supabase profile completely
@@ -309,7 +349,7 @@ export default function ProgressPage() {
     });
   }
 
-  if (isLoading) {
+  if (isLoading || loadedOwner !== userId || !userId) {
     return (
       <>
         {dialog}
@@ -462,14 +502,14 @@ export default function ProgressPage() {
             <CompactStat label="7-day avg" value={sevenDayAverage === null ? "—" : `${sevenDayAverage} kg`} />
             <CompactStat label="30-day avg" value={thirtyDayAverage === null ? "—" : `${thirtyDayAverage} kg`} />
             <CompactStat label="Waist" value={isFiniteNumber(latestWaist) ? `${latestWaist} cm` : "—"} />
-            <CompactStat label="Consistency" value={`${consistencyScore}%`} />
+            <CompactStat label="Consistency" value={contextReady ? `${consistencyScore}%` : "—"} />
           </div>
 
           {/* Charts */}
-          <ProgressCharts entries={entries} workoutActivity={workoutActivity} />
+          <ProgressCharts entries={entries} workoutActivity={workoutActivity} workoutActivityPending={!historyReady} />
 
           {/* Progress Feedback */}
-          <ProgressFeedbackCard feedback={progressFeedback} />
+          {contextReady ? <ProgressFeedbackCard feedback={progressFeedback} /> : null}
 
           {/* Latest measurements preview */}
           {latestMeasurement && (
@@ -499,7 +539,7 @@ export default function ProgressPage() {
           )}
 
           {/* Photos shortcut */}
-          {!settings.hideProgressPhotos && photos.length > 0 && (
+          {!settings.hideProgressPhotos && photoOwner === userId && photos.length > 0 && (
             <Card variant="glass">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
@@ -563,14 +603,14 @@ export default function ProgressPage() {
 
         {!settings.hideProgressPhotos ? (
           <TabsContent value="photos" className="space-y-4">
-            {photoLoadError ? (
+            {photoOwner === userId && photoLoadError ? (
               <ErrorState
                 title="Progress photos could not load"
                 description={`${photoLoadError} Your saved photo data was not changed.`}
-                onRetry={loadProgress}
+                onRetry={loadPhotos}
               />
             ) : null}
-            <ProgressPhotoManager userId={user?.id ?? null} photos={photos} setPhotos={setPhotos} photosUnavailable={Boolean(photoLoadError)} />
+            {photoLoading || photoOwner !== userId ? <CardGridSkeleton /> : <ProgressPhotoManager userId={user?.id ?? null} photos={photos} setPhotos={setPhotos} photosUnavailable={Boolean(photoLoadError)} />}
           </TabsContent>
         ) : null}
 

@@ -213,6 +213,63 @@ select pg_temp.wh_keyset_assert(
   'Workout History period summary is not independent and complete.'
 );
 
+-- The bundled first-page authority must preserve both independent RPCs,
+-- including the cursor identity tie-breaker, complete period totals, and grants.
+do $first_page_parity$
+declare
+  actor uuid := 'bc000000-0000-4000-8000-000000000001';
+  v_sort text;
+  v_search text;
+  v_limit integer;
+  bundled jsonb;
+  legacy_roots jsonb;
+  legacy_summary jsonb;
+begin
+  foreach v_sort in array array['newest','oldest','longest_duration'] loop
+    foreach v_search in array array[null::text,'Same-time','no-match'] loop
+      foreach v_limit in array array[1,2,51] loop
+        bundled := public.get_workout_history_first_page_v1(
+          actor,'2026-08-01T00:00:00Z','2026-08-05T00:00:00Z',
+          array['completed','partial'],v_search,array[]::text[],array[]::text[],
+          array[]::text[],array[]::uuid[],false,v_sort,v_limit
+        );
+        select coalesce(jsonb_agg(to_jsonb(root) order by
+          case when v_sort='longest_duration' then coalesce(root.duration_minutes,-1) end desc,
+          case when v_sort='oldest' then root.effective_at end asc,
+          case when v_sort='oldest' then root.activity_id end asc,
+          root.effective_at desc,root.activity_id desc
+        ),'[]'::jsonb) into legacy_roots
+        from public.get_workout_history_root_page_v1(
+          actor,'2026-08-01T00:00:00Z','2026-08-05T00:00:00Z',
+          array['completed','partial'],v_search,array[]::text[],array[]::text[],
+          array[]::text[],array[]::uuid[],false,v_sort,null,null,null,v_limit
+        ) root;
+        select to_jsonb(summary) into legacy_summary
+        from public.get_workout_history_period_context_v2(
+          actor,'2026-08-01T00:00:00Z','2026-08-05T00:00:00Z',
+          array['completed','partial'],v_search,array[]::text[],array[]::text[],
+          array[]::text[],array[]::uuid[],false
+        ) summary;
+        perform pg_temp.wh_keyset_assert(
+          bundled->'roots'=legacy_roots and bundled->'summary'=legacy_summary,
+          'Bundled Workout History first page must match independent legacy reads.'
+        );
+      end loop;
+    end loop;
+  end loop;
+end
+$first_page_parity$;
+
+select pg_temp.wh_keyset_assert(
+  has_function_privilege('authenticated',
+    'public.get_workout_history_first_page_v1(uuid,timestamptz,timestamptz,text[],text,text[],text[],text[],uuid[],boolean,text,integer)','EXECUTE')
+  and has_function_privilege('service_role',
+    'public.get_workout_history_first_page_v1(uuid,timestamptz,timestamptz,text[],text,text[],text[],text[],uuid[],boolean,text,integer)','EXECUTE')
+  and not has_function_privilege('anon',
+    'public.get_workout_history_first_page_v1(uuid,timestamptz,timestamptz,text[],text,text[],text[],text[],uuid[],boolean,text,integer)','EXECUTE'),
+  'Bundled Workout History first page grants are unsafe.'
+);
+
 select set_config('request.jwt.claim.sub','bc000000-0000-4000-8000-000000000002',true);
 select pg_temp.wh_keyset_assert(
   (select count(*)=0
@@ -224,5 +281,19 @@ select pg_temp.wh_keyset_assert(
    )),
   'Another member can read the owner Workout History page.'
 );
+
+do $foreign_actor$
+begin
+  perform public.get_workout_history_first_page_v1(
+    'bc000000-0000-4000-8000-000000000001',
+    '2026-08-01T00:00:00Z','2026-08-05T00:00:00Z',
+    array['completed','partial'],null,array[]::text[],array[]::text[],
+    array[]::text[],array[]::uuid[],false,'newest',20
+  );
+  raise exception 'Another member executed owner first-page read.';
+exception
+  when insufficient_privilege then null;
+end
+$foreign_actor$;
 
 rollback;

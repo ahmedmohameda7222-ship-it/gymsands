@@ -22,13 +22,15 @@ const mocks = vi.hoisted(() => ({
   progress: vi.fn(),
   nutrition: vi.fn(),
   retry: null as (() => void) | null,
+  hidePhotos: true,
+  photos: vi.fn(),
 }));
 
 vi.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => mocks.auth,
 }));
 vi.mock("@/lib/settings/user-settings-context", () => ({
-  useUserSettings: () => ({ settings: { hideProgressPhotos: true } }),
+  useUserSettings: () => ({ settings: { hideProgressPhotos: mocks.hidePhotos } }),
 }));
 vi.mock("@/components/ui/toaster", () => ({
   useToast: () => ({ toast: vi.fn() }),
@@ -57,7 +59,7 @@ vi.mock("@/services/progress/progress-measurements", () => ({
 }));
 vi.mock("@/services/progress/progress-photos", () => ({
   deleteProgressPhoto: vi.fn(),
-  getProgressPhotos: vi.fn(),
+  getProgressPhotos: mocks.photos,
   uploadProgressPhoto: vi.fn(),
   validateProgressPhotoFile: vi.fn(),
 }));
@@ -137,6 +139,8 @@ beforeEach(() => {
     refreshProfile: vi.fn(),
   };
   mocks.retry = null;
+  mocks.hidePhotos = true;
+  mocks.photos.mockReset().mockResolvedValue([]);
   mocks.progress.mockReset().mockResolvedValue([]);
   mocks.nutrition.mockReset().mockRejectedValue(new Error("nutrition unavailable"));
   mocks.canonical.mockReset().mockResolvedValue({
@@ -160,6 +164,24 @@ afterEach(async () => {
 });
 
 describe("Progress canonical History auth context", () => {
+  it("does not read private photos until the Photos tab is requested", async () => {
+    mocks.hidePhotos = false;
+    await renderPage();
+    expect(mocks.photos).not.toHaveBeenCalled();
+    const open = Array.from(container!.querySelectorAll("button")).find((button) => button.textContent?.includes("Add private photo"));
+    expect(open).toBeDefined();
+    await act(async () => open!.click());
+    await flush();
+    expect(mocks.photos).toHaveBeenCalledTimes(1);
+    expect(mocks.photos).toHaveBeenCalledWith(ownerId);
+  });
+  it("renders body progress before a delayed ancillary workout history", async () => {
+    mocks.canonical.mockReturnValue(new Promise(() => {}));
+    await renderPage();
+    expect(container?.querySelector("[data-loading]")).toBeNull();
+    expect(container?.textContent).toContain("Goal and trend status");
+    expect(container?.textContent).not.toContain("Consistency0%");
+  });
   it("passes the AuthProvider token, ignores token-only refresh, and uses the latest token on genuine retry", async () => {
     await renderPage();
 
@@ -167,7 +189,7 @@ describe("Progress canonical History auth context", () => {
     expect(mocks.canonical).toHaveBeenLastCalledWith(
       ownerId,
       180,
-      { accessToken: "progress-token-a" },
+      { accessToken: "progress-token-a", signal: expect.any(AbortSignal) },
     );
 
     mocks.auth = {
@@ -183,10 +205,11 @@ describe("Progress canonical History auth context", () => {
     await flush();
 
     expect(mocks.canonical).toHaveBeenCalledTimes(2);
+    expect(mocks.canonical.mock.calls[0][2].signal.aborted).toBe(true);
     expect(mocks.canonical).toHaveBeenLastCalledWith(
       ownerId,
       180,
-      { accessToken: "progress-token-b" },
+      { accessToken: "progress-token-b", signal: expect.any(AbortSignal) },
     );
   });
 });

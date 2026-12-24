@@ -145,6 +145,7 @@ export function MyWorkoutPlans() {
   const identityRef = useRef({ userId, date: today });
   const planGenerationRef = useRef(0);
   const activityGenerationRef = useRef(0);
+  const activityReadController = useRef<AbortController | null>(null);
   const profileGenerationRef = useRef(0);
 
   useEffect(() => {
@@ -201,6 +202,9 @@ export function MyWorkoutPlans() {
   }, [requestStillCurrent, today, tr, userId]);
 
   const loadTodayStatus = useCallback(async () => {
+    activityReadController.current?.abort();
+    const controller = new AbortController();
+    activityReadController.current = controller;
     const generation = ++activityGenerationRef.current;
     const captured: TrainRequestIdentity = { userId, date: today, generation };
     const key = trainRequestKey(userId, today);
@@ -218,7 +222,7 @@ export function MyWorkoutPlans() {
       return;
     }
     const [historyResult, openResult] = await Promise.allSettled([
-      getWorkoutActivity(userId, 180, { throwOnError: true }),
+      getWorkoutActivity(userId, 180, { throwOnError: true, signal: controller.signal }),
       getOpenWorkoutSessionWithStatus(userId)
     ]);
     if (!requestStillCurrent(captured, activityGenerationRef.current)) return;
@@ -290,6 +294,7 @@ export function MyWorkoutPlans() {
     void loadPlans();
     void loadTodayStatus();
     void loadProfileContext();
+    return () => { activityReadController.current?.abort(); activityGenerationRef.current += 1; };
   }, [loadPlans, loadProfileContext, loadTodayStatus]);
 
   useEffect(() => {

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 
 import { useAuth } from "@/components/auth/auth-provider";
-import { AuthenticatedAppBootReporter } from "@/components/observability/performance-reporter";
+import { usePrivateGatePerformance } from "@/components/observability/performance-reporter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SkeletonLine } from "@/components/ui/state-views";
@@ -45,6 +45,8 @@ export function ProtectedRoute({
       }),
     [adminOnly, bootstrap, bootstrapStatus, isLoading, pathname, user?.id],
   );
+
+  usePrivateGatePerformance(decision.kind, pathname);
 
   useEffect(() => {
     if (decision.kind === "redirect") {
@@ -92,12 +94,7 @@ export function ProtectedRoute({
     );
   }
 
-  return (
-    <>
-      <AuthenticatedAppBootReporter />
-      {children}
-    </>
-  );
+  return <>{children}</>;
 }
 
 function AccountCheckUnavailable({

@@ -226,9 +226,22 @@ describe("WorkoutBrowser locale, recovery, and Reset runtime contract", () => {
     await flush();
 
     expect(mocks.getFilters).toHaveBeenCalledWith(expectedLocale);
-    expect(mocks.getWorkouts).toHaveBeenCalledWith("", expect.any(Object), null, expectedLocale);
+    expect(mocks.getWorkouts).toHaveBeenCalledWith("", expect.any(Object), null, expectedLocale, { signal: expect.any(AbortSignal) });
     expect(container.textContent).toContain(`${language} exercise`);
     expect(container.firstElementChild?.getAttribute("dir")).toBe(language === "ar" ? "rtl" : "ltr");
+  });
+
+  it("starts Show All without a text debounce and aborts the obsolete request on reset", async () => {
+    mocks.getWorkouts.mockReturnValue(new Promise(() => {}));
+    await act(async () => root.render(React.createElement(WorkoutBrowser)));
+    await flush();
+    await act(async () => (container.querySelector("[data-empty-action]") as HTMLButtonElement).click());
+    await act(async () => { vi.advanceTimersByTime(0); });
+    expect(mocks.getWorkouts).toHaveBeenCalledOnce();
+    const signal = mocks.getWorkouts.mock.calls[0][4]?.signal as AbortSignal;
+    expect(signal.aborted).toBe(false);
+    await act(async () => buttonByText(container, "reset").click());
+    expect(signal.aborted).toBe(true);
   });
 
   it("enables Reset for Show All and restores the neutral browse state", async () => {

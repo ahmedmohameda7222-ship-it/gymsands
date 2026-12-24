@@ -60,7 +60,7 @@ export async function POST(request: Request) {
     metric_value: report.value,
     metric_delta: report.delta,
     metric_rating: report.rating,
-    metric_unit: budget?.unit,
+    metric_unit: budget?.unit ?? (report.metric === "CLS" ? "score" : "ms"),
     budget_maximum: budget?.p75Maximum,
     within_budget: budget ? report.value <= budget.p75Maximum : undefined,
     navigation_type: report.navigationType,

@@ -304,11 +304,14 @@ function oneYearRange(timezone: string) {
 export async function getCanonicalWorkoutActivityWithCompatibilitySession(
   userId: string,
   limit = 180,
+  signal?: AbortSignal,
 ): Promise<CanonicalWorkoutActivityReadResult> {
+  signal?.throwIfAborted();
   const accessToken =
     await resolveWorkoutHistoryCompatibilityAccessToken();
   return getCanonicalWorkoutActivity(userId, limit, {
     accessToken,
+    signal,
   });
 }
 
@@ -317,7 +320,7 @@ export async function getCanonicalWorkoutActivity(
   limit = 180,
   context?: Pick<
     WorkoutHistoryAuthenticatedRequestContext,
-    "accessToken"
+    "accessToken" | "signal"
   >,
 ): Promise<CanonicalWorkoutActivityReadResult> {
   if (context === undefined) {
@@ -326,6 +329,7 @@ export async function getCanonicalWorkoutActivity(
       limit,
     );
   }
+  context.signal?.throwIfAborted();
   if (env.useMockAuth && isMockAuthUserId(userId)) {
     return mockHistory(userId, limit);
   }
@@ -361,6 +365,7 @@ export async function getCanonicalWorkoutActivity(
   let cursor: string | undefined;
   let partial = false;
   do {
+    context.signal?.throwIfAborted();
     const page = await getWorkoutHistoryList(
       userId,
       {
@@ -378,8 +383,9 @@ export async function getCanonicalWorkoutActivity(
         ],
         sort: "newest",
       },
-      { accessToken },
+      { accessToken, signal: context.signal },
     );
+    context.signal?.throwIfAborted();
     activities.push(...page.items);
     partial ||= page.notices.includes("partial-availability");
     cursor = page.nextCursor ?? undefined;

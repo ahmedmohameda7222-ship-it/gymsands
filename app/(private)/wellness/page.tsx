@@ -8,8 +8,6 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { CardGridSkeleton } from "@/components/ui/state-views";
-import { useToast } from "@/components/ui/toaster";
 import { useTodayDate } from "@/lib/hooks/use-today-date";
 import { userSafeError } from "@/lib/error-formatting";
 import { getCalorieTargets, getWaterLogs } from "@/services/database/nutrition";
@@ -47,7 +45,6 @@ function LauncherCard({ href, icon: Icon, label, status, detail, progress, accen
 export default function WellnessPage() {
   const { user } = useAuth();
   const userId = user?.id;
-  const { toast } = useToast();
   const today = useTodayDate();
   const [waterTotal, setWaterTotal] = useState(0);
   const [waterTarget, setWaterTarget] = useState(0);
@@ -56,7 +53,11 @@ export default function WellnessPage() {
   const [tasks, setTasks] = useState<DailyFitTask[]>([]);
   const [sleepExists, setSleepExists] = useState(false);
   const [sleepHours, setSleepHours] = useState<number | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  type Domain = "water" | "habits" | "supplements" | "tasks" | "sleep";
+  type DomainState = "pending" | "ready" | "failed";
+  const pending: Record<Domain, DomainState> = { water: "pending", habits: "pending", supplements: "pending", tasks: "pending", sleep: "pending" };
+  const [summary, setSummary] = useState<{ scope: string; states: Record<Domain, DomainState> }>({ scope: "", states: pending });
+  const scope = JSON.stringify([userId ?? "", today]);
   const [loadError, setLoadError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -69,43 +70,42 @@ export default function WellnessPage() {
   const tasksProgress = useMemo(() => tasks.length ? Math.round((tasksDone / tasks.length) * 100) : 0, [tasks.length, tasksDone]);
 
   useEffect(() => {
-    if (!userId) { setIsLoading(false); return; }
+    if (!userId) return;
     const authenticatedUserId = userId;
     let active = true;
-    async function load() {
-      setIsLoading(true);
-      setLoadError("");
-      const results = await Promise.allSettled([
-        getWaterLogs(authenticatedUserId, today),
-        getCalorieTargets(authenticatedUserId),
-        getFitnessHabits(authenticatedUserId, today),
-        getSupplementLogs(authenticatedUserId, today),
-        getDailyFitTasks(authenticatedUserId, today),
-        getSleepRecoveryHistory(authenticatedUserId, 7)
-      ]);
-      if (!active) return;
-      const [waterLogs, targets, todayHabits, todaySupplements, todayTasks, sleepHistory] = results;
-      if (waterLogs.status === "fulfilled") setWaterTotal(waterLogs.value.reduce((sum, log) => sum + Number(log.amount_ml), 0));
-      if (targets.status === "fulfilled") setWaterTarget(targets.value?.water_ml ?? 0);
-      if (todayHabits.status === "fulfilled") setHabits(todayHabits.value);
-      if (todaySupplements.status === "fulfilled") setSupplements(todaySupplements.value);
-      if (todayTasks.status === "fulfilled") setTasks(todayTasks.value);
-      if (sleepHistory.status === "fulfilled") {
-        const latestSleep = sleepHistory.value.find((item) => item.log_date === today);
-        setSleepExists(Boolean(latestSleep));
-        setSleepHours(typeof latestSleep?.hours_slept === "number" ? latestSleep.hours_slept : null);
-      }
-      const failed = results.find((result) => result.status === "rejected");
-      if (failed?.status === "rejected") {
-        const message = userSafeError(failed.reason, "Some wellness data could not load. Existing trackers are unchanged.");
-        setLoadError(message);
-        toast({ title: "Wellness summary incomplete", description: message });
-      }
-      setIsLoading(false);
+    setSummary({ scope, states: { water: "pending", habits: "pending", supplements: "pending", tasks: "pending", sleep: "pending" } });
+    setLoadError("");
+    function run<T>(domain: Domain, request: Promise<T>, publish: (result: T) => void) {
+      void request.then((result) => {
+        if (!active) return;
+        publish(result);
+        setSummary((current) => ({ scope, states: { ...current.states, [domain]: "ready" } }));
+      }, (cause) => {
+        if (!active) return;
+        setSummary((current) => ({ scope, states: { ...current.states, [domain]: "failed" } }));
+        setLoadError(userSafeError(cause, "Some wellness data could not load. Existing trackers are unchanged."));
+      });
     }
-    void load();
+    run("water", Promise.all([getWaterLogs(authenticatedUserId, today), getCalorieTargets(authenticatedUserId)]), ([logs, targets]) => {
+      setWaterTotal(logs.reduce((sum, log) => sum + Number(log.amount_ml), 0));
+      setWaterTarget(targets?.water_ml ?? 0);
+    });
+    run("habits", getFitnessHabits(authenticatedUserId, today), setHabits);
+    run("supplements", getSupplementLogs(authenticatedUserId, today), setSupplements);
+    run("tasks", getDailyFitTasks(authenticatedUserId, today), setTasks);
+    run("sleep", getSleepRecoveryHistory(authenticatedUserId, 7), (items) => {
+      const latestSleep = items.find((item) => item.log_date === today);
+      setSleepExists(Boolean(latestSleep));
+      setSleepHours(typeof latestSleep?.hours_slept === "number" ? latestSleep.hours_slept : null);
+    });
     return () => { active = false; };
-  }, [reloadKey, today, toast, userId]);
+  }, [reloadKey, scope, today, userId]);
+
+  const states = summary.scope === scope ? summary.states : pending;
+  const allReady = Object.values(states).every((state) => state === "ready");
+  const anyPending = Object.values(states).includes("pending");
+  const statusFor = (domain: Domain, ready: string) => states[domain] === "ready" ? ready : states[domain] === "pending" ? "Loading" : "Unavailable";
+  const detailFor = (domain: Domain, ready: string) => states[domain] === "ready" ? ready : states[domain] === "pending" ? "Checking today’s status…" : "Open tracker or retry summary.";
 
   const waterStatus = waterTarget ? waterTotal >= waterTarget ? "Hit" : `${waterProgress}%` : "No target";
   const waterDetail = waterTarget ? `${Math.round(waterTotal / 10) / 100} L / ${Math.round(waterTarget / 10) / 100} L` : "Set a water target in Calories";
@@ -123,7 +123,9 @@ export default function WellnessPage() {
   const sleepDetail = sleepExists ? sleepHours !== null ? `Sleep logged for ${today}` : "Recovery log saved" : "No sleep log today";
   const sleepAccent = sleepExists ? "success" : "default";
 
-  const nextAction = waterTarget && waterTotal < waterTarget
+  const nextAction = !allReady
+    ? { label: anyPending ? "Checking today" : "Summary incomplete", detail: "Open any tracker below.", href: "/wellness", kind: "pending" }
+    : waterTarget && waterTotal < waterTarget
     ? { label: "Log water", detail: `${waterTarget - waterTotal} ml remaining today.`, href: "/hydration", kind: "hydration" }
     : habits.length && habitsDone < habits.length
       ? { label: "Finish habits", detail: `${habits.length - habitsDone} habit${habits.length - habitsDone === 1 ? "" : "s"} remaining.`, href: "/habits", kind: "habits" }
@@ -138,24 +140,24 @@ export default function WellnessPage() {
   return (
     <>
       <PageHeading title="Wellness" description="Daily status and calm entry points for habits, water, supplements, sleep, recovery, and tasks." />
-      {isLoading ? <CardGridSkeleton count={3} rows={3} /> : (
+      {(
         <div className="space-y-4">
           <Card data-ios-wellness-summary variant="glassStrong" className="border-primary/20">
             <CardContent className="space-y-4 p-4 sm:p-5">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div><p className="text-sm font-semibold text-muted-foreground">Today status</p><h2 className="mt-1 text-2xl font-bold tracking-tight text-foreground">{nextAction.label}</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">{nextAction.detail}</p></div>
-                {nextAction.kind !== "none" ? <Button asChild className="min-h-12 w-full sm:w-auto"><Link href={nextAction.href}>Open next action</Link></Button> : <div className="flex min-h-12 items-center gap-2 rounded-xl border bg-card px-3 text-sm font-medium text-primary"><CheckCircle2 className="h-4 w-4" /> Routine clear</div>}
+                {nextAction.kind === "pending" ? null : nextAction.kind !== "none" ? <Button asChild className="min-h-12 w-full sm:w-auto"><Link href={nextAction.href}>Open next action</Link></Button> : <div className="flex min-h-12 items-center gap-2 rounded-xl border bg-card px-3 text-sm font-medium text-primary"><CheckCircle2 className="h-4 w-4" /> Routine clear</div>}
               </div>
-              <div data-ios-wellness-duplicate-status className="grid gap-2 text-sm sm:grid-cols-4"><StatusPill label="Hydration" value={waterStatus} /><StatusPill label="Habits" value={habitsStatus} /><StatusPill label="Supplements" value={supplementsStatus} /><StatusPill label="Sleep" value={sleepStatus} /></div>
-              {loadError ? <div className="flex gap-2 rounded-xl border border-warning/30 bg-warning/5 p-3 text-sm text-muted-foreground"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning" /><div><p className="font-semibold text-foreground">Some wellness data could not load.</p><p>{loadError}</p><Button type="button" variant="outline" onClick={() => setReloadKey((current) => current + 1)} className="mt-3 min-h-12 w-full sm:w-auto"><RefreshCcw className="h-4 w-4" /> Retry summary</Button></div></div> : null}
+              <div data-ios-wellness-duplicate-status className="grid gap-2 text-sm sm:grid-cols-4"><StatusPill label="Hydration" value={statusFor("water", waterStatus)} /><StatusPill label="Habits" value={statusFor("habits", habitsStatus)} /><StatusPill label="Supplements" value={statusFor("supplements", supplementsStatus)} /><StatusPill label="Sleep" value={statusFor("sleep", sleepStatus)} /></div>
+              {summary.scope === scope && loadError ? <div className="flex gap-2 rounded-xl border border-warning/30 bg-warning/5 p-3 text-sm text-muted-foreground"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning" /><div><p className="font-semibold text-foreground">Some wellness data could not load.</p><p>{loadError}</p><Button type="button" variant="outline" onClick={() => setReloadKey((current) => current + 1)} className="mt-3 min-h-12 w-full sm:w-auto"><RefreshCcw className="h-4 w-4" /> Retry summary</Button></div></div> : null}
             </CardContent>
           </Card>
           <div data-ios-wellness-group className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <LauncherCard href="/hydration" icon={Droplets} label="Hydration" status={waterStatus} detail={waterDetail} progress={waterTarget ? waterProgress : undefined} accent={waterAccent} highlighted={nextAction.kind === "hydration"} />
-            <LauncherCard href="/habits" icon={Repeat} label="Habits" status={habitsStatus} detail={habitsDetail} progress={habits.length ? habitsProgress : undefined} accent={habitsAccent} highlighted={nextAction.kind === "habits"} />
-            <LauncherCard href="/sleep-recovery" icon={Moon} label="Sleep & Recovery" status={sleepStatus} detail={sleepDetail} accent={sleepAccent} highlighted={nextAction.kind === "sleep"} />
-            <LauncherCard href="/supplements" icon={FlaskConical} label="Supplements" status={supplementsStatus} detail={supplementsDetail} progress={supplements.length ? supplementsProgress : undefined} accent={supplementsAccent} highlighted={nextAction.kind === "supplements"} />
-            <LauncherCard href="/daily-fit-tasks" icon={ListChecks} label="Daily Fit Tasks" status={tasksStatus} detail={tasksDetail} progress={tasks.length ? tasksProgress : undefined} accent={tasksAccent} highlighted={nextAction.kind === "tasks"} />
+            <LauncherCard href="/hydration" icon={Droplets} label="Hydration" status={statusFor("water", waterStatus)} detail={detailFor("water", waterDetail)} progress={states.water === "ready" && waterTarget ? waterProgress : undefined} accent={states.water === "ready" ? waterAccent : "default"} highlighted={nextAction.kind === "hydration"} />
+            <LauncherCard href="/habits" icon={Repeat} label="Habits" status={statusFor("habits", habitsStatus)} detail={detailFor("habits", habitsDetail)} progress={states.habits === "ready" && habits.length ? habitsProgress : undefined} accent={states.habits === "ready" ? habitsAccent : "default"} highlighted={nextAction.kind === "habits"} />
+            <LauncherCard href="/sleep-recovery" icon={Moon} label="Sleep & Recovery" status={statusFor("sleep", sleepStatus)} detail={detailFor("sleep", sleepDetail)} accent={states.sleep === "ready" ? sleepAccent : "default"} highlighted={nextAction.kind === "sleep"} />
+            <LauncherCard href="/supplements" icon={FlaskConical} label="Supplements" status={statusFor("supplements", supplementsStatus)} detail={detailFor("supplements", supplementsDetail)} progress={states.supplements === "ready" && supplements.length ? supplementsProgress : undefined} accent={states.supplements === "ready" ? supplementsAccent : "default"} highlighted={nextAction.kind === "supplements"} />
+            <LauncherCard href="/daily-fit-tasks" icon={ListChecks} label="Daily Fit Tasks" status={statusFor("tasks", tasksStatus)} detail={detailFor("tasks", tasksDetail)} progress={states.tasks === "ready" && tasks.length ? tasksProgress : undefined} accent={states.tasks === "ready" ? tasksAccent : "default"} highlighted={nextAction.kind === "tasks"} />
           </div>
         </div>
       )}

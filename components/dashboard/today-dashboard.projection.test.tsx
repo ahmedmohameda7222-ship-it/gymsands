@@ -474,6 +474,56 @@ describe("Today projection request authority", () => {
     expect(progress!.compareDocumentPosition(plan!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("restores same-session Today content immediately on short revisit and revalidates in background", async () => {
+    const fixture = populatedFixture();
+    if (fixture.workout.state !== "loaded") throw new Error("Missing workout fixture");
+    fixture.workout.value = {...fixture.workout.value, dayId:"sample-day", state:"scheduled", actionHref:"/workouts/session/day/sample-day"};
+    mocks.getProjection.mockResolvedValue(fixture);
+    await renderDashboard();
+    expect(container?.querySelector('a[href="/workouts/session/day/sample-day"]')).not.toBeNull();
+    expect(container?.textContent).toContain("Chicken bowl");
+    await act(async () => root!.unmount());
+    root = null;
+    container?.remove();
+    container = null;
+    mocks.getProjection.mockReturnValue(new Promise(() => {}));
+    await renderDashboard();
+    expect(mocks.getProjection).toHaveBeenCalledTimes(2);
+    expect((container as HTMLDivElement | null)?.textContent).toContain("Chicken bowl");
+    expect((container as HTMLDivElement | null)?.querySelector("[data-today-refreshing]")).not.toBeNull();
+    expect((container as HTMLDivElement | null)?.querySelector('a[href="/workouts/session/day/sample-day"]')).toBeNull();
+  });
+
+  it("does not cache a response from an earlier session under a new session object for the same owner", async () => {
+    const read = deferred<TodayProjectionResponseV1>();
+    mocks.getProjection.mockReturnValueOnce(read.promise);
+    await renderDashboard();
+    mocks.auth = { ...mocks.auth, session: { access_token: "token-new-session" } };
+    await renderDashboard();
+    read.resolve(populatedFixture(111));
+    await flush();
+    await act(async () => root!.unmount());
+    root = null; container?.remove(); container = null;
+    mocks.getProjection.mockReturnValue(new Promise(() => {}));
+    await renderDashboard();
+    expect((container as HTMLDivElement | null)?.textContent).not.toContain("Chicken bowl");
+  });
+  it("re-authenticates the same owner with a new Supabase session lineage and disregards the old response", async () => {
+    const jwt = (session_id: string) => `x.${btoa(JSON.stringify({ session_id }))}.x`;
+    const old = deferred<TodayProjectionResponseV1>();
+    const next = deferred<TodayProjectionResponseV1>();
+    mocks.auth = { ...mocks.auth, session: { access_token: jwt("old-session") } };
+    mocks.getProjection.mockReturnValueOnce(old.promise).mockReturnValueOnce(next.promise);
+    await renderDashboard();
+    mocks.auth = { ...mocks.auth, session: { access_token: jwt("new-session") } };
+    await renderDashboard();
+    expect(mocks.getProjection).toHaveBeenCalledTimes(2);
+    next.resolve(populatedFixture(222));
+    await flush();
+    old.resolve(populatedFixture(111));
+    await flush();
+    expect(container?.querySelector("[data-calories]")?.getAttribute("data-calories")).toBe("222");
+  });
   it("performs one initial request and zero for rerender, token refresh, prompt publication, and shopping expansion", async () => {
     await renderDashboard();
     expect(mocks.getProjection).toHaveBeenCalledOnce();

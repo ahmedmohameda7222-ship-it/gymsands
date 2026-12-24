@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "projectRef": "bkwezjxvapaeasfvlhvv",
-  "capturedAt": "2026-12-24T11:10:26Z",
+  "capturedAt": "2026-12-24T11:40:00Z",
   "auditedRepositoryCommit": "dfa14c3bc2c1524ff185b1ee4e170f4537a80230",
   "productionMigrationCount": 63,
   "schemaVerifiedUntrackedCount": 0,
@@ -12,7 +12,7 @@
     "schemaAppliedUntrackedCount": 0,
     "pendingCount": 0,
     "unresolvedCount": 0,
-    "note": "Main Production history reconciled through 20261013070122_food_catalog_plan9_cross_batch_source_fact_idempotency with 133 physical migration records, 63 exact-file applied repository entries and three Plan 9 applied-version aliases. All Production Food, batch, run, Owner, grant, generation, SearchDocument counts still zero; current-generation NULL; compatibility marker 20260724232734 unchanged. New Plan 9 80→363 isolated real DB integration GREEN. Do not replay already applied migrations. Individual Production Food/Owner authorization gates remain closed. On 2026-12-24 the two MCP migrations were applied once to Plaivra Main Production (owner-authorized), actual generated identities 20261224110902_mcp_rotating_refresh_tokens and 20261224110914_mcp_workout_catalog_snapshot_linkage. Current physical count 135; exact-file count remains 63. Readback matched all four changed function bodies byte-for-byte, OAuth rows remained 25, workout muscle snapshots 18, verified exercise provider links 9, runtime compatibility marker 20260724232734 unchanged. The earlier capture/evidence remains historical. Application deployment not performed. Do not replay."
+    "note": "Main Production history reconciled through 20261013070122_food_catalog_plan9_cross_batch_source_fact_idempotency with 133 physical migration records, 63 exact-file applied repository entries and three Plan 9 applied-version aliases. All Production Food, batch, run, Owner, grant, generation, SearchDocument counts still zero; current-generation NULL; compatibility marker 20260724232734 unchanged. New Plan 9 80→363 isolated real DB integration GREEN. Do not replay already applied migrations. Individual Production Food/Owner authorization gates remain closed. On 2026-12-24 the two MCP migrations were applied once to Plaivra Main Production (owner-authorized), actual generated identities 20261224110902_mcp_rotating_refresh_tokens and 20261224110914_mcp_workout_catalog_snapshot_linkage. Current physical count 135; exact-file count remains 63. Readback matched all four changed function bodies byte-for-byte, OAuth rows remained 25, workout muscle snapshots 18, verified exercise provider links 9, runtime compatibility marker 20260724232734 unchanged. The earlier capture/evidence remains historical. Application deployment not performed. Do not replay. Subsequently 20261224113932_workout_history_first_page_bundle was applied once and verified against exact source, privileges, synthetic owner empty read and foreign actor rejection; physical count 136, exact-file count still 63; no application deployment or compatibility marker promotion."
   },
   "entries": [
     {
@@ -899,7 +899,14 @@
       "note": "differs; exact repository Git blob 8c39ed850b2ce97ca5b3887153c153d7a1d268bb applied once to owner-authorized Plaivra Main Production under generated identity 20261224110914_mcp_workout_catalog_snapshot_linkage. Preflight identical deployed AW3C function body. Isolated PostgreSQL fixture actual plan RPC + RED/GREEN snapshot link verification passed. Production readback exact new freeze function body, private postgres-only execution preserved, prior 18 snapshots and nine verified provider links unchanged, 135 physical migration records. No catalog data mutation, historic backfill, app deployment or compatibility marker promotion. Do not replay.",
       "productionVersion": "20261224110914",
       "productionName": "mcp_workout_catalog_snapshot_linkage"
+    },
+    {
+      "localFile": "20261224123000_workout_history_first_page_bundle.sql",
+      "state": "applied_version_alias",
+      "note": "differs; exact repository Git blob 17faf8efbf86be8d2c6d18a2989b995eb520eb6e applied once to owner-authorized Main Production under generated identity 20261224113932_workout_history_first_page_bundle. Additive read-only function; no record data changed. Live preflight private filtered-root and actor guard matched repository. 81 isolated PostgreSQL-engine parity/authorization checks passed. Live function body MD5 7f14e35e2bf0067576786cb902843083 matches source; postgres owner, empty search path, stable SECURITY DEFINER, anon EXECUTE=false and authenticated/service_role=true. Synthetic owner read returned typed empty roots + zero summary; foreign synthetic actor rejected 42501. Physical history 136; compatibility marker remains 20260724232734. App deployment not performed. Do not replay.",
+      "productionVersion": "20261224113932",
+      "productionName": "workout_history_first_page_bundle"
     }
   ],
-  "productionRecordCount": 135
+  "productionRecordCount": 136
 }
