@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resolveProgramPhaseExercises } from "@/services/workouts/program-phases/server";
+import { normalizeProgramPhases } from "@/lib/workouts/program-phases";
 import type { McpContext } from "./auth";
 import { executeMcpTool, mcpTools } from "./public-surface";
 import { validateMcpToolInput, sanitizeMcpToolResult, validateMcpToolOutput } from "./safety";
@@ -127,5 +129,66 @@ describe("phased MCP creation contract",()=>{
  it("refuses a progression mutation without explicit confirmation",async()=>{
   const{ctx,rpc}=context();const result=await executeMcpTool(ctx,"transition_workout_program_phase",{confirm:false});
   expect(result.structuredContent).toMatchObject({ok:false,code:"confirmation_required"});expect(rpc).not.toHaveBeenCalled();
+ });
+});
+
+describe("personal mapped exercise plan identity",()=>{
+ const custom="11111111-1111-4111-a111-111111111111";
+ const name="Personal Lateral Raise";
+ const exercise={exercise_source:"custom",exercise_id:custom,exercise_name:name,sets:3,reps:"10"};
+ function owned(ctx:McpContext, allowed=true,workloadModel="resistance_sets"){
+   const filters:Record<string,string>={};
+   const queries:Record<string,string>[]=[];
+   const from=vi.fn((table:string)=>{
+     const q:Record<string,string>={table};
+     return {select(){return this},eq(k:string,v:string){q[k]=v;filters[k]=v;return this},async maybeSingle(){queries.push(q);
+       if(!allowed||q.user_id!==ctx.userId)return {data:null,error:null};
+       return table==="user_custom_exercises"?{data:{id:custom,name,is_global:false,workload_model:workloadModel,category:"Custom exercise",equipment:"Dumbbells"},error:null}:{data:{id:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",custom_exercise_id:custom,user_custom_exercises:{workload_model:workloadModel,is_global:false},mapping_version:1,checksum:"d".repeat(64),user_custom_exercise_mapping_entries:[{muscle_id:"deltoid.lateral",role:"primary",contribution:1,side_scope:"bilateral",sort_order:1}]},error:null};}}
+   });
+   Object.assign(ctx.supabase,{from});return queries;
+ }
+ it("saves the exact owned custom ID in legacy weekly plans without a global lookup",async()=>{
+   const {ctx,rpc}=context();const queries=owned(ctx);
+   const result=await executeMcpTool(ctx,"create_custom_workout_plan",plan(exercise));
+   expect(result.structuredContent).toMatchObject({ok:true,mapped_exercises_count:1});
+   expect(rpc).toHaveBeenCalledWith("create_workout_plan_atomic",expect.objectContaining({p_plan:expect.objectContaining({days:[expect.objectContaining({exercises:[expect.objectContaining({exercise_name:name,source_workout_id:custom})]})]})}));
+   expect(queries).toEqual([expect.objectContaining({table:"user_custom_exercises",user_id:ctx.userId,id:custom}),expect.objectContaining({table:"user_custom_exercise_mapping_sets",user_id:ctx.userId,custom_exercise_id:custom,status:"published",schema_version:"exercise_muscle_mapping_v2"})]);
+   expect(providers.v2.getActivityByIdentifier).not.toHaveBeenCalled();
+ });
+ it("preserves an existing owned personal ID in manual phase editing and rejects timed strength prescription",async()=>{
+   const {ctx}=context();owned(ctx);
+   const make=(ex:Record<string,unknown>)=>normalizeProgramPhases({start_date:"2026-12-28",phases:[{phase_number:1,name:"Return",duration_weeks:2,days:[{day_name:"Monday",day_number:1,weekday:"monday",exercises:[ex]}]}]}).phases;
+   const {exercise_source:_,...existing}=exercise;
+   const result=await resolveProgramPhaseExercises(ctx,make(existing),"en",true);
+   expect(result.phases[0].days[0].exercises[0]).toMatchObject({source_workout_id:custom});
+   expect(providers.v2.getActivityByIdentifier).not.toHaveBeenCalled();
+   await expect(resolveProgramPhaseExercises(ctx,make({...exercise,duration_seconds:60}),"en")).rejects.toThrow("resistance strength");
+ });
+ it("preserves explicit timed personal activity duration while reporting zero resistance mappings",async()=>{
+   const {ctx,rpc}=context();owned(ctx,true,"duration_exposure");
+   rpc.mockImplementation(async (_name,args)=>{
+     const p=args.p_plan as unknown as {phases:Array<Record<string,unknown>&{days:Array<Record<string,unknown>>}>};
+     return {data:{id:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",days:[],scheduled_sessions_created:0,phases:p.phases.map(phase=>({...phase,days:phase.days.map(day=>({...day,phase_day_number:day.day_number}))}))},error:null};
+   });
+   const base={name:"Personal phases",start_date:"2026-12-28",activate:false,duration_weeks:2,idempotency_key:"synthetic-custom-timed",phases:[{phase_number:1,name:"Return",duration_weeks:2,days:[{day_number:1,day_name:"Monday",weekday:"monday",mobility:[{...exercise,sets:1,duration_seconds:45}]}]}]};
+   expect((await executeMcpTool(ctx,"create_custom_workout_plan",base)).structuredContent).toMatchObject({ok:true,mapped_exercises_count:0,unmapped_exercises_count:1,planned_sessions_count:2});
+   expect(rpc).toHaveBeenCalledWith("create_workout_program_atomic",expect.objectContaining({p_plan:expect.objectContaining({phases:[expect.objectContaining({days:[expect.objectContaining({exercises:[expect.objectContaining({source_workout_id:custom,duration_seconds:45,reps:null,activity_kind:"mobility"})]})]})]})}));
+   rpc.mockClear();
+   expect((await executeMcpTool(ctx,"create_custom_workout_plan",{...base,phases:[{...base.phases[0],days:[{...base.phases[0].days[0],mobility:[exercise]}]}]})).structuredContent).toMatchObject({ok:false});
+   expect((await executeMcpTool(ctx,"create_custom_workout_plan",plan(exercise))).structuredContent).toMatchObject({ok:false});
+   expect(rpc).not.toHaveBeenCalled();
+ });
+ it("saves the same owned custom ID in a phased plan and rejects foreign IDs before writing",async()=>{
+   const base={name:"Personal phases",start_date:"2026-12-28",activate:false,duration_weeks:2,idempotency_key:"synthetic-custom-phase",phases:[{phase_number:1,name:"Return",duration_weeks:2,days:[{day_number:1,day_name:"Monday",weekday:"monday",exercises:[exercise]}]}]};
+   const {ctx,rpc}=context();owned(ctx);rpc.mockImplementation(async (_name,args)=>{
+     const p=args.p_plan as unknown as {phases:Array<Record<string,unknown>&{days:Array<Record<string,unknown>>}>};
+     return {data:{id:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",days:[],scheduled_sessions_created:0,phases:p.phases.map(phase=>({...phase,days:phase.days.map(day=>({...day,phase_day_number:day.day_number}))}))},error:null};
+   });
+   expect((await executeMcpTool(ctx,"create_custom_workout_plan",base)).structuredContent).toMatchObject({ok:true,mapped_exercises_count:1,planned_sessions_count:2});
+   expect(rpc).toHaveBeenCalledWith("create_workout_program_atomic",expect.objectContaining({p_plan:expect.objectContaining({phases:[expect.objectContaining({days:[expect.objectContaining({exercises:[expect.objectContaining({source_workout_id:custom})]})]})]})}));
+   rpc.mockClear();owned(ctx,false);
+   expect((await executeMcpTool(ctx,"create_custom_workout_plan",base)).structuredContent).toMatchObject({ok:false});
+   expect((await executeMcpTool(ctx,"create_custom_workout_plan",plan(exercise))).structuredContent).toMatchObject({ok:false});
+   expect(rpc).not.toHaveBeenCalled();expect(providers.v2.getActivityByIdentifier).not.toHaveBeenCalled();
  });
 });

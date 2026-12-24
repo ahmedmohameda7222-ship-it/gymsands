@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 
 import { MuscleHeatMap } from "@/components/train/muscle-heat-map/muscle-heat-map";
+import { getLibraryPlanMappings } from "@/services/activity-catalog/client";
+import { getAdvancedExercisePreview, type AdvancedMuscleMappingReference } from "@/lib/train/muscle-intelligence/advanced-exposure";
 import { Button } from "@/components/ui/button";
 import type { SupportedLanguage } from "@/lib/i18n/types";
 import {
@@ -11,6 +13,7 @@ import {
 } from "@/lib/train/muscle-intelligence/muscle-intelligence-ui-copy";
 import {
   calculateExerciseAdvancedMusclePreview,
+  planMappingIdentifier,
   type PlanMuscleExerciseLike
 } from "@/lib/train/muscle-intelligence/plan-advanced-analysis";
 
@@ -25,7 +28,7 @@ export function ExerciseMusclePreview({
   const resolvedLanguage = language ?? "en";
   const text = getMuscleIntelligenceCopy(resolvedLanguage);
   const labels = useMemo(() => getMuscleHeatMapLabels(resolvedLanguage), [resolvedLanguage]);
-  const analysis = useMemo(() => {
+  const localAnalysis = useMemo(() => {
     if (!exercise) return null;
     try {
       return calculateExerciseAdvancedMusclePreview(exercise);
@@ -33,9 +36,22 @@ export function ExerciseMusclePreview({
       return null;
     }
   }, [exercise]);
+  const candidate=exercise?.is_global===false&&typeof exercise.id==="string"&&/^[a-f0-9-]{36}$/i.test(exercise.id)?exercise.id:exercise?planMappingIdentifier(exercise):null;
+  const [remote,setRemote]=useState<{id:string;mapping:AdvancedMuscleMappingReference|null}|null>(null);
+  useEffect(()=>{
+    if(localAnalysis||!candidate)return;
+    const controller=new AbortController();
+    void getLibraryPlanMappings([candidate],{signal:controller.signal},true).then(result=>{
+      if(!controller.signal.aborted)setRemote({id:candidate,mapping:result.mappings[candidate]??null});
+    }).catch(()=>{if(!controller.signal.aborted)setRemote({id:candidate,mapping:null});});
+    return ()=>controller.abort();
+  },[candidate,localAnalysis]);
+  const mapping=remote?.id===candidate?remote.mapping:null;
+  const analysis=useMemo(()=>{try{return localAnalysis??(mapping?getAdvancedExercisePreview(mapping):null);}catch{return null;}},[localAnalysis,mapping]);
+  const loading=Boolean(candidate&&!localAnalysis&&remote?.id!==candidate);
   const name = exercise?.name || exercise?.exercise_name || null;
-  const state = !exercise ? "empty" : analysis ? "ready" : "unavailable";
-  const disclosure = exercise && !analysis ? text.unavailableDisclosure : null;
+  const state = !exercise ? "empty" : loading ? "loading" : analysis ? "ready" : "unavailable";
+  const disclosure = mapping?.targetType==="custom_exercise" ? (language==="ar"?"تقدير تشريحي شخصي، وليس قياسًا للحمل التدريبي.":language==="de"?"Persönliche anatomische Schätzung, keine Messung der Trainingsbelastung.":"Personal anatomical estimate, not a measurement of training load.") : exercise && !analysis && !loading ? text.unavailableDisclosure : null;
 
   return (
     <section className="rounded-2xl border border-border/70 bg-card p-4" aria-labelledby="phase4b-exercise-preview-heading" data-phase4b-exercise-preview>

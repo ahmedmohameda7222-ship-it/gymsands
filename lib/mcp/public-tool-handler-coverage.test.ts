@@ -191,6 +191,7 @@ function createInMemorySupabase(phased=false) {
   }
 
   async function rpc(name: string, args: Record<string, unknown>) {
+    if(name==="create_mcp_custom_exercise_with_workload_atomic") return {data:{exercise_id:args.p_id,exercise_name:args.p_name,mapping_set_id:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",workload_model:args.p_workload_model},error:null};
     if (name === "search_food_catalog_v2" || name === "search_food_catalog_v2_for_mcp_v1") {
       const query = String(args.p_query ?? "").trim().toLowerCase();
       const limit = Math.max(1, Number(args.p_limit ?? 20));
@@ -382,6 +383,8 @@ function inputFor(name: string): Record<string, unknown> {
     add_water_log: { amount_ml: 250, date: "2026-07-11", idempotency_key: key },
     get_water_summary: { date: "2026-07-11" },
     search_exercises: { query: "Bench Press" },
+    search_custom_exercises:{query:"Personal lateral raise"},
+    create_custom_exercise: {name:"Personal lateral raise",equipment:"Dumbbells",instructions:"Controlled raise.",confirm:true,idempotency_key:key,muscle_mapping:[{muscle_target:"deltoid.lateral",role:"primary",contribution:1,side_scope:"bilateral"}]},
     create_custom_workout_plan: { name: "Runtime plan", start_date: "2026-07-13", days: [{ day_name: "Day 1", day_number: 1, weekday: "Monday", exercises: [{ exercise_name: "Barbell Bench Press", exercise_id: "3eab8f04-2b5f-5c5e-9fed-41c63b90d45b", sets: 3, reps: "8" }] }], idempotency_key: key },
     get_workout_plan_by_id: { plan_id: PLAN_ID },
     transition_workout_program_phase: {plan_id:PLAN_ID,phase_id:DAY_ID,action:"approve",start_date:"2026-07-27",expected_updated_at:UPDATED_AT,confirm:true,idempotency_key:key},
@@ -409,8 +412,8 @@ function context(phased=false): McpContext {
 }
 
 describe("public MCP runtime handler contracts", () => {
-  it("executes and validates a success-path result for all 36 active public tools", async () => {
-    expect(mcpTools).toHaveLength(36);
+  it("executes and validates a success-path result for all 38 active public tools", async () => {
+    expect(mcpTools).toHaveLength(38);
     for (const tool of mcpTools) {
       const input = inputFor(tool.name);
       const inputValidation = validateMcpToolInput(tool, input);
@@ -435,4 +438,26 @@ it("saves actual timed duration through structured metrics and verifies the retu
  const result=await executeMcpTool(context(),tool.name,{workout_session_id:SESSION_ID,plan_exercise_id:EXERCISE_ID,exercise_name:"Synthetic mobility",sets:[{set_number:1,duration_seconds:42.5}],idempotency_key:"timed-session-test-001"});
  expect(result.structuredContent).toMatchObject({ok:true,logs:[{duration_seconds:42.5,reps:null,weight_kg:null}]});
  expect(validateMcpToolOutput(tool,sanitizeMcpToolResult(result,tool.outputSchema)).success).toBe(true);
+});
+it("keeps a personal source ID explicit in the closed plan readback contract",async()=>{
+ const ctx=context();
+ const id="3eab8f04-2b5f-5c5e-9fed-41c63b90d45b";
+ await ctx.supabase.from("user_custom_exercises").insert({id,user_id:USER_ID,is_global:false,name:"Personal bench",workload_model:"resistance_sets"});
+ await ctx.supabase.from("user_custom_exercise_mapping_sets").insert({id:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",custom_exercise_id:id,user_id:USER_ID,status:"published",schema_version:"exercise_muscle_mapping_v2",checksum:"a".repeat(64)});
+ const tool=mcpTools.find(t=>t.name==="get_workout_plan_by_id")!;
+ const result=sanitizeMcpToolResult(await executeMcpTool(ctx,tool.name,{plan_id:PLAN_ID}),tool.outputSchema);
+ expect(result.structuredContent.exercises).toMatchObject([{source_workout_id:id,exercise_id:id,exercise_source:"custom",anatomy_mapped:true,heatmap_mapped:true,mapping_set_id:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}]);
+ expect(validateMcpToolOutput(tool,result)).toMatchObject({success:true});
+});
+it("logs an actual duration for a saved personal activity through its exact plan exercise identity",async()=>{
+ const ctx=context();
+ const id="3eab8f04-2b5f-5c5e-9fed-41c63b90d45b";
+ await ctx.supabase.from("user_custom_exercises").insert({id,user_id:USER_ID,is_global:false,name:"Personal shoulder mobility",workload_model:"duration_exposure"});
+ await ctx.supabase.from("user_workout_plan_exercises").update({exercise_name:"Personal shoulder mobility",duration_seconds:45,activity_kind:"mobility"}).eq("id",EXERCISE_ID);
+ const tool=mcpTools.find(t=>t.name==="log_exercise_sets")!;
+ const input={workout_session_id:SESSION_ID,plan_exercise_id:EXERCISE_ID,exercise_name:"Personal shoulder mobility",sets:[{set_number:1,duration_seconds:48}],idempotency_key:"duration-personal-test"};
+ const validation=validateMcpToolInput(tool,input);expect(validation.success).toBe(true);
+ const response=sanitizeMcpToolResult(await executeMcpTool(ctx,tool.name,input),tool.outputSchema);
+ expect(response.structuredContent).toMatchObject({ok:true,logs:[{plan_exercise_id:EXERCISE_ID,duration_seconds:48}]});
+ expect(validateMcpToolOutput(tool,response).success).toBe(true);
 });

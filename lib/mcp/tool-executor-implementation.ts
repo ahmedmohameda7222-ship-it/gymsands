@@ -1,3 +1,4 @@
+import {createMcpCustomExercise,loadOwnedCustomExercise,searchMcpCustomExercises,identifyOwnedPlanExercises} from "./custom-exercise";
 import { createPhasedWorkoutProgram, transitionPhasedWorkoutProgram, ProgramReadbackError } from "@/services/workouts/program-phases/server";
 import { ProgramPhaseValidationError } from "@/lib/workouts/program-phases";
 import type { McpContext } from "@/lib/mcp/auth";
@@ -163,9 +164,9 @@ async function getFullPlan(ctx: McpContext, planId: string, input:JsonObject={})
       const rows=(occurrences.data??[]).filter(row=>row.program_phase_id===phase.id);
       return {...phase,scheduled_sessions_count:rows.length,completed_sessions_count:rows.filter(row=>row.status==="completed").length,skipped_sessions_count:rows.filter(row=>row.status==="skipped").length};
     });
-    return {plan,days:allDays.slice(dayOffset,dayOffset+100),exercises:allExercises.slice(exerciseOffset,exerciseOffset+100),phases:progress,day_total:allDays.length,exercise_total:allExercises.length,day_offset:dayOffset,exercise_offset:exerciseOffset,has_more_days:allDays.length>dayOffset+100,has_more_exercises:allExercises.length>exerciseOffset+100,scheduled_occurrences:(occurrences.data??[]).filter(row=>(!phaseId||row.program_phase_id===phaseId)&&row.status==="scheduled").slice(0,100).map(row=>({...row,scheduled_session_id:row.id}))};
+    return {plan,days:allDays.slice(dayOffset,dayOffset+100),exercises:await identifyOwnedPlanExercises(ctx,allExercises.slice(exerciseOffset,exerciseOffset+100)),phases:progress,day_total:allDays.length,exercise_total:allExercises.length,day_offset:dayOffset,exercise_offset:exerciseOffset,has_more_days:allDays.length>dayOffset+100,has_more_exercises:allExercises.length>exerciseOffset+100,scheduled_occurrences:(occurrences.data??[]).filter(row=>(!phaseId||row.program_phase_id===phaseId)&&row.status==="scheduled").slice(0,100).map(row=>({...row,scheduled_session_id:row.id}))};
   }
-  return { plan, days: days ?? [], exercises: exercises.data ?? [] };
+  return { plan, days: days ?? [], exercises: await identifyOwnedPlanExercises(ctx,exercises.data ?? []) };
 }
 
 function withPerformedDuration(input:JsonObject):JsonObject{
@@ -278,7 +279,10 @@ async function saveChatGptPlan(ctx: McpContext, input: JsonObject) {
     const resolved = [] as Array<ReturnType<typeof exerciseRow>&{source_workout_id:string}>;
     for(let offset=0;offset<flattened.length;offset+=6) {
       const batch=await Promise.all(flattened.slice(offset,offset+6).map(async ({block,item})=>{
-        const workout=await resolver.resolve(importedExerciseName(item),getOptionalString(item,"exercise_id"),getOptionalString(item,"equipment"),locale,block);
+        if(item.exercise_source==="custom"&&block!=="strength")throw new WorkoutCatalogResolutionError("exercise_identity_mismatch","Personal heatmap mappings support resistance-set exercises only; use a Library activity for non-strength blocks.");
+        const workout=item.exercise_source==="custom"?await loadOwnedCustomExercise(ctx,getString(item,"exercise_id"),importedExerciseName(item)):await resolver.resolve(importedExerciseName(item),getOptionalString(item,"exercise_id"),getOptionalString(item,"equipment"),locale,block);
+        if(workout&&"workloadModel" in workout&&workout.workloadModel==="duration_exposure")throw new WorkoutCatalogResolutionError("exercise_identity_mismatch","Timed personal exercises require phases with explicit duration_seconds.");
+        if(!workout)throw new WorkoutCatalogResolutionError("exercise_identity_mismatch","Owned custom exercise ID and exact name are required.");
         if(workout.planHeatmapMapped ?? Boolean(resolveReviewedAdvancedMappingIdentity({id:workout.id}))) mappedExercisesCount++;
         const row=exerciseRow("rpc",item,block);
         return {...row,source_workout_id:workout.id,exercise_name:workout.name,category:workout.category||block,block_type:block,target_muscle:workout.target_muscle||workout.muscle_category||null,equipment:workout.equipment_required||workout.equipment||null,instructions:workout.instructions||defaultExerciseInstructions,exercise_url:workout.exercise_url??null,sets:row.sets??3,reps:row.reps??"8-12",rest_seconds:row.rest_seconds??75};
@@ -463,6 +467,8 @@ export async function executeMcpTool(ctx: McpContext, toolName: string, rawInput
         return ok({ ok: true, items: data ?? [] });
       }
 
+      case "search_custom_exercises": return searchMcpCustomExercises(ctx,input);
+      case "create_custom_exercise": return createMcpCustomExercise(ctx,input);
       case "search_exercises": {
         try { return ok({ok:true,...await createWorkoutCatalogResolver(ctx).search(getString(input,"query"),getOptionalString(input,"locale")??"en",Math.min(20,Math.max(1,Math.floor(getOptionalNumber(input,"limit")??10))),getOptionalString(input,"domain"))}); }
         catch(cause) { return fail(cause instanceof WorkoutCatalogResolutionError?cause.code:"exercise_catalog_unavailable",cause instanceof WorkoutCatalogResolutionError?cause.message:"Exercise Library lookup failed. Retry later."); }
