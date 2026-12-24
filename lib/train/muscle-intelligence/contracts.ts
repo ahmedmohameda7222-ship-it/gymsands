@@ -96,6 +96,11 @@ export function isValidRoleContribution(role: MuscleRole, contribution: MuscleCo
   return contribution === 0;
 }
 
+// Derived from the same authoritative predicate used by both mapping validators.
+export const MUSCLE_ROLE_CONTRIBUTION_GUIDANCE = MUSCLE_ROLES.map(role =>
+  `${role}: ${MUSCLE_CONTRIBUTIONS.filter(value => isValidRoleContribution(role, value)).join(" or ")}`
+).join("; ") + ". A stabilizer remains in the anatomical preview but contributes no resistance-set load.";
+
 export function validateMuscleMappingEntry(value: unknown): MuscleMappingEntry {
   if (!value || typeof value !== "object") throw new MuscleMappingValidationError("Mapping entry must be an object.");
   const entry = value as Record<string, unknown>;

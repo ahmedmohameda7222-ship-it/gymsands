@@ -1,4 +1,5 @@
 import {createHash} from "node:crypto";
+import {MUSCLE_ROLE_CONTRIBUTION_GUIDANCE} from "@/lib/train/muscle-intelligence/contracts";
 import type {McpContext} from "./auth";
 import {fail,ok} from "./tool-helpers";
 import {validateAdvancedMuscleMappingEntries,type AdvancedMuscleMappingReference} from "@/lib/train/muscle-intelligence/advanced-exposure";
@@ -29,7 +30,7 @@ export async function createMcpCustomExercise(ctx:McpContext,input:Entry){
     const row=raw as Entry;
     return {muscleId:row.muscle_target,role:row.role,contribution:row.contribution,sideScope:row.side_scope,sortOrder:i+1};
    }),{requirePrimary:true});
- }catch{return fail("invalid_muscle_mapping","Use unique supported atlas IDs and valid role, contribution and side combinations, including a primary muscle.");}
+ }catch{return fail("invalid_muscle_mapping","Use unique supported Atlas IDs, at least one primary, and side_scope bilateral, left or right. " + MUSCLE_ROLE_CONTRIBUTION_GUIDANCE);}
  const hash=createHash("sha256").update(ctx.userId+"\0"+key).digest("hex");
  const id=hash.slice(0,8)+"-"+hash.slice(8,12)+"-4"+hash.slice(13,16)+"-a"+hash.slice(17,20)+"-"+hash.slice(20,32);
 

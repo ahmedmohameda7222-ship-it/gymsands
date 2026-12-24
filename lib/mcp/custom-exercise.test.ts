@@ -2,6 +2,8 @@ import {describe,it,expect,vi} from "vitest";
 import {mcpTools} from "./tools";
 import {executeMcpTool} from "./public-surface";
 import type {McpContext} from "./auth";
+import {validateMcpToolInput} from "./safety";
+import {calculateAdvancedExposure,getAdvancedExercisePreview,type AdvancedMuscleMappingEntry,type AdvancedMuscleMappingReference} from "@/lib/train/muscle-intelligence/advanced-exposure";
 const id="11111111-1111-4111-8111-111111111111";
 const owner="22222222-2222-4222-8222-222222222222";
 const input={name:"Seated Lateral Raise",equipment:"Dumbbells",instructions:"Raise arms with control.",confirm:true,idempotency_key:"custom-exercise-test",muscle_mapping:[{muscle_target:"deltoid.lateral",role:"primary",contribution:1,side_scope:"bilateral"}]};
@@ -40,4 +42,56 @@ it("creates timed anatomy without claiming resistance heatmap coverage",async()=
  const result=await executeMcpTool(ctx,"create_custom_exercise",{...input,workload_model:"duration_exposure"});
  expect(result.structuredContent).toMatchObject({ok:true,workload_model:"duration_exposure",anatomy_mapped:true,heatmap_mapped:false});
  expect(rpc).toHaveBeenCalledWith("create_mcp_custom_exercise_with_workload_atomic",expect.objectContaining({p_workload_model:"duration_exposure"}));
+});
+
+describe("personal anatomy role/contribution contract",()=>{
+ it("advertises role-dependent contributions and rejects invalid combinations at the public schema boundary",()=>{
+  const tool=mcpTools.find(x=>x.name==="create_custom_exercise")!;
+  const roles=["primary","secondary","stabilizer"] as const;
+  const values=[0,0.25,0.5,0.75,1,0.3];
+  const expected={primary:[0.75,1],secondary:[0.25,0.5],stabilizer:[0]};
+  for(const role of roles)for(const contribution of values){
+   const candidate={...input,muscle_mapping:[...input.muscle_mapping,{muscle_target:"trapezius.upper",role,contribution,side_scope:"bilateral"}]};
+   const validated=validateMcpToolInput(tool,candidate);
+   expect(validated.success,`${role} ${contribution}`).toBe(expected[role].includes(contribution));
+   if(!validated.success && role==="stabilizer" && contribution===0.25)
+    expect(validated.errors.join(" ")).toMatch(/stabilizer[^.]*0/i);
+  }
+  expect(tool.description).toMatch(/stabilizer[^.]*0/i);
+ });
+
+ it.each(["bilateral","left","right"])("keeps a valid zero-load stabilizer with %s side scope in the saved mapping and preview",async(side_scope)=>{
+  const muscle_mapping=[...input.muscle_mapping,{muscle_target:"trapezius.upper",role:"stabilizer",contribution:0,side_scope}];
+  const rpc=vi.fn(async(_name:string,args:Record<string,unknown>)=>({data:{exercise_id:args.p_id,mapping_set_id:id,exercise_name:input.name,workload_model:args.p_workload_model},error:null}));
+  const ctx={supabase:{rpc},userId:owner} as unknown as McpContext;
+  const result=await executeMcpTool(ctx,"create_custom_exercise",{...input,muscle_mapping});
+  expect(result.structuredContent).toMatchObject({ok:true,estimated_muscle_mapping:expect.arrayContaining([muscle_mapping[1]])});
+  const entries=rpc.mock.calls[0][1].p_entries as AdvancedMuscleMappingEntry[];
+  const mapping:AdvancedMuscleMappingReference={targetId:id,targetType:"custom_exercise",mappingSetId:id,mappingVersion:1,schemaVersion:"exercise_muscle_mapping_v2",checksum:"a".repeat(64),entries};
+  expect(getAdvancedExercisePreview(mapping).targets.find(x=>x.targetId==="trapezius.upper")).toMatchObject({previewRole:"stabilizer",heatLevel:"light"});
+  expect(calculateAdvancedExposure({scope:"single_session",items:[{itemId:id,mapping,qualifyingSets:3}]}).targets.find(x=>x.targetId==="trapezius.upper")).toMatchObject({rawExposure:0,heatLevel:"none"});
+ });
+
+ it("explains an invalid stabilizer contribution without changing it or calling the database",async()=>{
+  const rpc=vi.fn();const ctx={supabase:{rpc},userId:owner} as unknown as McpContext;
+  const result=await executeMcpTool(ctx,"create_custom_exercise",{...input,muscle_mapping:[...input.muscle_mapping,{muscle_target:"trapezius.upper",role:"stabilizer",contribution:0.25,side_scope:"bilateral"}]});
+  expect(result.structuredContent).toMatchObject({ok:false,code:"invalid_muscle_mapping",message:expect.stringMatching(/stabilizer[^.]*0/i)});
+  expect(rpc).not.toHaveBeenCalled();
+ });
+
+ it.each([
+  {muscle_target:"invented",role:"stabilizer",contribution:0,side_scope:"bilateral"},
+  {muscle_target:"trapezius.upper",role:"stabilizer",contribution:0,side_scope:"both"},
+  {muscle_target:"deltoid.lateral",role:"stabilizer",contribution:0,side_scope:"left"}
+ ])("does not bypass atlas, side, or uniqueness constraints: %j",async(entry)=>{
+  const rpc=vi.fn();const ctx={supabase:{rpc},userId:owner} as unknown as McpContext;
+  const result=await executeMcpTool(ctx,"create_custom_exercise",{...input,muscle_mapping:[...input.muscle_mapping,entry]});
+  expect(result.isError).toBe(true);
+  expect(rpc).not.toHaveBeenCalled();
+ });
+ it("still requires a primary target",async()=>{
+  const rpc=vi.fn();const ctx={supabase:{rpc},userId:owner} as unknown as McpContext;
+  expect((await executeMcpTool(ctx,"create_custom_exercise",{...input,muscle_mapping:[{muscle_target:"trapezius.upper",role:"stabilizer",contribution:0,side_scope:"bilateral"}]})).isError).toBe(true);
+  expect(rpc).not.toHaveBeenCalled();
+ });
 });

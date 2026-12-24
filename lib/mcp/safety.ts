@@ -3,6 +3,7 @@ import type { McpToolDefinition } from "@/lib/mcp/tools";
 
 type JsonSchema = {
   type?: string;
+  description?: string;
   properties?: Record<string, JsonSchema>;
   required?: string[];
   additionalProperties?: boolean;
@@ -96,7 +97,7 @@ function validateNode(value: unknown, schema: JsonSchema, path: string, errors: 
       validateNode(value, candidate, path, candidateErrors);
       return candidateErrors.length === 0;
     });
-    if (!matchesAny) errors.push(`${path} must match at least one allowed shape.`);
+    if (!matchesAny) errors.push(`${path} must match at least one allowed shape.${schema.description ? " " + schema.description : ""}`);
   }
 
   if (schema.type === "null") {
