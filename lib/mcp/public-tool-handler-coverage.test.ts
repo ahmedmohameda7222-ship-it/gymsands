@@ -84,8 +84,9 @@ function initialTables(): Record<string, Row[]> {
     ],
     water_logs: [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", user_id: USER_ID, amount_ml: 250, log_date: "2026-07-11", updated_at: UPDATED_AT }],
     user_workout_plans: [{ id: PLAN_ID, user_id: USER_ID, name: "Plan", goal: "Strength", is_active: true, is_default: true, updated_at: UPDATED_AT }],
-    user_workout_plan_days: [{ id: DAY_ID, plan_id: PLAN_ID, day_number: 1, day_name: "Day 1", focus: "Full body" }],
-    user_workout_plan_exercises: [{ id: EXERCISE_ID, plan_day_id: DAY_ID, exercise_name: "Squat", sets: 3, reps: "8", sort_order: 1 }],
+    user_workout_plan_days: [{ id: DAY_ID, plan_id: PLAN_ID, day_number: 1, day_name: "Day 1", focus: "Full body", archived_at: null }],
+    exercises: [{id:"3eab8f04-2b5f-5c5e-9fed-41c63b90d45b",name:"Barbell Bench Press",is_global:true,is_approved:true,target_muscle:"Chest",equipment:"Barbell",instructions:"Catalog instruction"}],
+    user_workout_plan_exercises: [{ id: EXERCISE_ID, plan_day_id: DAY_ID, source_workout_id: "3eab8f04-2b5f-5c5e-9fed-41c63b90d45b", exercise_name: "Barbell Bench Press", sets: 3, reps: "8", sort_order: 1, archived_at: null }],
     user_workout_sessions: [{ id: SCHEDULED_ID, user_id: USER_ID, user_workout_plan_id: PLAN_ID, plan_day_id: DAY_ID, scheduled_date: "2026-07-11", session_number: 1, status: "scheduled" }],
     workout_sessions: [{ id: SESSION_ID, user_id: USER_ID, scheduled_session_id: SCHEDULED_ID, plan_id: PLAN_ID, plan_day_id: DAY_ID, status: "in_progress", started_at: UPDATED_AT, deleted_at: null }],
     exercise_logs: [],
@@ -287,7 +288,7 @@ function createInMemorySupabase() {
     if (name === "create_workout_plan_atomic") {
       const plan = { id: nextId(), user_id: USER_ID, name: String((args.p_plan as Row)?.name ?? "Plan"), is_active: args.p_activate !== false, updated_at: UPDATED_AT };
       tables.user_workout_plans.push(plan);
-      return { data: plan, error: null };
+      return { data: { ...plan, days: (args.p_plan as Row)?.days }, error: null };
     }
     if (name === "activate_workout_plan_atomic") {
       const plan = tables.user_workout_plans.find((row) => row.id === args.p_plan_id && row.user_id === USER_ID) ?? null;
@@ -370,12 +371,13 @@ function inputFor(name: string): Record<string, unknown> {
     generate_shopping_list: { start_date: "2026-07-11", end_date: "2026-07-17" },
     add_water_log: { amount_ml: 250, date: "2026-07-11", idempotency_key: key },
     get_water_summary: { date: "2026-07-11" },
-    create_custom_workout_plan: { name: "Runtime plan", start_date: "2026-07-13", days: [{ day_name: "Day 1", day_number: 1, exercises: [{ exercise_name: "Squat", sets: 3, reps: "8" }] }], idempotency_key: key },
+    search_exercises: { query: "Bench Press" },
+    create_custom_workout_plan: { name: "Runtime plan", start_date: "2026-07-13", days: [{ day_name: "Day 1", day_number: 1, weekday: "Monday", exercises: [{ exercise_name: "Barbell Bench Press", exercise_id: "3eab8f04-2b5f-5c5e-9fed-41c63b90d45b", sets: 3, reps: "8" }] }], idempotency_key: key },
     get_workout_plan_by_id: { plan_id: PLAN_ID },
     activate_workout_plan: { plan_id: PLAN_ID, schedule_start_date: "2026-07-13", expected_updated_at: UPDATED_AT },
     delete_workout_plan: { plan_id: PLAN_ID, schedule_start_date: "2026-07-13", confirm: true },
     start_workout: { scheduled_session_id: SCHEDULED_ID, idempotency_key: key },
-    log_exercise_sets: { workout_session_id: SESSION_ID, exercise_name: "Squat", sets: [{ set_number: 1, weight_kg: 80, reps: 8 }], idempotency_key: key },
+    log_exercise_sets: { workout_session_id: SESSION_ID, plan_exercise_id: EXERCISE_ID, exercise_name: "Barbell Bench Press", sets: [{ set_number: 1, weight_kg: 80, reps: 8 }], idempotency_key: key },
     complete_workout: { workout_session_id: SESSION_ID, duration_minutes: 45, idempotency_key: key },
     skip_workout: { workout_session_id: SESSION_ID, reason: "Recovery", idempotency_key: key },
     add_weight_entry: { weight_kg: 80, date: "2026-07-11", idempotency_key: key },
@@ -396,8 +398,8 @@ function context(): McpContext {
 }
 
 describe("public MCP runtime handler contracts", () => {
-  it("executes and validates a success-path result for all 34 active public tools", async () => {
-    expect(mcpTools).toHaveLength(34);
+  it("executes and validates a success-path result for all 35 active public tools", async () => {
+    expect(mcpTools).toHaveLength(35);
     for (const tool of mcpTools) {
       const input = inputFor(tool.name);
       const inputValidation = validateMcpToolInput(tool, input);
@@ -407,6 +409,7 @@ describe("public MCP runtime handler contracts", () => {
       expect(result.isError, `${tool.name}: ${JSON.stringify(result.structuredContent)}`).not.toBe(true);
       const sanitized = sanitizeMcpToolResult(result, tool.outputSchema);
       expect(validateMcpToolOutput(tool, sanitized), tool.name).toMatchObject({ success: true });
+      if (tool.name === "get_workout_plan_by_id") expect(sanitized.structuredContent.exercises).toMatchObject([{source_workout_id:"3eab8f04-2b5f-5c5e-9fed-41c63b90d45b"}]);
     }
   });
 });

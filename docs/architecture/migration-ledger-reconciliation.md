@@ -492,3 +492,5 @@ The frozen forward-only function replacement passed clean disposable chronologic
 ## Pending local OAuth refresh-token migration
 
 `20261224100000_mcp_rotating_refresh_tokens.sql` is pending and has not been applied to Production. The candidate must complete disposable database replay, security and runtime verification, then an explicitly approved release. Existing applied migration identities and Production record counts are unchanged.
+
+`20261224110000_mcp_workout_catalog_snapshot_linkage.sql` is pending. It preserves verified provider exercise identity in new session snapshots; no existing snapshot, catalog record or Production migration was modified.

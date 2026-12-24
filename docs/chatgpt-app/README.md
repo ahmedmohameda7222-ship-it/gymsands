@@ -40,7 +40,7 @@ Include:
 
 - connection/capability status;
 - training and nutrition context projections;
-- meal-plan and workout-plan read/write;
+- meal-plan and workout-plan read/write, including authoritative Exercise Library search;
 - food, workout, hydration, grocery, task, and progress actions;
 - correction and deletion tools with appropriate confirmation.
 
@@ -116,6 +116,7 @@ Manual UUID/client-secret setup is retired. The connection begins in ChatGPT, an
 - Destructive actions require explicit confirmation before the tool call.
 - No success claim before a successful tool result.
 - Repeated calls must be idempotent where duplication is harmful.
+- Before creating workouts, use `search_exercises` to select exact verified exercise IDs and names. The server independently resolves the full plan against the same authoritative catalog used by the manual plan picker before committing a transaction. Active plans require explicit unique weekdays. Ambiguous, mismatched, inaccessible or missing exercises are rejected without saving a partial plan. Verified identity without a reviewed mapping is reported as unmapped, never guessed.
 - ChatGPT-created records are normal user-owned Plaivra records and remain editable/deletable.
 
 ## 9. Submission readiness

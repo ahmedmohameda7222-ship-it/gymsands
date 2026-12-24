@@ -24,7 +24,7 @@ export type McpToolDefinition = {
 
 type McpToolSource = Omit<McpToolDefinition, "annotations" | "outputSchema"> & { outputSchema?: Record<string, unknown> };
 
-export const MCP_CATALOG_VERSION = "2026-07-2";
+export const MCP_CATALOG_VERSION = "2026-12-1";
 
 const isoDate = { type: "string", description: "ISO date YYYY-MM-DD, or today where supported." };
 const uuid = { type: "string", format: "uuid" };
@@ -57,6 +57,7 @@ const mealPlanFoodInput = {
 };
 
 const planExerciseInput = {
+  exercise_id: { ...uuid, description: "Verified Exercise Library UUID returned by search_exercises. Never invent an ID." },
   exercise_name: { type: "string" },
   target_muscle: { type: "string" },
   equipment: { type: "string" },
@@ -87,7 +88,7 @@ const dayInput = {
 
 const performedSetInput = {
   plan_exercise_id: uuid,
-  exercise_order: { type: "number" },
+  exercise_order: { type: "number", minimum: 1 },
   exercise_name: { type: "string" },
   exercise_category: { type: "string" },
   planned_sets: { type: "number" },
@@ -143,13 +144,14 @@ const toolDefinitions: McpToolSource[] = [
   { name: "add_water_log", title: "Add water log", description: "Add an explicit hydration amount in milliliters.", inputSchema: objectSchema({ amount_ml: { type: "number" }, date: isoDate }, ["amount_ml"]), risk: "low" },
   { name: "get_water_summary", title: "Get water summary", description: "Return water target, logged amount, and remaining amount.", inputSchema: objectSchema({ date: isoDate }), risk: "read" },
 
-  { name: "create_custom_workout_plan", title: "Create workout plan", description: "Persist an exact user-requested or ChatGPT-created workout plan from an explicit user-local schedule date.", inputSchema: objectSchema({ name: { type: "string" }, goal: { type: "string" }, description: { type: "string" }, duration_weeks: { type: "number" }, days_per_week: { type: "number" }, session_duration_minutes: { type: "number" }, activate: { type: "boolean" }, start_date: isoDate, days: arrayOf(dayInput, ["day_name", "day_number"]) }, ["name", "start_date", "days"]), risk: "medium" },
+  { name: "search_exercises", title: "Search Exercise Library", description: "Read authoritative exercise identities, equipment, muscles and reviewed plan heatmap coverage. Search before saving a plan; choose the exact exercise variant and reuse its exercise_id.", inputSchema: objectSchema({ query: { type: "string", maxLength: 200 }, locale: { type: "string", enum: ["en","de","ar"] }, limit: { type: "number", minimum: 1, maximum: 20 } }, ["query"]), risk: "read" },
+  { name: "create_custom_workout_plan", title: "Create workout plan", description: "Persist a confirmed workout plan using verified Exercise Library IDs. Search exercises before saving and include each exact exercise_id and canonical name. Active plans require a unique weekday for each training day. Never invent IDs.", inputSchema: objectSchema({ name: { type: "string" }, goal: { type: "string" }, description: { type: "string" }, duration_weeks: { type: "number" }, days_per_week: { type: "number" }, session_duration_minutes: { type: "number" }, activate: { type: "boolean" }, start_date: { type: "string", description: "Explicit user-local calendar date YYYY-MM-DD; never today." }, locale: { type: "string", enum: ["en","de","ar"] }, days: arrayOf(dayInput, ["day_name", "day_number"]) }, ["name", "start_date", "days"]), risk: "medium" },
   { name: "get_workout_plan_by_id", title: "Get workout plan", description: "Return one user-owned plan with days and exercises.", inputSchema: objectSchema({ plan_id: uuid }, ["plan_id"]), risk: "read" },
   { name: "activate_workout_plan", title: "Activate workout plan", description: "Make one user-owned plan active from an explicit user-local schedule date only if its version timestamp still matches.", inputSchema: objectSchema({ plan_id: uuid, schedule_start_date: isoDate, expected_updated_at: { type: "string" } }, ["plan_id", "schedule_start_date", "expected_updated_at"]), risk: "medium" },
   { name: "delete_workout_plan", title: "Delete workout plan", description: "Permanently delete a history-free user-owned workout plan from an explicit local schedule boundary. Requires confirm:true.", inputSchema: objectSchema({ plan_id: uuid, schedule_start_date: isoDate, confirm }, ["plan_id", "schedule_start_date", "confirm"]), risk: "high" },
   { name: "start_workout", title: "Start workout", description: "Start a saved scheduled session or workout-plan day.", inputSchema: objectSchema({ scheduled_session_id: uuid, plan_day_id: uuid }), risk: "low" },
-  { name: "log_exercise_sets", title: "Log exercise sets", description: "Idempotently save explicit performed sets using the plan-exercise identity or stable exercise order.", inputSchema: { ...objectSchema({ workout_session_id: uuid, plan_exercise_id: uuid, exercise_order: { type: "number" }, exercise_name: { type: "string" }, sets: arrayOf({ set_number: { type: "number" }, weight_kg: { type: "number" }, reps: { type: "number" }, duration_seconds: { type: "number" }, notes: { type: "string" } }, ["set_number"]) }, ["workout_session_id", "exercise_name", "sets"]), anyOf: [{ required: ["plan_exercise_id"] }, { required: ["exercise_order"] }] }, risk: "low" },
-  { name: "complete_workout", title: "Complete workout", description: "Idempotently save any final sets and complete a user-owned workout in one transaction.", inputSchema: objectSchema({ workout_session_id: uuid, duration_minutes: { type: "number" }, notes: { type: "string" }, logs: arrayOf(performedSetInput, ["exercise_name", "set_number"]) }, ["workout_session_id"]), risk: "low" },
+  { name: "log_exercise_sets", title: "Log exercise sets", description: "Idempotently save explicit performed sets using the plan-exercise identity or stable exercise order.", inputSchema: { ...objectSchema({ workout_session_id: uuid, plan_exercise_id: uuid, exercise_order: { type: "number", minimum: 1 }, exercise_name: { type: "string" }, sets: arrayOf({ set_number: { type: "number" }, weight_kg: { type: "number" }, reps: { type: "number" }, duration_seconds: { type: "number" }, notes: { type: "string" } }, ["set_number"]) }, ["workout_session_id", "exercise_name", "sets"]), anyOf: [{ type: "object", required: ["plan_exercise_id"] }, { type: "object", required: ["exercise_order"] }] }, risk: "low" },
+  { name: "complete_workout", title: "Complete workout", description: "Idempotently save any final sets and complete a user-owned workout in one transaction.", inputSchema: objectSchema({ workout_session_id: uuid, duration_minutes: { type: "number" }, notes: { type: "string" }, logs: { type: "array", items: { ...objectSchema(performedSetInput, ["exercise_name", "set_number"]), anyOf: [{ type: "object", required: ["plan_exercise_id"] }, { type: "object", required: ["exercise_order"] }] } } }, ["workout_session_id"]), risk: "low" },
   { name: "skip_workout", title: "Skip workout", description: "Mark a user-owned workout skipped with an optional reason.", inputSchema: { ...objectSchema({ scheduled_session_id: uuid, workout_session_id: uuid, reason: { type: "string" } }), anyOf: ["scheduled_session_id", "workout_session_id"].map((field) => ({ type: "object", required: [field] })) }, risk: "low" },
 
   { name: "add_weight_entry", title: "Add weight entry", description: "Save user-provided body weight for fitness progress tracking.", inputSchema: objectSchema({ weight_kg: { type: "number" }, date: isoDate, notes: { type: "string" } }, ["weight_kg"]), risk: "low" },
@@ -181,6 +183,7 @@ export const MCP_PUBLIC_TOOL_NAMES = [
   "generate_shopping_list",
   "add_water_log",
   "get_water_summary",
+  "search_exercises",
   "create_custom_workout_plan",
   "get_workout_plan_by_id",
   "activate_workout_plan",
@@ -235,7 +238,7 @@ const publicRecordSchema = {
     chatgpt_source: outputBoolean, program_duration_weeks: outputNumber, days_per_week: outputNumber,
     session_duration_minutes: outputNumber, start_date: outputString, day_number: outputNumber,
     day_name: outputString, focus: outputString, weekday: outputString, plan_id: outputString,
-    plan_day_id: outputString, workout_id: outputString, exercise_name: outputString,
+    plan_day_id: outputString, workout_id: outputString, source_workout_id: outputString, exercise_name: outputString,
     target_muscle: outputString, equipment: outputString, sets: outputNumber,
     reps: { anyOf: [outputString, outputNumber] }, weight: outputString, weight_kg: outputNumber,
     rest_seconds: outputNumber, tempo: outputString, instructions: outputString, exercise_url: outputString,
@@ -293,7 +296,8 @@ const publicOutputSchemas: Record<string, Record<string, unknown>> = {
   generate_shopping_list: closedSuccessOutput(["item_count", "shopping_list"], { start_date: outputString, end_date: outputString, item_count: outputNumber, shopping_list: { type: "array", items: { type: "object", additionalProperties: false, properties: { food_name: outputString, serving_size: outputString, quantity: outputNumber, calories: outputNumber, protein_g: outputNumber, carbs_g: outputNumber, fat_g: outputNumber, dates: outputStringArray, meals: outputStringArray } } } }),
   add_water_log: closedSuccessOutput(["log", "logged_ml"], { log: publicRecordSchema, logged_ml: outputNumber }),
   get_water_summary: closedSuccessOutput(["date", "logged_ml"], { date: outputString, target_ml: outputNumber, logged_ml: outputNumber, remaining_ml: outputNumber, needs_target_setup: outputBoolean }),
-  create_custom_workout_plan: closedSuccessOutput(["plan_id", "saved_days_count", "saved_exercises_count"], { success: outputBoolean, plan_id: outputString, saved_days_count: outputNumber, saved_exercises_count: outputNumber }),
+  search_exercises: closedSuccessOutput(["exercises","has_more"], { exercises: { type: "array", items: { type: "object", additionalProperties: false, required: ["exercise_id","exercise_name","equipment","target_muscle","heatmap_mapped"], properties: { exercise_id: outputString, exercise_name: outputString, equipment: outputString, target_muscle: outputString, heatmap_mapped: outputBoolean } } }, has_more: outputBoolean }),
+  create_custom_workout_plan: closedSuccessOutput(["plan_id", "saved_days_count", "saved_exercises_count","mapped_exercises_count","unmapped_exercises_count"], { success: outputBoolean, plan_id: outputString, saved_days_count: outputNumber, saved_exercises_count: outputNumber, mapped_exercises_count: outputNumber, unmapped_exercises_count: outputNumber }),
   get_workout_plan_by_id: closedSuccessOutput(["plan"], { plan: publicRecordSchema, days: recordArraySchema, exercises: recordArraySchema }),
   activate_workout_plan: closedSuccessOutput(["active_plan"], { active_plan: publicRecordSchema }),
   delete_workout_plan: closedSuccessOutput(["deleted_plan_id"], { deleted_plan_id: outputString }),

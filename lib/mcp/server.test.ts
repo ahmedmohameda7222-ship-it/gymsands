@@ -32,6 +32,7 @@ describe("public MCP catalog", () => {
     const names = new Set(mcpTools.map((item) => item.name));
 
     expect(names.has("create_custom_workout_plan")).toBe(true);
+    expect(names.has("search_exercises")).toBe(true);
     expect(names.has("create_week_meal_plan")).toBe(true);
     expect(names.has("get_nutrition_planning_context")).toBe(true);
     expect(names.has("get_workout_adjustment_context")).toBe(true);
@@ -88,6 +89,7 @@ describe("requiredScopesForTool", () => {
     expect(requiredScopesForTool(tool("create_day_meal_plan"))).toEqual([MCP_SCOPES.mealPlansWrite]);
     expect(requiredScopesForTool(tool("add_water_log"))).toEqual([MCP_SCOPES.hydrationWrite]);
     expect(requiredScopesForTool(tool("create_custom_workout_plan"))).toEqual([MCP_SCOPES.workoutsWrite]);
+    expect(requiredScopesForTool(tool("search_exercises"))).toEqual([MCP_SCOPES.workoutsRead]);
     expect(requiredScopesForTool(tool("add_weight_entry"))).toEqual([MCP_SCOPES.progressWrite]);
     expect(requiredScopesForTool(tool("add_sleep_recovery_log"))).toEqual([MCP_SCOPES.wellnessWrite]);
   });
@@ -131,6 +133,8 @@ describe("canUseTool", () => {
     expect(canUseTool(mockContext([MCP_SCOPES.nutritionWrite]), tool("add_food_log"))).toBe(true);
     expect(canUseTool(mockContext([MCP_SCOPES.nutritionWrite]), tool("search_foods"))).toBe(true);
     expect(canUseTool(mockContext([MCP_SCOPES.nutritionWrite]), tool("create_custom_workout_plan"))).toBe(false);
+    expect(canUseTool(mockContext([MCP_SCOPES.nutritionWrite]), tool("search_exercises"))).toBe(false);
+    expect(canUseTool(mockContext([MCP_SCOPES.workoutsRead]), tool("search_exercises"))).toBe(true);
     expect(canUseTool(mockContext([MCP_SCOPES.workoutsWrite]), tool("add_food_log"))).toBe(false);
     expect(canUseTool(mockContext([MCP_SCOPES.mealPlansWrite]), tool("add_weight_entry"))).toBe(false);
   });

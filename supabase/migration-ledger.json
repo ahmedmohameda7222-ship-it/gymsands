@@ -5,13 +5,13 @@
   "auditedRepositoryCommit": "dfa14c3bc2c1524ff185b1ee4e170f4537a80230",
   "productionMigrationCount": 63,
   "schemaVerifiedUntrackedCount": 0,
-  "pendingCount": 1,
-  "unresolvedCount": 1,
+  "pendingCount": 2,
+  "unresolvedCount": 2,
   "historyRepair": {
     "state": "pending",
     "schemaAppliedUntrackedCount": 0,
-    "pendingCount": 1,
-    "unresolvedCount": 1,
+    "pendingCount": 2,
+    "unresolvedCount": 2,
     "note": "Main Production history reconciled through 20261013070122_food_catalog_plan9_cross_batch_source_fact_idempotency with 133 physical migration records, 63 exact-file applied repository entries and three Plan 9 applied-version aliases. All Production Food, batch, run, Owner, grant, generation, SearchDocument counts still zero; current-generation NULL; compatibility marker 20260724232734 unchanged. New Plan 9 80→363 isolated real DB integration GREEN. Do not replay already applied migrations. Individual Production Food/Owner authorization gates remain closed."
   },
   "entries": [
@@ -890,6 +890,11 @@
       "localFile": "20261224100000_mcp_rotating_refresh_tokens.sql",
       "state": "pending",
       "note": "Local OAuth refresh-token rotation candidate; not applied to production. Requires isolated full migration replay and approved release."
+    },
+    {
+      "localFile": "20261224110000_mcp_workout_catalog_snapshot_linkage.sql",
+      "state": "pending",
+      "note": "Local verified workout catalog source identity snapshot linkage; not applied to production. Full chronological replay and approved release required."
     }
   ],
   "productionRecordCount": 133
