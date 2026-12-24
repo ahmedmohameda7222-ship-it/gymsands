@@ -312,7 +312,13 @@ function pendingWriteProjection(
     set_type: write.setDetails?.setType ?? existing?.set_type,
     set_details:
       pendingSetDetails(operation, write, id) ?? existing?.set_details ?? null,
-    performance_metrics: existing?.performance_metrics,
+    performance_metrics: write.performanceMetrics?.map((metric,index)=>({
+      id:`${id}:pending-metric:${index}`,exerciseLogId:id,workoutSessionId:operation.workoutSessionId,userId:operation.userId,
+      metricKey:metric.metricKey,metricVersion:metric.metricVersion??1,
+      canonicalUnit:metric.metricKey==="duration_seconds"?"seconds":metric.metricKey==="distance_meters"?"meters":metric.metricKey==="repetitions"||metric.metricKey==="rounds"?"count":"kg",
+      value:metric.value,side:metric.side??"none",source:metric.source??"manual",sourceProvider:metric.sourceProvider??null,sourceVersion:metric.sourceVersion??null,
+      capturedAt:metric.capturedAt??operation.createdAt,createdAt:operation.createdAt,updatedAt:operation.createdAt,
+    }))??existing?.performance_metrics,
     segments: existing?.segments
   };
 }

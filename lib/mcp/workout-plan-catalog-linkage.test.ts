@@ -36,3 +36,37 @@ describe("Workout plan uses authoritative Exercise Library identities",()=>{
  it("requires a stable exercise identity for performed set logging and completion",()=>{const session="66666666-6666-4666-8666-666666666666";const key="audit-test-20261224-0002";const log=mcpTools.find(x=>x.name==="log_exercise_sets")!;const complete=mcpTools.find(x=>x.name==="complete_workout")!;expect(validateMcpToolInput(log,{workout_session_id:session,exercise_name:benchActivity.name,sets:[{set_number:1,reps:8}],idempotency_key:key}).success).toBe(false);expect(validateMcpToolInput(complete,{workout_session_id:session,logs:[{exercise_name:benchActivity.name,set_number:1,reps:8}],idempotency_key:key}).success).toBe(false);expect(validateMcpToolInput(log,{workout_session_id:session,exercise_name:benchActivity.name,exercise_order:1,sets:[{set_number:1,reps:8}],idempotency_key:key}).success).toBe(true);});
  it("returns only catalog identity and factual coverage through the search tool",async()=>{const {ctx,rpc}=context();const tool=mcpTools.find(x=>x.name==="search_exercises");expect(tool).toBeDefined();const found=await executeMcpTool(ctx,"search_exercises",{query:"Bench Press"});expect(found.structuredContent).toMatchObject({ok:true,exercises:[{exercise_id:benchActivity.id,exercise_name:benchActivity.name,heatmap_mapped:true}]});expect(validateMcpToolOutput(tool!,sanitizeMcpToolResult(found,tool!.outputSchema)).success).toBe(true);expect(rpc).not.toHaveBeenCalled();});
 });
+
+describe("MCP weekday boundary", () => {
+  function fourDays(activate:boolean, weekdays = ["monday","tuesday","wednesday","thursday"]) {
+    return {...plan(exercises,activate),start_date:"2026-12-28",duration_weeks:8,days_per_week:4,
+      days:weekdays.map((weekday,index)=>({day_number:index+1,day_name:"Day "+(index+1),weekday,exercises:[exercises[0]]}))};
+  }
+  it.each([false,true])("normalizes the exact four-day request and preserves activate=%s",async activate=>{
+    const {ctx,rpc}=context();const input=fourDays(activate);
+    const validation=validateMcpToolInput(planTool,input);
+    expect(validation.success).toBe(true);
+    if(!validation.success)throw Error("unexpected invalid input");
+    expect(validation.value.activate).toBe(activate);
+    const result=await executeMcpTool(ctx,planTool.name,validation.value);
+    expect(result.structuredContent).toMatchObject({ok:true,saved_days_count:4});
+    expect(rpc).toHaveBeenCalledWith("create_workout_plan_atomic",expect.objectContaining({p_activate:activate,p_schedule_start_date:"2026-12-28",p_plan:expect.objectContaining({days:[
+      expect.objectContaining({weekday:"Monday"}),expect.objectContaining({weekday:"Tuesday"}),expect.objectContaining({weekday:"Wednesday"}),expect.objectContaining({weekday:"Thursday"})
+    ]})}));
+  });
+  it.each([false,true])("rejects normalized duplicate and invalid supplied weekdays before any write (activate=%s)",async activate=>{
+    const {ctx,rpc}=context();
+    for(const weekdays of [["Monday"," monday ","Wednesday","Thursday"],["Monday","Not a weekday","Wednesday","Thursday"],["Monday"," ","Wednesday","Thursday"]]){
+      const result=await executeMcpTool(ctx,planTool.name,fourDays(activate,weekdays));
+      expect(result.structuredContent).toMatchObject({ok:false,code:"invalid_workout_plan"});
+    }
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it("allows an inactive draft to omit days but never invents them",async()=>{
+    const{ctx,rpc}=context();const input=plan(exercises,false);
+    delete (input.days[0] as Partial<typeof input.days[0]>).weekday;
+    const r=await executeMcpTool(ctx,planTool.name,input);
+    expect(r.structuredContent.ok).toBe(true);
+    expect(rpc).toHaveBeenCalledWith("create_workout_plan_atomic",expect.objectContaining({p_activate:false,p_plan:expect.objectContaining({days:[expect.objectContaining({weekday:null})]})}));
+  });
+});

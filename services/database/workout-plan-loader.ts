@@ -12,6 +12,11 @@ import type { UserWorkoutPlan, UserWorkoutPlanDay, UserWorkoutPlanExercise, Week
 const fullPlanSelect =
   "id,user_id,name,is_active,is_default,source,goal,description,chatgpt_source,archived_at,program_duration_weeks,days_per_week,session_duration_minutes,created_at,updated_at,user_workout_plan_days(id,plan_id,day_number,day_name,weekday,notes,session_duration_minutes,archived_at,user_workout_plan_exercises(id,plan_day_id,workout_id,source_workout_id,exercise_name,category,target_muscle,equipment,sets,reps,weight,rest_seconds,tempo,instructions,exercise_url,video_url,custom_video_url,block_type,sort_order,order_index,notes,archived_at))";
 
+const phasedPlanSelect = fullPlanSelect
+  .replace("created_at,updated_at,user_workout_plan_days","program_start_date,created_at,updated_at,user_workout_program_phases(id,phase_number,name,duration_weeks,start_week,start_date,min_session_duration_minutes,max_session_duration_minutes,target_rir,requires_recovery_approval,state),user_workout_plan_days")
+  .replace("day_name,weekday,notes,session_duration_minutes","day_name,weekday,focus,notes,program_phase_id,phase_day_number,session_duration_minutes")
+  .replace("block_type,sort_order","block_type,activity_kind,target_rir,duration_seconds,sort_order");
+
 const compatPlanSelect =
   "id,user_id,name,is_active,is_default,source,goal,description,program_duration_weeks,days_per_week,created_at,updated_at,user_workout_plan_days(id,plan_id,day_number,day_name,weekday,notes,user_workout_plan_exercises(id,plan_day_id,workout_id,source_workout_id,exercise_name,category,target_muscle,equipment,sets,reps,rest_seconds,instructions,exercise_url,video_url,custom_video_url,sort_order,notes))";
 
@@ -59,6 +64,7 @@ function isCompatibilityError(error: { code?: string; message?: string } | null 
   const message = error?.message?.toLowerCase() ?? "";
   return (
     error?.code === "PGRST204" ||
+    error?.code === "PGRST200" ||
     error?.code === "42703" ||
     error?.code === "42P01" ||
     message.includes("schema cache") ||
@@ -103,6 +109,9 @@ function normalizeExercise(row: RawPlanExercise, index: number): UserWorkoutPlan
     custom_video_url: nullableText(row.custom_video_url),
     sort_order: order,
     notes: nullableText(row.notes),
+    target_rir: num(row.target_rir),
+    duration_seconds: num(row.duration_seconds),
+    activity_kind: nullableText(row.activity_kind),
     block_type: blockType,
     weight: nullableText(row.weight),
     tempo: nullableText(row.tempo),
@@ -122,6 +131,10 @@ function normalizeDay(row: RawPlanDay): UserWorkoutPlanDay {
     day_number: num(row.day_number, 0) ?? 0,
     day_name: text(row.day_name, "Workout day"),
     weekday: asWeekday(row.weekday),
+    focus:nullableText(row.focus),
+    program_phase_id: nullableText(row.program_phase_id),
+    phase_day_number: num(row.phase_day_number),
+    session_duration_minutes: num(row.session_duration_minutes),
     notes: nullableText(row.notes),
     exercises
   };
@@ -145,10 +158,15 @@ function normalizePlan(row: RawWorkoutPlan): UserWorkoutPlan {
     description: nullableText(row.description),
     archived_at: nullableText(row.archived_at),
     program_duration_weeks: num(row.program_duration_weeks),
-    days_per_week: num(row.days_per_week, days.length),
+    days_per_week: num(row.days_per_week, row.program_start_date ? null : days.length),
     created_at: text(row.created_at, new Date().toISOString()),
     updated_at: text(row.updated_at, text(row.created_at, new Date().toISOString())),
     days,
+    program_start_date: nullableText(row.program_start_date),
+    program_phases: array(row.user_workout_program_phases).map(value=>{
+      const phase=value as Record<string,unknown>;
+      return {id:text(phase.id),phase_number:num(phase.phase_number,1)!,name:text(phase.name),duration_weeks:num(phase.duration_weeks,1)!,start_week:num(phase.start_week,1)!,start_date:text(phase.start_date),min_session_duration_minutes:num(phase.min_session_duration_minutes),max_session_duration_minutes:num(phase.max_session_duration_minutes),target_rir:num(phase.target_rir),requires_recovery_approval:bool(phase.requires_recovery_approval),state:phase.state==="approved"?"approved":"awaiting_recovery"};
+    }).sort((a,b)=>a.phase_number-b.phase_number),
     chatgpt_source: bool(row.chatgpt_source),
     session_duration_minutes: num(row.session_duration_minutes)
   } as UserWorkoutPlan & Record<string, unknown>;
@@ -172,7 +190,7 @@ async function readUserWorkoutPlans(userId: string, planId?: string, activeOnly 
   if (env.useMockAuth && isMockAuthUserId(userId)) return getMockTrainPlans().filter((plan) => (!planId || plan.id === planId) && (!activeOnly || plan.is_active));
   if (!supabase || !isUuid(userId)) return [];
 
-  for (const select of [fullPlanSelect, compatPlanSelect, legacyPlanSelect]) {
+  for (const select of [phasedPlanSelect, fullPlanSelect, compatPlanSelect, legacyPlanSelect]) {
     const result = await queryPlans(userId, select, planId, activeOnly);
     if (result.plans) return result.plans;
     if (!isCompatibilityError(result.error)) {
@@ -229,6 +247,9 @@ export function workoutFromLoadedPlanExercise(exercise: UserWorkoutPlanExercise)
   return {
     id: exercise.source_workout_id || exercise.workout_id || exercise.id,
     plan_exercise_id: exercise.id,
+    target_rir: exercise.target_rir,
+    duration_seconds: exercise.duration_seconds,
+    activity_kind: exercise.activity_kind,
     name: exercise.exercise_name,
     category: exercise.category || blockType || "Exercise",
     target_muscle: exercise.target_muscle || "General",

@@ -53,6 +53,7 @@ import {
   mockPrescriptionItemsFromPlan,
   roundWorkoutMetric,
   setHasValidEffortInputs,
+  validPerformedDuration,
   toNumberOrNull,
   type ActiveWorkoutExerciseState,
   type ActiveWorkoutPreviousPerformance,
@@ -919,7 +920,7 @@ export function ActiveWorkoutCoreSession({ source }: { source: ActiveWorkoutSour
         .map((set) => ({
           snapshotItemId: exercise.prescriptionItem.id,
           setNumber: set.setNumber,
-          draft: { reps: set.reps, weightKg: set.weightKg, rpe: set.rpe, rir: set.rir, setType: set.setType, notes: set.notes }
+          draft: { reps: set.reps, weightKg: set.weightKg, durationSeconds:set.durationSeconds, rpe: set.rpe, rir: set.rir, setType: set.setType, notes: set.notes }
         })))
     });
   }, [isExecutionMutationBlocked, sessionId, userId]);
@@ -1088,7 +1089,7 @@ export function ActiveWorkoutCoreSession({ source }: { source: ActiveWorkoutSour
 
     const setDraftValidation = validateActiveWorkoutSetDraft(targetSet.reps, targetSet.weightKg);
     setValidationAttemptKey(setKey);
-    if (!setDraftValidation.complete) return;
+    if (targetSet.plannedDurationSeconds!=null?!validPerformedDuration(targetSet.durationSeconds??""):!setDraftValidation.complete) return;
     if (!setHasValidEffortInputs(targetSet)) {
       setActiveExerciseIndex(exerciseIndex);
       setActiveSetIndex(setIndex);
@@ -1318,7 +1319,7 @@ export function ActiveWorkoutCoreSession({ source }: { source: ActiveWorkoutSour
       item.sets.map((set, setIndex) => ({ set, exerciseIndex, setIndex }))
     ).find(({ set }) => {
       if (!isPendingSetWrite(set)) return false;
-      return !setHasValidEffortInputs(set) || !validateActiveWorkoutSetDraft(set.reps, set.weightKg).complete;
+      return !setHasValidEffortInputs(set) || (set.plannedDurationSeconds!=null?!validPerformedDuration(set.durationSeconds??""):!validateActiveWorkoutSetDraft(set.reps, set.weightKg).complete);
     });
     if (invalidLocation) {
       setActiveExerciseIndex(invalidLocation.exerciseIndex);
@@ -1990,7 +1991,7 @@ export function ActiveWorkoutCoreSession({ source }: { source: ActiveWorkoutSour
   const nextExecutionSetLabel = nextExecutionExercise && nextExecutionSet
     ? tr("header.setProgress", { current: formatters.integer(nextExecutionSet.setNumber), total: formatters.integer(nextExecutionExercise.sets.length) })
     : tr("navigation.allDone");
-  const nextExecutionTarget = nextExecutionSet?.plannedReps ? `${nextExecutionSet.plannedReps} ${tr("units.reps")}` : null;
+  const nextExecutionTarget = nextExecutionSet?.plannedDurationSeconds!=null?`${nextExecutionSet.plannedDurationSeconds} s`:nextExecutionSet?.plannedReps ? `${nextExecutionSet.plannedReps} ${tr("units.reps")}` : null;
   const exerciseDetailId = resolveActiveWorkoutExerciseDetailId({
     sourceWorkoutId: activeExercise.exercise.source_workout_id,
     workoutId: activeExercise.exercise.workout_id,
@@ -2066,7 +2067,7 @@ export function ActiveWorkoutCoreSession({ source }: { source: ActiveWorkoutSour
         exercisePositionLabel={tr("header.exerciseProgress", { current: formatters.integer(activeExerciseIndex + 1), total: formatters.integer(exerciseStates.length) })}
         setPositionLabel={tr("header.setProgress", { current: formatters.integer(activeSetIndex + 1), total: formatters.integer(activeExercise.sets.length) })}
         targetLabel={executionTargetLabel(language)}
-        targetValue={activeSet.plannedReps ? `${activeSet.plannedReps} ${tr("units.reps")}` : null}
+        targetValue={[activeSet.plannedDurationSeconds!=null?`${activeSet.plannedDurationSeconds} s`:activeSet.plannedReps ? `${activeSet.plannedReps} ${tr("units.reps")}` : null, typeof activeExercise.prescriptionItem.rawCompatibilityPrescription.target_rir === "number" ? `RIR ${activeExercise.prescriptionItem.rawCompatibilityPrescription.target_rir}` : null].filter(Boolean).join(" · ") || null}
         progressionTargetLabel={tr("exercise.nextTarget")}
         progressionTargetValue={progressionTargetValue}
         completedSetsLabel={tr("header.completedSetsProgress", { completed: formatters.integer(completedSets), total: formatters.integer(totalSets) })}
@@ -2087,6 +2088,7 @@ export function ActiveWorkoutCoreSession({ source }: { source: ActiveWorkoutSour
         nextSetLabel={nextExecutionSetLabel}
         nextTargetValue={nextExecutionTarget}
         currentSetLabel={tr("set.label", { count: formatters.integer(activeSet.setNumber) })}
+        timed={activeSet.plannedDurationSeconds!=null?{label:language==="ar"?"المدة الفعلية (ثانية)":language==="de"?"Tatsächliche Dauer (Sek.)":"Actual duration (seconds)",value:activeSet.durationSeconds??"",error:showCurrentValidation&&!validPerformedDuration(activeSet.durationSeconds??"")?(language==="ar"?"أدخل مدة صحيحة":language==="de"?"Gültige Dauer eingeben":"Enter a valid duration"):null,onChange:value=>updateSet(activeExerciseIndex,activeSetIndex,{durationSeconds:value})}:undefined}
         repsLabel={tr("set.reps")}
         weightLabel={tr("set.weightKg")}
         repsDraft={activeSet.reps}
@@ -2141,7 +2143,7 @@ export function ActiveWorkoutCoreSession({ source }: { source: ActiveWorkoutSour
           setExerciseNavigatorOpen(true);
         }}
         onQuickAction={handleQuickAction}
-        onUsePrevious={previousPerformanceReadForCurrentKey ? () => applyPreviousSet(activeExerciseIndex, activeSetIndex) : undefined}
+        onUsePrevious={activeSet.plannedDurationSeconds==null&&previousPerformanceReadForCurrentKey ? () => applyPreviousSet(activeExerciseIndex, activeSetIndex) : undefined}
         onAddThirtySeconds={() => startRestTimer(timerLeft + 30)}
         onStartRest={startRestTimer}
         exerciseNavigatorContent={(

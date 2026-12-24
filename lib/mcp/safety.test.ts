@@ -26,7 +26,7 @@ function context(scopes: string[]): McpContext {
 describe("curated MCP tool inventory and annotations", () => {
   it("has a unique, fully annotated public inventory", () => {
     expect(mcpTools.length).toBeGreaterThanOrEqual(20);
-    expect(mcpTools.length).toBeLessThanOrEqual(35);
+    expect(mcpTools.length).toBeLessThanOrEqual(36);
     expect(new Set(mcpTools.map((item) => item.name)).size).toBe(mcpTools.length);
 
     for (const item of mcpTools) {

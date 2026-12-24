@@ -114,7 +114,9 @@ describe("Food Catalog Plan 3 generation-authority migration", () => {
 
   it("preserves verified Plan 3/4/5 aliases after Plan 9 schema-only reconciliation", () => {
     expect(ledger.productionMigrationCount).toBe(63);
-    expect(ledger.productionRecordCount).toBe(136);
+    expect(ledger.productionRecordCount).toBe(137);
+    expect(ledger.entries.filter((entry: {state:string}) => entry.state === "pending").map((entry: {localFile:string})=>entry.localFile)).toEqual([]);
+    expect(ledger.entries.find(entry => entry.localFile === "20261224150700_workout_program_phases.sql")).toEqual(expect.objectContaining({localFile:"20261224150700_workout_program_phases.sql",state:"applied_version_alias",productionVersion:"20261224161200",productionName:"workout_program_phases"}));
     expect(ledger.pendingCount).toBe(0);
     expect(ledger.unresolvedCount).toBe(0);
     expect(ledger.historyRepair.state).toBe("reconciled");

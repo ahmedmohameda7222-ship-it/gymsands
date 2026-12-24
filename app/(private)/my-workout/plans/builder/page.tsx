@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { PhasedWorkoutProgramEditor, WorkoutProgramModeSwitch } from "@/components/workouts/phased-workout-program";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { PageHeading } from "@/components/layout/page-heading";
@@ -11,6 +13,7 @@ import { useTrainTranslation } from "@/lib/i18n/train";
 
 export default function BuilderPage() {
   const router = useRouter();
+  const [phased,setPhased]=useState(false);
   const { dir, tr } = useTrainTranslation();
 
   return (
@@ -24,7 +27,7 @@ export default function BuilderPage() {
         title={tr("builderTitle")}
         description={tr("builderDescription")}
       />
-      <WorkoutPlanBuilder loadActivePlan={false} onSaved={() => router.push("/my-workout/plans")} />
+      <WorkoutProgramModeSwitch mode={phased} onChange={setPhased}/>{phased?<PhasedWorkoutProgramEditor onSaved={()=>router.push("/my-workout/plans")}/>:<WorkoutPlanBuilder loadActivePlan={false} onSaved={() => router.push("/my-workout/plans")} />}
     </TrainPageContainer>
   );
 }

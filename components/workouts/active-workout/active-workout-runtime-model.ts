@@ -12,6 +12,7 @@ import {
   buildActiveWorkoutReview as buildActiveWorkoutReviewCore,
   buildCanonicalLogRows as buildCanonicalLogRowsCore,
   buildSummary as buildSummaryCore,
+  validPerformedDuration,
   directWorkoutDay as directWorkoutDayCore
 } from "./active-workout-runtime-model-core";
 import type {
@@ -67,8 +68,7 @@ function effortDraftIsValid(value: string, maximum: number) {
 
 export function setHasPersistableDraftInputs(set: ActiveWorkoutSetState) {
   return (
-    optionalPositiveIntegerDraft(set.reps)
-    && optionalNonNegativeDraft(set.weightKg)
+    (set.plannedDurationSeconds!=null ? (!set.durationSeconds?.trim()&&!set.completedAt || validPerformedDuration(set.durationSeconds??"")) : optionalPositiveIntegerDraft(set.reps) && optionalNonNegativeDraft(set.weightKg))
     && effortDraftIsValid(set.rpe, 10)
     && effortDraftIsValid(set.rir, 20)
   );

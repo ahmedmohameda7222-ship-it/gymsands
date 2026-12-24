@@ -1,3 +1,4 @@
+import { programDaysForDate } from "@/lib/workouts/program-phases";
 import type { EffectiveNutritionTarget, NutritionTargetValues } from "@/lib/nutrition-v1/targets";
 import type { NutritionTargetAssignment, NutritionTargetProfileType, UserNutritionTargetProfile, UserWorkoutPlan } from "@/types";
 import type { SavedTargets } from "@/services/nutrition/targets";
@@ -181,7 +182,7 @@ export function activeNutritionTargetFromEffectiveTarget(
 
 export function detectNutritionTargetTypeForDate(plan: UserWorkoutPlan | null | undefined, date: string): NutritionTargetProfileType {
   const weekday = new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { weekday: "long" });
-  return plan?.days.some((day) => day.weekday === weekday && day.exercises.length > 0) ? "training_day" : "rest_day";
+  return programDaysForDate(plan,date).some((day) => day.weekday === weekday && day.exercises.length > 0) ? "training_day" : "rest_day";
 }
 
 export function resolveEatTargetForDate({

@@ -231,6 +231,15 @@ function mapMetricValue(row: MetricValueRow): SavedWorkoutPerformanceMetricValue
   };
 }
 
+export function normalizeWorkoutPerformanceRelation(value:unknown,owner:{exerciseLogId:string;workoutSessionId:string;userId:string}):SavedWorkoutPerformanceMetricValue[]{
+  if(value==null)return [];
+  if(!Array.isArray(value))throw Error("Workout performance relation is invalid.");
+  return (value as MetricValueRow[]).map(row=>{
+    if(row.exercise_log_id!==owner.exerciseLogId||row.workout_session_id!==owner.workoutSessionId||row.user_id!==owner.userId)throw Error("Workout performance metric owner mismatch.");
+    return mapMetricValue(row);
+  });
+}
+
 function compareSides(a: WorkoutPerformanceMetricSide, b: WorkoutPerformanceMetricSide) {
   const order: Record<WorkoutPerformanceMetricSide, number> = { none: 0, bilateral: 1, left: 2, right: 3 };
   return order[a] - order[b];

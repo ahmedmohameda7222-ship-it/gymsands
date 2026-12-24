@@ -11,7 +11,9 @@ const ar = JSON.parse(readFileSync("messages/ar.json", "utf8"));
 describe("PR #144 focused correction authority", () => {
   it("keeps execution inputs together and bounds compact exercise titles", () => {
     expect(shell).toContain('grid grid-cols-2 gap-3 sm:gap-4');
-    expect(shell.match(/text-center text-xl font-semibold tabular-nums/g)).toHaveLength(2);
+    expect(shell.match(/text-center text-xl font-semibold tabular-nums/g)).toHaveLength(3);
+    expect(shell).toContain('timed?<div');
+    expect(shell).toContain('id="active-set-duration"');
     expect(shell).toContain('line-clamp-2 min-w-0 break-words lg:line-clamp-none');
     expect(shell).toContain('aria-label={exerciseName}');
     expect(shell).toContain('data-aw10-reps-field');

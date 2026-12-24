@@ -353,8 +353,8 @@ export function ActiveWorkoutReviewBridge({
                                 <span>{tr("set.label", { count: formatters.integer(set.setNumber) })}</span>
                               </div>
                               <div dir="ltr" className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                                <span>{tr("set.reps")}: {set.reps || "-"}</span>
-                                <span>{tr("set.weightKg")}: {set.weightKg || "-"}</span>
+                                {set.plannedDurationSeconds!=null?<span>{set.durationSeconds||"–"} s</span>:<><span>{tr("set.reps")}: {set.reps || "-"}</span>
+                                <span>{tr("set.weightKg")}: {set.weightKg || "-"}</span></>}
                                 <span>RPE: {set.rpe || "-"}</span>
                                 <span>RIR: {set.rir || "-"}</span>
                               </div>

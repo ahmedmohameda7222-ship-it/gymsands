@@ -1,5 +1,6 @@
 "use client";
 
+import { programDaysForDate } from "@/lib/workouts/program-phases";
 import { supabase } from "@/lib/supabase/client";
 import { isUuid } from "@/lib/utils";
 import { weekDays } from "@/services/database/workout-plans";
@@ -83,8 +84,11 @@ async function loadStrictActivePlan(userId: string): Promise<UserWorkoutPlan | n
   if (exerciseResult.error) throw exerciseResult.error;
   const exercises = (exerciseResult.data ?? []) as RawExercise[];
 
+  const phases = plan.program_start_date ? await supabase!.from("user_workout_program_phases").select("*").eq("plan_id",plan.id) : {data:[],error:null};
+  if(phases.error)throw phases.error;
   return {
     ...plan,
+    program_phases:phases.data??[],
     days: rawDays.map((day) => ({
       ...day,
       exercises: exercises.filter((exercise) => exercise.plan_day_id === day.id)
@@ -186,7 +190,7 @@ export async function getDashboardWorkoutData(
     dependencies.loadHistory(userId)
   ]);
   const weekday = weekDays[new Date(`${date}T12:00:00`).getDay()];
-  const day = plan?.days.find((item) => item.weekday === weekday && item.exercises.length > 0) ?? null;
+  const day = programDaysForDate(plan,date).find((item) => item.weekday === weekday && item.exercises.length > 0) ?? null;
   const open = day ? await dependencies.loadOpenSession(userId, day.id) : null;
   return { plan, day, sessions, openSessionId: open?.id ?? null };
 }

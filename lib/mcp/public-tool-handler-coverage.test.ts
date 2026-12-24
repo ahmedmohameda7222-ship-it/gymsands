@@ -90,6 +90,8 @@ function initialTables(): Record<string, Row[]> {
     user_workout_sessions: [{ id: SCHEDULED_ID, user_id: USER_ID, user_workout_plan_id: PLAN_ID, plan_day_id: DAY_ID, scheduled_date: "2026-07-11", session_number: 1, status: "scheduled" }],
     workout_sessions: [{ id: SESSION_ID, user_id: USER_ID, scheduled_session_id: SCHEDULED_ID, plan_id: PLAN_ID, plan_day_id: DAY_ID, status: "in_progress", started_at: UPDATED_AT, deleted_at: null }],
     exercise_logs: [],
+    exercise_log_metric_values:[],
+    user_workout_program_phases:[],
     progress_entries: [],
     body_measurements: [],
     personal_records: [],
@@ -106,8 +108,14 @@ function initialTables(): Record<string, Row[]> {
   };
 }
 
-function createInMemorySupabase() {
+function createInMemorySupabase(phased=false) {
   const tables = initialTables();
+  if(phased){
+    Object.assign(tables.user_workout_plans[0],{program_start_date:"2026-07-11"});
+    Object.assign(tables.user_workout_plan_days[0],{program_phase_id:DAY_ID,phase_day_number:1});
+    tables.user_workout_program_phases.push({id:DAY_ID,plan_id:PLAN_ID,phase_number:1,name:"Return",start_week:1,duration_weeks:2,start_date:"2026-07-11",state:"approved",requires_recovery_approval:false});
+    Object.assign(tables.user_workout_sessions[0],{program_phase_id:DAY_ID});
+  }
   let counter = 1;
   const nextId = () => `dddddddd-dddd-4ddd-8ddd-${String(counter++).padStart(12, "0")}`;
 
@@ -290,6 +298,7 @@ function createInMemorySupabase() {
       tables.user_workout_plans.push(plan);
       return { data: { ...plan, days: (args.p_plan as Row)?.days }, error: null };
     }
+    if (name === "transition_workout_program_phase_atomic") return {data:{updated_at:UPDATED_AT,scheduled_sessions_created:24},error:null};
     if (name === "activate_workout_plan_atomic") {
       const plan = tables.user_workout_plans.find((row) => row.id === args.p_plan_id && row.user_id === USER_ID) ?? null;
       return { data: plan ? { ...plan, is_active: true, is_default: true } : null, error: plan ? null : { message: "not found" } };
@@ -302,6 +311,7 @@ function createInMemorySupabase() {
     if (name === "upsert_workout_set_logs_atomic") {
       const logs = ((args.p_logs as Row[]) ?? []).map((row) => ({ id: nextId(), workout_session_id: args.p_session_id, ...row }));
       tables.exercise_logs.push(...logs);
+      for(const row of logs)for(const metric of ((row as Row).performance_metrics as Row[]??[]))tables.exercise_log_metric_values.push({exercise_log_id:(row as Row).id,user_id:USER_ID,workout_session_id:args.p_session_id,...metric});
       return { data: logs, error: null };
     }
     if (name === "complete_workout_session_atomic") {
@@ -374,6 +384,7 @@ function inputFor(name: string): Record<string, unknown> {
     search_exercises: { query: "Bench Press" },
     create_custom_workout_plan: { name: "Runtime plan", start_date: "2026-07-13", days: [{ day_name: "Day 1", day_number: 1, weekday: "Monday", exercises: [{ exercise_name: "Barbell Bench Press", exercise_id: "3eab8f04-2b5f-5c5e-9fed-41c63b90d45b", sets: 3, reps: "8" }] }], idempotency_key: key },
     get_workout_plan_by_id: { plan_id: PLAN_ID },
+    transition_workout_program_phase: {plan_id:PLAN_ID,phase_id:DAY_ID,action:"approve",start_date:"2026-07-27",expected_updated_at:UPDATED_AT,confirm:true,idempotency_key:key},
     activate_workout_plan: { plan_id: PLAN_ID, schedule_start_date: "2026-07-13", expected_updated_at: UPDATED_AT },
     delete_workout_plan: { plan_id: PLAN_ID, schedule_start_date: "2026-07-13", confirm: true },
     start_workout: { scheduled_session_id: SCHEDULED_ID, idempotency_key: key },
@@ -387,9 +398,9 @@ function inputFor(name: string): Record<string, unknown> {
   return inputs[name] ?? {};
 }
 
-function context(): McpContext {
+function context(phased=false): McpContext {
   return {
-    supabase: createInMemorySupabase(),
+    supabase: createInMemorySupabase(phased),
     userId: USER_ID,
     connectionId: CONNECTION_ID,
     scopes: ["plaivra.full_access", "plaivra.profile.read", "plaivra.workouts.read", "plaivra.workouts.write", "plaivra.nutrition.read", "plaivra.nutrition.write", "plaivra.meal_plans.read", "plaivra.meal_plans.write", "plaivra.hydration.read", "plaivra.hydration.write", "plaivra.progress.read", "plaivra.progress.write", "plaivra.wellness.read", "plaivra.wellness.write"],
@@ -398,8 +409,8 @@ function context(): McpContext {
 }
 
 describe("public MCP runtime handler contracts", () => {
-  it("executes and validates a success-path result for all 35 active public tools", async () => {
-    expect(mcpTools).toHaveLength(35);
+  it("executes and validates a success-path result for all 36 active public tools", async () => {
+    expect(mcpTools).toHaveLength(36);
     for (const tool of mcpTools) {
       const input = inputFor(tool.name);
       const inputValidation = validateMcpToolInput(tool, input);
@@ -412,4 +423,16 @@ describe("public MCP runtime handler contracts", () => {
       if (tool.name === "get_workout_plan_by_id") expect(sanitized.structuredContent.exercises).toMatchObject([{source_workout_id:"3eab8f04-2b5f-5c5e-9fed-41c63b90d45b"}]);
     }
   });
+});
+it("returns phase identity, real schedule and counts through the closed read contract",async()=>{
+ const tool=mcpTools.find(t=>t.name==="get_workout_plan_by_id")!;
+ const result=await executeMcpTool(context(true),tool.name,{plan_id:PLAN_ID,phase_id:DAY_ID});
+ expect(result.structuredContent).toMatchObject({ok:true,phases:[{id:DAY_ID,state:"approved",scheduled_sessions_count:1,completed_sessions_count:0}],scheduled_occurrences:[{scheduled_session_id:SCHEDULED_ID,program_phase_id:DAY_ID}],day_total:1,exercise_total:1});
+ expect(validateMcpToolOutput(tool,sanitizeMcpToolResult(result,tool.outputSchema)).success).toBe(true);
+});
+it("saves actual timed duration through structured metrics and verifies the returned duration",async()=>{
+ const tool=mcpTools.find(t=>t.name==="log_exercise_sets")!;
+ const result=await executeMcpTool(context(),tool.name,{workout_session_id:SESSION_ID,plan_exercise_id:EXERCISE_ID,exercise_name:"Synthetic mobility",sets:[{set_number:1,duration_seconds:42.5}],idempotency_key:"timed-session-test-001"});
+ expect(result.structuredContent).toMatchObject({ok:true,logs:[{duration_seconds:42.5,reps:null,weight_kg:null}]});
+ expect(validateMcpToolOutput(tool,sanitizeMcpToolResult(result,tool.outputSchema)).success).toBe(true);
 });

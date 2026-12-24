@@ -1,5 +1,6 @@
 "use client";
 
+import { getActiveWorkoutPlan } from "./workout-plan-loader";
 import { defaultExerciseInstructions } from "@/data/workouts";
 import { isIsoDate, todayIso } from "@/lib/date-utils";
 import { env } from "@/lib/env";
@@ -64,6 +65,7 @@ function isMissingTemplateSchemaError(
   const message = error?.message?.toLowerCase() ?? "";
   return (
     error?.code === "PGRST204" ||
+    error?.code === "42703" ||
     error?.code === "42P01" ||
     message.includes("user_workout_sessions") ||
     message.includes("user_exercise_logs") ||
@@ -115,6 +117,9 @@ type RawPlanExercise = {
   custom_video_url?: string | null;
   sort_order: number;
   notes: string | null;
+  target_rir?:number|null;
+  duration_seconds?:number|null;
+  activity_kind?:string|null;
   archived_at?: string | null;
 };
 
@@ -205,6 +210,9 @@ function mapPlanExerciseToWorkout(exercise: RawPlanExercise): Workout {
   return hydrateWorkoutMetadata({
     id: exercise.source_workout_id || exercise.workout_id || exercise.id,
     plan_exercise_id: exercise.id,
+    target_rir:exercise.target_rir,
+    duration_seconds:exercise.duration_seconds,
+    activity_kind:exercise.activity_kind,
     name: exercise.exercise_name,
     category: exercise.category || "Exercise",
     target_muscle: exercise.target_muscle || "General",
@@ -296,7 +304,7 @@ export async function getActiveUserWorkoutPlan(userId: string) {
 }
 
 export async function getDefaultUserWorkoutPlan(userId: string) {
-  return getActiveUserWorkoutPlan(userId);
+  return getActiveWorkoutPlan(userId);
 }
 
 export async function getUserWorkoutPlans(userId: string) {
@@ -435,7 +443,7 @@ export async function getUserWorkoutPlanDay(dayId: string) {
   const result = await supabase
     .from("user_workout_plan_days")
     .select(
-      "id,plan_id,day_number,day_name,weekday,notes,archived_at,user_workout_plan_exercises(id,plan_day_id,workout_id,source_workout_id,exercise_name,category,target_muscle,equipment,sets,reps,rest_seconds,instructions,exercise_url,video_url,custom_video_url,sort_order,notes,archived_at),user_workout_plans(id,user_id,name,is_active,archived_at)",
+      "id,plan_id,day_number,day_name,weekday,notes,archived_at,user_workout_plan_exercises(id,plan_day_id,workout_id,source_workout_id,exercise_name,category,target_muscle,equipment,sets,reps,rest_seconds,target_rir,duration_seconds,activity_kind,instructions,exercise_url,video_url,custom_video_url,sort_order,notes,archived_at),user_workout_plans(id,user_id,name,is_active,archived_at)",
     )
     .eq("id", dayId)
     .maybeSingle();

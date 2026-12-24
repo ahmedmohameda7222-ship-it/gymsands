@@ -61,6 +61,7 @@ export type ActiveWorkoutExecutionShellProps = {
   nextTargetValue?: string | null;
   nextLabel?: string;
   currentSetLabel: string;
+  timed?:{label:string;value:string;error:string|null;onChange:(value:string)=>void};
   repsLabel: string;
   weightLabel: string;
   repsDraft: string;
@@ -179,6 +180,7 @@ export function ActiveWorkoutExecutionShell({
   nextTargetValue,
   nextLabel,
   currentSetLabel,
+  timed,
   repsLabel,
   weightLabel,
   repsDraft,
@@ -497,7 +499,7 @@ export function ActiveWorkoutExecutionShell({
             ) : null}
 
             <section data-aw5-primary-editor className="py-3 sm:py-5" aria-label={currentSetLabel}>
-              <div className="grid grid-cols-2 gap-3 sm:gap-4">
+              {timed?<div className="space-y-1.5"><Label htmlFor="active-set-duration">{timed.label}</Label><Input id="active-set-duration" dir="ltr" inputMode="decimal" value={timed.value} onChange={event=>timed.onChange(event.target.value)} aria-invalid={Boolean(timed.error)} aria-describedby={timed.error?"active-set-duration-error":undefined} disabled={busy||completed} className="h-14 text-center text-xl font-semibold tabular-nums"/>{timed.error&&<p id="active-set-duration-error" role="alert" className="text-xs text-destructive">{timed.error}</p>}</div>:<div className="grid grid-cols-2 gap-3 sm:gap-4">
                 <div data-aw10-reps-field className="min-w-0 space-y-1.5">
                   <Label htmlFor="active-set-reps" className="block break-words text-xs leading-tight sm:text-sm">{repsLabel}</Label>
                   <Input
@@ -528,7 +530,7 @@ export function ActiveWorkoutExecutionShell({
                   />
                   {weightError ? <p id="active-set-weight-error" role="alert" className="text-xs text-destructive">{weightError}</p> : null}
                 </div>
-              </div>
+              </div>}
 
               <div className="mt-5 flex items-center justify-between gap-3">
                 <p data-aw10-sets-label className="text-xs font-semibold text-muted-foreground">{setPathLabel}</p>

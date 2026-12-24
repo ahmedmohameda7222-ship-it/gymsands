@@ -12,7 +12,10 @@ import { useTranslation } from "@/lib/i18n/use-translation";
 import { formatExerciseDisplayList } from "@/lib/train/exercise-display";
 import Link from "next/link";
 import { getTodayMealPlanItems, markMealPlanItemDone } from "@/services/database/nutrition";
-import { getCurrentWeekday, getDefaultUserWorkoutPlan, workoutsFromPlanDay } from "@/services/database/workout-plans";
+import { programDaysForDate } from "@/lib/workouts/program-phases";
+import { todayIso } from "@/lib/date-utils";
+import { getActiveWorkoutPlan } from "@/services/database/workout-plan-loader";
+import { getCurrentWeekday, workoutsFromPlanDay } from "@/services/database/workout-plans";
 import type { MealPlanItem, UserWorkoutPlan, Workout } from "@/types";
 
 function isLink(value: string | null | undefined) {
@@ -44,7 +47,7 @@ export function TodaysWorkout() {
       return;
     }
     setIsLoading(true);
-    Promise.all([getDefaultUserWorkoutPlan(user.id), getTodayMealPlanItems(user.id)])
+    Promise.all([getActiveWorkoutPlan(user.id), getTodayMealPlanItems(user.id)])
       .then(([nextPlan, meals]) => {
         if (!active) return;
         setPlan(nextPlan);
@@ -91,7 +94,7 @@ export function TodaysWorkout() {
     );
   }
 
-  const todayDay = plan.days.find((day) => day.weekday === today && day.exercises.length > 0);
+  const todayDay = programDaysForDate(plan,todayIso()).find((day) => day.weekday === today && day.exercises.length > 0);
 
   if (!todayDay) {
     return (

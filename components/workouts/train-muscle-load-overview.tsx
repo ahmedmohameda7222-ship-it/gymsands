@@ -4,6 +4,8 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { programDaysForDate } from "@/lib/workouts/program-phases";
+import { todayIso } from "@/lib/date-utils";
 import { useAuth } from "@/components/auth/auth-provider";
 import { PageHeading } from "@/components/layout/page-heading";
 import { Button } from "@/components/ui/button";
@@ -92,7 +94,7 @@ export function TrainMuscleLoadOverview() {
       ) : null}
       {!loading && !error && activePlan ? (
         <PlanMuscleLoadPanel
-          days={activePlan.days}
+          days={programDaysForDate(activePlan,todayIso())}
           defaultScope="entire_plan"
           variant="review"
           language={language}

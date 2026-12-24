@@ -67,11 +67,13 @@ type ProjectionInput = {
 };
 
 type WorkoutPlanRow = {
+  program_start_date?:string|null;
   id: string;
   session_duration_minutes: number | null;
 };
 
 type WorkoutDayRow = {
+  session_duration_minutes?:number|null;
   id: string;
   day_name: string;
 };
@@ -295,7 +297,7 @@ export async function readTodayWorkoutProjection(
   const [planResult, legacyResult, scheduledResult] = await Promise.all([
     input.supabase
       .from("user_workout_plans")
-      .select("id,session_duration_minutes")
+      .select("id,session_duration_minutes,program_start_date")
       .eq("user_id", input.userId)
       .eq("is_active", true)
       .is("archived_at", null)
@@ -343,14 +345,16 @@ export async function readTodayWorkoutProjection(
     };
   }
 
-  const dayResult = await input.supabase
-    .from("user_workout_plan_days")
-    .select("id,day_name")
-    .eq("plan_id", plan.id)
-    .eq("weekday", weekdayForDate(input.date))
-    .order("day_number", { ascending: true })
-    .limit(MAX_MATCHING_WORKOUT_DAYS);
-  const candidateDays = (assertQuery(dayResult) ?? []) as WorkoutDayRow[];
+  let dayQuery=input.supabase.from("user_workout_plan_days").select(plan.program_start_date?"id,day_name,session_duration_minutes":"id,day_name").eq("plan_id",plan.id);
+  let candidateDays:WorkoutDayRow[]=[];
+  if(plan.program_start_date){
+    const occurrence=await input.supabase.from("user_workout_sessions").select("plan_day_id").eq("user_id",input.userId).eq("user_workout_plan_id",plan.id).eq("scheduled_date",input.date);
+    const ids=(assertQuery(occurrence)??[]).map(row=>row.plan_day_id).filter(Boolean);
+    if(ids.length)candidateDays=(assertQuery(await dayQuery.in("id",ids))??[]) as unknown as WorkoutDayRow[];
+  }else{
+    dayQuery=dayQuery.eq("weekday",weekdayForDate(input.date));
+    candidateDays=(assertQuery(await dayQuery.order("day_number",{ascending:true}).limit(MAX_MATCHING_WORKOUT_DAYS))??[]) as unknown as WorkoutDayRow[];
+  }
 
   let day: WorkoutDayRow | null = null;
   let exercises: WorkoutExerciseRow[] = [];
@@ -425,7 +429,7 @@ export async function readTodayWorkoutProjection(
   return {
     hasPlan: true,
     planId: plan.id,
-    sessionDurationMinutes: plan.session_duration_minutes,
+    sessionDurationMinutes: day.session_duration_minutes??plan.session_duration_minutes,
     dayId: day.id,
     dayName: day.day_name,
     exerciseCount: exercises.length,

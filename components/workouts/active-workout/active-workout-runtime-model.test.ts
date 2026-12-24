@@ -365,3 +365,13 @@ describe("active workout runtime model", () => {
     expect(prs).toEqual([]);
   });
 });
+
+it("records timed phased sets as duration metrics, never fake reps or load",()=>{
+ const fixture=states(); fixture[0].sets[0]=setState({plannedDurationSeconds:60,durationSeconds:"57.5",reps:"8",weightKg:"100"});
+ const row=buildCanonicalLogRows(fixture,{validOnly:true})[0];
+ expect(row).toMatchObject({reps:null,weightKg:null,performanceMetrics:[{metricKey:"duration_seconds",value:57.5,source:"manual"}]});
+ const review=buildActiveWorkoutReview(fixture);
+ expect(review.exercises[0].sets[0]).toMatchObject({durationSeconds:"57.5",plannedDurationSeconds:60});
+ fixture[0].sets[0].durationSeconds="0";
+ expect(()=>buildCanonicalLogRows(fixture,{validOnly:true})).toThrow();
+});
