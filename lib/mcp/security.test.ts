@@ -259,6 +259,17 @@ describe("MCP audit redaction", () => {
 });
 
 describe("atomic MCP rate-limit client", () => {
+  it("returns an explicit 429 and Retry-After derived from the unchanged atomic window", async () => {
+    const supabase = {rpc:vi.fn(async()=>({data:[{allowed:false,request_count:63,reset_at:new Date(Date.now()+15_000).toISOString()}],error:null}))} as unknown as SupabaseClient;
+    const result = await rateLimit(supabase, sessionB);
+    expect(result).toMatchObject({status:429});
+    const response = result as unknown as Response;
+    expect(Number(response.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect(Number(response.headers.get("Retry-After"))).toBeLessThanOrEqual(15);
+    expect(await response.json()).toMatchObject({code:"rate_limited",retry_after_seconds:Number(response.headers.get("Retry-After"))});
+    expect(supabase.rpc).toHaveBeenCalledWith("consume_mcp_rate_limit",{p_connection_id:sessionB,p_limit:60,p_window_seconds:60});
+  });
+
   it("uses the atomic RPC for concurrent-ish requests", async () => {
     let count = 0;
     const resetAt = new Date(Date.now() + 60_000).toISOString();
