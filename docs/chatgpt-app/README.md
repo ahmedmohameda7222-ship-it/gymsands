@@ -105,6 +105,8 @@ Signed client assertions are verified against a same-origin JWKS with bounded al
 
 This follows the current [OpenAI Apps SDK authentication guidance](https://developers.openai.com/apps-sdk/build/auth). The implementation does not advertise DCR or OIDC and does not honor `id_token_hint`; those capabilities must not be claimed until separately implemented and tested.
 
+CIMD token exchange issues a rotating refresh token in addition to the seven-day access token. Refresh grants are bound to the original client, resource, account and connection, and never broaden the original scope. A refresh token expires after 90 days of inactivity; every successful rotation renews that window. Explicit disconnect, revocation, expired grants or replay invalidate authorization. Refresh digests are retained only under the existing approved cleanup policy, and raw tokens are never stored. Existing access-only credentials need one new consent after this migration and deployment.
+
 Manual UUID/client-secret setup is retired. The connection begins in ChatGPT, and Plaivra creates the user-owned connection only after signed continuation validation, Plaivra authentication, eligibility checks, permission minimization, and explicit OAuth consent. Repository implementation does not prove OpenAI Platform configuration or a successful production connection.
 
 ## 8. Execution rules
