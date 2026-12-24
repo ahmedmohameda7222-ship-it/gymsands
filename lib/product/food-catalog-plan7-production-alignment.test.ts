@@ -57,13 +57,14 @@ describe("Food Catalog Plan 7 Production alignment evidence", () => {
         productionName: "food_catalog_plan7_retirement_contract",
       }));
     expect(ledger.schemaVerifiedUntrackedCount).toBe(0);
-    expect(ledger.pendingCount).toBe(0);
-    expect(ledger.unresolvedCount).toBe(0);
+    expect(ledger.entries.filter((entry: {state:string}) => entry.state === "pending").map((entry: {localFile:string})=>entry.localFile)).toEqual(["20261224150700_workout_program_phases.sql"]);
+    expect(ledger.pendingCount).toBe(1);
+    expect(ledger.unresolvedCount).toBe(1);
     expect(ledger.historyRepair).toEqual(expect.objectContaining({
-      state: "reconciled",
+      state: "pending",
       schemaAppliedUntrackedCount: 0,
-      pendingCount: 0,
-      unresolvedCount: 0,
+      pendingCount: 1,
+      unresolvedCount: 1,
     }));
   });
 });

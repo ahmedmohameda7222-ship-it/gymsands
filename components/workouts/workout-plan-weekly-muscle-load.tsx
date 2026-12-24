@@ -3,6 +3,8 @@
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { programDaysForDate } from "@/lib/workouts/program-phases";
+import { todayIso } from "@/lib/date-utils";
 import { useAuth } from "@/components/auth/auth-provider";
 import { PlanMuscleLoadPanel } from "@/components/workouts/plan-muscle-load-panel";
 import { TrainPageContainer } from "@/components/workouts/train-ui";
@@ -41,7 +43,7 @@ export function WorkoutPlanWeeklyMuscleLoad() {
       data-phase4b-plan-details-bottom-reserve
     >
       <PlanMuscleLoadPanel
-        days={plan.days}
+        days={programDaysForDate(plan,todayIso())}
         defaultScope="entire_plan"
         variant="details"
         language={language}

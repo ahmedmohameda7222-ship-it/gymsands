@@ -17,6 +17,7 @@ import type {
   WorkoutSession,
   WorkoutSessionSummary,
 } from "@/types";
+import { normalizeWorkoutPerformanceRelation } from "./workout-performance";
 import { serializeWorkoutSetLogs } from "./workout-set-log-serialization";
 import type { WorkoutSetLogInput } from "./workout-set-log-serialization";
 import {
@@ -344,7 +345,7 @@ export async function getWorkoutSessionLogs(sessionId: string) {
   const { data, error } = await supabase!
     .from("exercise_logs")
     .select(
-      "*,set_details:exercise_log_set_details(*),segments:exercise_log_set_segments(*,metric_values:exercise_log_set_segment_metric_values(*))",
+      "*,performance_metrics:exercise_log_metric_values(*),set_details:exercise_log_set_details(*),segments:exercise_log_set_segments(*,metric_values:exercise_log_set_segment_metric_values(*))",
     )
     .eq("workout_session_id", sessionId)
     .order("created_at", { ascending: true })
@@ -362,6 +363,7 @@ export async function getWorkoutSessionLogs(sessionId: string) {
   return (
     (data ?? []) as unknown as Array<
       ExerciseLog & {
+        performance_metrics?:unknown;
         set_details?: WorkoutSetDetailsRelation;
         segments?: WorkoutSetSegmentsRelation;
       }
@@ -374,6 +376,7 @@ export async function getWorkoutSessionLogs(sessionId: string) {
     };
     return {
       ...log,
+      performance_metrics:normalizeWorkoutPerformanceRelation(log.performance_metrics,relationContext),
       set_details: normalizeWorkoutSetDetailsRelation(
         log.set_details,
         relationContext,

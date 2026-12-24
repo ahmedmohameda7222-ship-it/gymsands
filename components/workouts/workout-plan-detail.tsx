@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Archive, ArrowLeft, Check, Copy, Dumbbell, Pencil, Play, Star, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { phasedProgramSummary } from "@/lib/workouts/program-phases";
+import { PhasedWorkoutProgramDetail } from "@/components/workouts/phased-workout-program";
 import { WorkoutAiActionPanel } from "@/components/ai/workout-ai-action-panel";
 import { useAuth } from "@/components/auth/auth-provider";
 import { PageHeading } from "@/components/layout/page-heading";
@@ -175,10 +177,10 @@ export function WorkoutPlanDetail() {
         description={plan.description || tr("planDetailsDescription")}
         action={
           <div className="flex flex-wrap gap-2">
-            {allowedActions.includes("edit") ? <Button asChild><Link href={`/my-workout/plans/${plan.id}/edit`}><Pencil className="h-4 w-4" /> {tr("editManually")}</Link></Button> : null}
-            {allowedActions.includes("adjust") ? <WorkoutAiActionPanel compact sourceType="workout_plan" sourceId={plan.id} context={{ workout_plan: plan, selected_day: selectedDay }} actions={[{ type: "rebalance_week", label: tr("adjustWithChatGpt"), description: tr("adjustPlanDescription") }]} /> : null}
+            {!plan.program_start_date && allowedActions.includes("edit") ? <Button asChild><Link href={`/my-workout/plans/${plan.id}/edit`}><Pencil className="h-4 w-4" /> {tr("editManually")}</Link></Button> : null}
+            {!plan.program_start_date && allowedActions.includes("adjust") ? <WorkoutAiActionPanel compact sourceType="workout_plan" sourceId={plan.id} context={{ workout_plan: plan, selected_day: selectedDay }} actions={[{ type: "rebalance_week", label: tr("adjustWithChatGpt"), description: tr("adjustPlanDescription") }]} /> : null}
             <ActionMenu label={`${tr("moreActions")}: ${plan.name}`} visibleLabel={tr("moreActions")} disabled={busy}>
-              {allowedActions.includes("activate") && !plan.is_active ? <ActionMenuItem onSelect={() => void runAction(() => setDefaultUserWorkoutPlan(user!.id, plan.id), tr("activePlanUpdated"))}><Star className="me-2 inline h-4 w-4" /> {archived ? tr("restoreActivate") : tr("setActive")}</ActionMenuItem> : null}
+              {allowedActions.includes("activate") && !plan.is_active ? <ActionMenuItem onSelect={() => void runAction(() => setDefaultUserWorkoutPlan(user!.id, plan.id, plan.program_start_date&&plan.program_start_date>todayIso()?plan.program_start_date:todayIso()), tr("activePlanUpdated"))}><Star className="me-2 inline h-4 w-4" /> {archived ? tr("restoreActivate") : tr("setActive")}</ActionMenuItem> : null}
               {allowedActions.includes("duplicate") ? <ActionMenuItem onSelect={() => void runAction(() => duplicateWorkoutPlan(user!.id, plan.id), tr("planDuplicated"))}><Copy className="me-2 inline h-4 w-4" /> {tr("duplicate")}</ActionMenuItem> : null}
               {allowedActions.includes("archive") ? <ActionMenuItem onSelect={() => ask({ title: tr("archive"), description: tr("planArchivedDescription"), confirmLabel: tr("archive"), onConfirm: () => void runAction(() => archiveWorkoutPlan(user!.id, plan.id), tr("planArchived"), true) })}><Archive className="me-2 inline h-4 w-4" /> {tr("archive")}</ActionMenuItem> : null}
               {allowedActions.includes("delete") ? <ActionMenuItem destructive onSelect={() => ask({ title: tr("deleteTitle"), description: tr("deleteDescription"), confirmLabel: tr("deletePermanently"), variant: "destructive", onConfirm: () => void runAction(() => deleteWorkoutPlan(user!.id, plan.id), tr("planDeleted"), true) })}><Trash2 className="me-2 inline h-4 w-4" /> {tr("deletePermanently")}</ActionMenuItem> : null}
@@ -190,7 +192,7 @@ export function WorkoutPlanDetail() {
       <div className="flex flex-wrap gap-2">
         {plan.is_active ? <Badge><Star className="me-1 h-3.5 w-3.5" /> {tr("active")}</Badge> : null}
         {archived ? <Badge variant="outline">{tr("archived")}</Badge> : null}
-        <Badge variant="outline">{tr("trainingDays", { count: plan.days.length })}</Badge>
+        <Badge variant="outline">{plan.program_start_date?phasedProgramSummary(plan,language):tr("trainingDays", { count: plan.days.length })}</Badge>
         <Badge variant="outline">{tr("exercises", { count: exerciseCount })}</Badge>
         {plan.program_duration_weeks ? <Badge variant="outline">{tr("programWeeks", { count: plan.program_duration_weeks })}</Badge> : null}
         {plan.goal ? <Badge variant="outline">{plan.goal}</Badge> : null}
@@ -198,6 +200,7 @@ export function WorkoutPlanDetail() {
 
       {archived ? <div className="rounded-2xl border border-warning/40 bg-warning/10 p-4"><p className="font-semibold">{tr("archived")}</p><p className="mt-1 text-sm text-muted-foreground">{tr("archivedMessage")}</p></div> : null}
 
+      {plan.program_start_date ? <PhasedWorkoutProgramDetail plan={plan} onUpdated={setPlan}/> : <>
       <section aria-labelledby="plan-week-heading" className="space-y-3">
         <div><h2 id="plan-week-heading" className="text-xl font-semibold">{tr("planWeek")}</h2><p className="text-sm text-muted-foreground">{tr("planWeekDescription")}</p></div>
         <TrainWeekSelector items={weekItems} selectedIso={selectedIso} onSelect={(iso) => { const selected = week.find((item) => item.iso === iso); if (selected) setSelectedWeekday(selected.weekday); }} label={tr("planWeek")} locale={locale} todayLabel={tr("todayLabel")} selectedLabel={tr("selectedDay")} idBase="train-plan-week" panelId="train-plan-week-panel" />
@@ -227,6 +230,7 @@ export function WorkoutPlanDetail() {
         </CardContent>
       </Card>
 
+      </>}
       {dialog}
     </TrainPageContainer>
   );

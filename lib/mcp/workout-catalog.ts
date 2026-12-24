@@ -46,7 +46,7 @@ type WorkoutCatalogResolver = {
 };
 
 /** Match the active Library cutover, keeping V1/legacy compatibility explicit. */
-export function createWorkoutCatalogResolver(ctx: McpContext): WorkoutCatalogResolver {
+export function createWorkoutCatalogResolver(ctx: Pick<McpContext, "supabase">): WorkoutCatalogResolver {
   const mode = serverEnv.plaivraActivityCatalogMode;
   if (mode === "library_v2" || mode === "library_v2_with_legacy_fallback") {
     return createV2WorkoutCatalogResolver(ctx, mode);
@@ -54,7 +54,7 @@ export function createWorkoutCatalogResolver(ctx: McpContext): WorkoutCatalogRes
   return createLegacyWorkoutCatalogResolver(ctx);
 }
 
-function createLegacyWorkoutCatalogResolver(ctx: McpContext): WorkoutCatalogResolver {
+function createLegacyWorkoutCatalogResolver(ctx: Pick<McpContext, "supabase">): WorkoutCatalogResolver {
   const provider: ActivityCatalogProvider = createActivityCatalogProvider(ctx.supabase);
   const search = async (query: string, locale: string, limit: number) => {
     if (!query.trim()) throw new WorkoutCatalogResolutionError("invalid_exercise_query", "Provide a non-empty exercise search query.");
@@ -118,7 +118,7 @@ function verifiedV2Workout(detail: LibraryActivityDetail, meta: LibraryProviderM
   if (!hasVerifiedLibraryAuthority(detail, meta)) throw new WorkoutCatalogResolutionError("exercise_catalog_unavailable", "Library exercise release or revision authority could not be verified. No workout plan was saved.");
   return {...libraryActivityToWorkout(detail, meta), planHeatmapMapped: Boolean(libraryPlanMapping(detail, meta))};
 }
-function createV2WorkoutCatalogResolver(ctx: McpContext, mode: "library_v2" | "library_v2_with_legacy_fallback"): WorkoutCatalogResolver {
+function createV2WorkoutCatalogResolver(ctx: Pick<McpContext, "supabase">, mode: "library_v2" | "library_v2_with_legacy_fallback"): WorkoutCatalogResolver {
   const provider: LibraryActivityProvider = createLibraryActivityProvider(ctx.supabase, mode);
   const cache = new Map<string, Promise<ResolvedWorkout>>();
   const search = async (query: string, locale: string, limit: number, domain = "strength") => {

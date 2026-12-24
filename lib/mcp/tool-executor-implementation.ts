@@ -1,3 +1,5 @@
+import { createPhasedWorkoutProgram, transitionPhasedWorkoutProgram, ProgramReadbackError } from "@/services/workouts/program-phases/server";
+import { ProgramPhaseValidationError } from "@/lib/workouts/program-phases";
 import type { McpContext } from "@/lib/mcp/auth";
 import {
   asObject,
@@ -14,6 +16,7 @@ import {
 import { fail, num, ok, sumMacros, type MacroTotals, type McpToolResult } from "@/lib/mcp/tool-helpers";
 import { createWorkoutCatalogResolver, WorkoutCatalogResolutionError } from "@/lib/mcp/workout-catalog";
 import { resolveReviewedAdvancedMappingIdentity } from "@/lib/train/muscle-intelligence/advanced-mapping-registry";
+import { normalizeWorkoutWeekday } from "@/lib/workouts/weekday";
 import { defaultExerciseInstructions } from "@/data/workouts";
 import { listFoodLibraryForMcp, normalizeFoodSearchText, type FoodLibraryCandidate } from "@/services/nutrition-v1/server/food-library";
 
@@ -138,14 +141,41 @@ async function requireWorkoutSession(ctx: McpContext, sessionId: string) {
   return data as Record<string, unknown>;
 }
 
-async function getFullPlan(ctx: McpContext, planId: string) {
+async function getFullPlan(ctx: McpContext, planId: string, input:JsonObject={}) {
   const plan = await requirePlan(ctx, planId);
-  const { data: days, error: daysError } = await ctx.supabase.from("user_workout_plan_days").select("*").eq("plan_id", planId).is("archived_at", null).order("day_number", { ascending: true });
+  let dayQuery=ctx.supabase.from("user_workout_plan_days").select("*").eq("plan_id",planId).is("archived_at",null);
+  const phaseId=getOptionalString(input,"phase_id");
+  if(phaseId){if(!plan.program_start_date)throw new Error("This plan has no training phases.");dayQuery=dayQuery.eq("program_phase_id",phaseId);}
+  const {data:days,error:daysError}=await dayQuery.order("day_number",{ascending:true});
   if (daysError) throw new Error(daysError.message);
   const dayIds = (days ?? []).map((day) => String(day.id));
   const exercises = dayIds.length ? await ctx.supabase.from("user_workout_plan_exercises").select("*").in("plan_day_id", dayIds).is("archived_at", null).order("sort_order", { ascending: true }) : { data: [], error: null };
   if (exercises.error) throw new Error(exercises.error.message);
+  if(plan.program_start_date){
+    const phases=await ctx.supabase.from("user_workout_program_phases").select("*").eq("plan_id",planId).order("phase_number",{ascending:true});
+    if(phases.error)throw new Error(phases.error.message);
+    if(phaseId&&!(phases.data??[]).some(p=>p.id===phaseId))throw new Error("Training phase was not found in this plan.");
+    const occurrences=await ctx.supabase.from("user_workout_sessions").select("id,program_phase_id,status,scheduled_date,plan_day_id").eq("user_id",ctx.userId).eq("user_workout_plan_id",planId).order("scheduled_date",{ascending:true}).limit(800);
+    if(occurrences.error)throw new Error(occurrences.error.message);
+    const allDays=days??[],allExercises=exercises.data??[];
+    const dayOffset=Math.max(0,Math.floor(getOptionalNumber(input,"day_offset")??0)),exerciseOffset=Math.max(0,Math.floor(getOptionalNumber(input,"exercise_offset")??0));
+    const progress=(phases.data??[]).map(phase=>{
+      const rows=(occurrences.data??[]).filter(row=>row.program_phase_id===phase.id);
+      return {...phase,scheduled_sessions_count:rows.length,completed_sessions_count:rows.filter(row=>row.status==="completed").length,skipped_sessions_count:rows.filter(row=>row.status==="skipped").length};
+    });
+    return {plan,days:allDays.slice(dayOffset,dayOffset+100),exercises:allExercises.slice(exerciseOffset,exerciseOffset+100),phases:progress,day_total:allDays.length,exercise_total:allExercises.length,day_offset:dayOffset,exercise_offset:exerciseOffset,has_more_days:allDays.length>dayOffset+100,has_more_exercises:allExercises.length>exerciseOffset+100,scheduled_occurrences:(occurrences.data??[]).filter(row=>(!phaseId||row.program_phase_id===phaseId)&&row.status==="scheduled").slice(0,100).map(row=>({...row,scheduled_session_id:row.id}))};
+  }
   return { plan, days: days ?? [], exercises: exercises.data ?? [] };
+}
+
+function withPerformedDuration(input:JsonObject):JsonObject{
+  const {duration_seconds,...rest}=input;
+  if(duration_seconds===undefined)return rest;
+  if(typeof duration_seconds!=="number"||!Number.isFinite(duration_seconds)||duration_seconds<=0||duration_seconds>86400)throw new Error("Performed duration must be between 0 and 86400 seconds.");
+  const metrics=[{metric_key:"duration_seconds",value:duration_seconds}];
+  if(typeof rest.reps==="number")metrics.push({metric_key:"repetitions",value:rest.reps});
+  if(typeof rest.weight_kg==="number")metrics.push({metric_key:"external_load_kg",value:rest.weight_kg});
+  return {...rest,performance_metrics:metrics.map(metric=>({...metric,metric_version:1,side:"none",source:"chatgpt"}))};
 }
 
 function exerciseRow(planDayId: string, input: JsonObject, blockType: string) {
@@ -219,12 +249,17 @@ async function saveChatGptPlan(ctx: McpContext, input: JsonObject) {
   if (validationError) return fail("invalid_workout_plan", validationError);
   const activate = input.activate !== false;
   const days = [...rawDays].sort((a,b)=>getNumber(a,"day_number")-getNumber(b,"day_number"));
-  const weekdays = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-  const selectedWeekdays = days.map(day=>getOptionalString(day,"weekday")).filter((x):x is string=>Boolean(x));
+  const normalizedWeekdays = days.map(day => normalizeWorkoutWeekday(day.weekday));
+  const selectedWeekdays = normalizedWeekdays.filter(weekday => weekday !== null);
   const dayItems = days.map(planDayItems);
   const count = dayItems.reduce((sum,items)=>sum+items.length,0);
   if(days.length>7 || dayItems.some(items=>!items.length||items.length>50) || count>200 || days.some((day,index)=>getNumber(day,"day_number")!==index+1 || !getString(day,"day_name").trim()) || (input.days_per_week!==undefined&&getNumber(input,"days_per_week")!==days.length)) return fail("invalid_workout_plan","Provide 1–7 numbered training days in order, each with a name and 1–50 exercises (at most 200 total), and matching days_per_week.");
-  if((activate&&selectedWeekdays.length!==days.length)||selectedWeekdays.some(day=>!weekdays.includes(day))||new Set(selectedWeekdays).size!==selectedWeekdays.length) return fail("invalid_workout_plan","An active workout plan requires an explicit, unique weekday for every training day.");
+  if (days.some((day, index) => day.weekday !== undefined && normalizedWeekdays[index] === null))
+    return fail("invalid_workout_plan", "A supplied weekday must be a full English name, Monday through Sunday.");
+  if (new Set(selectedWeekdays).size !== selectedWeekdays.length)
+    return fail("invalid_workout_plan", "Each supplied weekday must be unique within the workout plan.");
+  if (activate && selectedWeekdays.length !== days.length)
+    return fail("invalid_workout_plan", "An active workout plan requires an explicit weekday for every training day.");
   const positiveInteger = (value: unknown, min: number, max: number) => value === undefined || (typeof value === "number" && Number.isInteger(value) && value >= min && value <= max);
   if (!positiveInteger(input.duration_weeks,1,104) || !positiveInteger(input.session_duration_minutes,1,1440) || days.some(day=>!positiveInteger(day.session_duration_minutes,1,1440)) || dayItems.flat().some(item=>!positiveInteger(item.sets,1,50)||!positiveInteger(item.rest_seconds,0,86400))) return fail("invalid_workout_plan","Workout duration, sets, rest seconds and session minutes must be valid whole numbers.");
   const explicitDate=getString(input,"start_date");
@@ -257,7 +292,7 @@ async function saveChatGptPlan(ctx: McpContext, input: JsonObject) {
       cursor = end;
       return {
         day_name: getString(day, "day_name").trim(),
-        weekday: getOptionalString(day, "weekday") ?? null,
+        weekday: normalizedWeekdays[index],
         focus: getOptionalString(day, "focus") ?? null,
         session_duration_minutes: getOptionalNumber(day,"session_duration_minutes") ?? getOptionalNumber(input,"session_duration_minutes") ?? null,
         notes: getOptionalString(day,"notes") ?? null,
@@ -432,8 +467,23 @@ export async function executeMcpTool(ctx: McpContext, toolName: string, rawInput
         try { return ok({ok:true,...await createWorkoutCatalogResolver(ctx).search(getString(input,"query"),getOptionalString(input,"locale")??"en",Math.min(20,Math.max(1,Math.floor(getOptionalNumber(input,"limit")??10))),getOptionalString(input,"domain"))}); }
         catch(cause) { return fail(cause instanceof WorkoutCatalogResolutionError?cause.code:"exercise_catalog_unavailable",cause instanceof WorkoutCatalogResolutionError?cause.message:"Exercise Library lookup failed. Retry later."); }
       }
-      case "create_custom_workout_plan":
-        return await saveChatGptPlan(ctx, input);
+      case "create_custom_workout_plan": {
+        if(input.phases===undefined)return await saveChatGptPlan(ctx,input);
+        try {
+          const saved=await createPhasedWorkoutProgram(ctx,input,"chatgpt");
+          return ok({ok:true,plan_id:saved.plan_id,phase_count:saved.phase_count,saved_days_count:saved.saved_days_count,saved_exercises_count:saved.saved_exercises_count,mapped_exercises_count:saved.mapped_exercises_count,unmapped_exercises_count:saved.unmapped_exercises_count,planned_sessions_count:saved.planned_sessions_count,scheduled_sessions_count:saved.scheduled_sessions_count,pending_phase_count:saved.pending_phase_count});
+        } catch(cause){
+          if(cause instanceof ProgramPhaseValidationError)return fail("invalid_argument",cause.message);
+          if(cause instanceof WorkoutCatalogResolutionError)return fail(cause.code,cause.message);
+          if(cause instanceof ProgramReadbackError)return fail("plan_readback_unverified",cause.message);
+          throw cause;
+        }
+      }
+      case "transition_workout_program_phase": {
+        if(input.confirm!==true)return fail("confirmation_required","Explicit recovery review and user confirmation are required.");
+        const result=await transitionPhasedWorkoutProgram(ctx,input);
+        return ok({ok:true,...result});
+      }
 
       case "get_workout_plans": {
         const { data, error } = await ctx.supabase.from("user_workout_plans").select("*").eq("user_id", ctx.userId).order("created_at", { ascending: false });
@@ -442,7 +492,7 @@ export async function executeMcpTool(ctx: McpContext, toolName: string, rawInput
       }
 
       case "get_workout_plan_by_id":
-        return ok({ ok: true, ...(await getFullPlan(ctx, getString(input, "plan_id"))) });
+        return ok({ ok: true, ...(await getFullPlan(ctx, getString(input, "plan_id"),input)) });
 
 
       case "create_workout_plan_day": {
@@ -578,7 +628,8 @@ export async function executeMcpTool(ctx: McpContext, toolName: string, rawInput
         const sets = getArray<JsonObject>(input, "sets");
         await requireWorkoutSession(ctx, sessionId);
         if(!getOptionalString(input,"plan_exercise_id")&&!(Number.isInteger(getOptionalNumber(input,"exercise_order"))&&getNumber(input,"exercise_order")>0)) return fail("missing_exercise_identity","Provide the saved plan_exercise_id or positive exercise_order. Exercise names alone cannot identify performed sets.");
-        const rows = sets.map((set) => ({
+        const rows = sets.map((set) => withPerformedDuration({
+          duration_seconds:set.duration_seconds,
           plan_exercise_id: getOptionalString(input, "plan_exercise_id") ?? null,
           exercise_order: getOptionalNumber(input, "exercise_order") ?? null,
           exercise_name: exerciseName,
@@ -594,6 +645,18 @@ export async function executeMcpTool(ctx: McpContext, toolName: string, rawInput
           p_logs: rows
         });
         if (error) throw new Error(error.message);
+        if(sets.some(set=>set.duration_seconds!==undefined)){
+          const metricResult=await ctx.supabase.from("exercise_log_metric_values").select("exercise_log_id,value").eq("user_id",ctx.userId).eq("workout_session_id",sessionId).eq("metric_key","duration_seconds");
+          if(metricResult.error)return fail("workout_log_readback_unverified","The workout log may have been saved, but actual duration could not be verified. Read the session before retrying.");
+          const values=new Map((metricResult.data??[]).map(row=>[row.exercise_log_id,Number(row.value)]));
+          const logs=Array.isArray(data)?data:[];
+          const verified=sets.filter(set=>set.duration_seconds!==undefined).every(set=>{
+            const match=logs.find(row=>row.set_number===set.set_number&&(typeof input.plan_exercise_id==="string"?row.plan_exercise_id===input.plan_exercise_id:row.exercise_order===input.exercise_order));
+            return match&&values.get(match.id)===set.duration_seconds;
+          });
+          if(!verified)return fail("workout_log_readback_unverified","The workout log may have been saved, but actual duration did not match the stored metric. Review before retrying.");
+          return ok({ok:true,logs:logs.map(row=>({...row,...(values.has(row.id)?{duration_seconds:values.get(row.id)}:{})}))});
+        }
         return ok({ ok: true, logs: data ?? [] });
       }
 
@@ -604,7 +667,7 @@ export async function executeMcpTool(ctx: McpContext, toolName: string, rawInput
         const { data, error } = await ctx.supabase.rpc("complete_workout_session_atomic", {
           p_user_id: ctx.userId,
           p_session_id: sessionId,
-          p_logs: "logs" in input ? getArray<JsonObject>(input, "logs") : null,
+          p_logs: "logs" in input ? getArray<JsonObject>(input, "logs").map(withPerformedDuration) : null,
           p_duration_minutes: getOptionalNumber(input, "duration_minutes") ?? 0,
           p_notes: getOptionalString(input, "notes") ?? null
         });

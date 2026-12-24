@@ -1,6 +1,6 @@
 {
-  "catalogVersion": "2026-12-2",
-  "publicToolCount": 35,
+  "catalogVersion": "2026-12-3",
+  "publicToolCount": 36,
   "publicTools": [
     "get_plaivra_status",
     "get_training_planning_context",
@@ -28,6 +28,7 @@
     "search_exercises",
     "create_custom_workout_plan",
     "get_workout_plan_by_id",
+    "transition_workout_program_phase",
     "activate_workout_plan",
     "delete_workout_plan",
     "start_workout",
@@ -39,13 +40,29 @@
     "add_sleep_recovery_log"
   ],
   "replacements": {
-    "get_user_profile": ["get_training_planning_context", "get_nutrition_planning_context"],
-    "get_today_summary": ["get_daily_execution_context"],
-    "get_progress_summary": ["get_progress_context"],
-    "get_workout_plans": ["get_training_planning_context"],
-    "get_today_workout": ["get_daily_execution_context", "get_workout_adjustment_context"],
-    "get_nutrition_preference_profile": ["get_nutrition_planning_context"],
-    "get_nutrition_target_profiles": ["get_nutrition_planning_context"]
+    "get_user_profile": [
+      "get_training_planning_context",
+      "get_nutrition_planning_context"
+    ],
+    "get_today_summary": [
+      "get_daily_execution_context"
+    ],
+    "get_progress_summary": [
+      "get_progress_context"
+    ],
+    "get_workout_plans": [
+      "get_training_planning_context"
+    ],
+    "get_today_workout": [
+      "get_daily_execution_context",
+      "get_workout_adjustment_context"
+    ],
+    "get_nutrition_preference_profile": [
+      "get_nutrition_planning_context"
+    ],
+    "get_nutrition_target_profiles": [
+      "get_nutrition_planning_context"
+    ]
   },
   "retiredWithoutReplacement": [
     "get_ai_action_requests",

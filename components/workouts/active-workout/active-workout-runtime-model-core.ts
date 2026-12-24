@@ -43,6 +43,8 @@ export type ActiveWorkoutSetState = {
   setNumber: number;
   reps: string;
   weightKg: string;
+  durationSeconds?: string;
+  plannedDurationSeconds?: number | null;
   notes: string;
   rpe: string;
   rir: string;
@@ -114,6 +116,8 @@ export type ActiveWorkoutReviewSet = {
   completed: boolean;
   reps: string;
   weightKg: string;
+  durationSeconds?:string;
+  plannedDurationSeconds?:number|null;
   rpe: string;
   rir: string;
   setType: WorkoutSetType;
@@ -161,6 +165,7 @@ const detailWriteKeys: Array<keyof ActiveWorkoutSetState> = [
 const logWriteKeys: Array<keyof ActiveWorkoutSetState> = [
   "reps",
   "weightKg",
+  "durationSeconds",
   "completedAt",
   ...detailWriteKeys
 ];
@@ -262,6 +267,8 @@ export function makeFrozenExerciseState(
       setNumber: frozenSet?.setOrder ?? index + 1,
       reps: frozenRepetitionsEntryDefault(frozenSet),
       weightKg: "",
+      durationSeconds: "",
+      plannedDurationSeconds: frozenSet?.targets.find(t=>t.metricKey==="duration_seconds")?.targetValue??null,
       notes: "",
       rpe: "",
       rir: "",
@@ -378,7 +385,8 @@ export function isPendingSetWrite(set: ActiveWorkoutSetState) {
 
 export function setHasValidEffortInputs(set: ActiveWorkoutSetState) {
   return (
-    !validateWorkoutSetEffortInput(set.rpe, "rpe").error
+    (set.plannedDurationSeconds==null||validPerformedDuration(set.durationSeconds??""))
+    && !validateWorkoutSetEffortInput(set.rpe, "rpe").error
     && !validateWorkoutSetEffortInput(set.rir, "rir").error
   );
 }
@@ -478,8 +486,9 @@ export function hydrateStates(
     sets: item.sets.map((set) => {
       const log = logs.find(
         (entry) => entry.set_number === set.setNumber && (
-          (entry.plan_exercise_id && entry.plan_exercise_id === item.exercise.id)
-          || entry.exercise_name === item.exercise.exercise_name
+          entry.plan_exercise_id ? entry.plan_exercise_id === item.prescriptionItem.sourcePlanExerciseId || entry.plan_exercise_id === item.exercise.id
+          : entry.exercise_order!=null ? entry.exercise_order===item.prescriptionItem.itemOrder
+          : entry.exercise_name === item.exercise.exercise_name
         )
       );
       if (!log) return set;
@@ -488,6 +497,7 @@ export function hydrateStates(
         ...set,
         reps: log.reps === null || log.reps === undefined ? set.reps : String(log.reps),
         weightKg: log.weight_kg === null || log.weight_kg === undefined ? "" : String(log.weight_kg),
+        durationSeconds: log.performance_metrics?.find(m=>m.metricKey==="duration_seconds")?.value!=null?String(log.performance_metrics.find(m=>m.metricKey==="duration_seconds")!.value):set.durationSeconds,
         notes: log.notes ?? "",
         rpe: details?.rpe === null || details?.rpe === undefined ? "" : String(details.rpe),
         rir: details?.rir === null || details?.rir === undefined ? "" : String(details.rir),
@@ -793,6 +803,8 @@ export function buildActiveWorkoutReview(
         completed: Boolean(set.completedAt),
         reps: set.reps,
         weightKg: set.weightKg,
+        durationSeconds:set.durationSeconds,
+        plannedDurationSeconds:set.plannedDurationSeconds,
         rpe: set.rpe,
         rir: set.rir,
         setType: set.setType,
@@ -860,8 +872,9 @@ export function buildCanonicalLogRows(
           || "Workout",
         ...frozenLogCompatibility(item.prescriptionItem, set.frozenPrescriptionSet),
         setNumber: set.setNumber,
-        reps: toNumberOrNull(set.reps),
-        weightKg: toNumberOrNull(set.weightKg),
+        reps: set.plannedDurationSeconds!=null?null:toNumberOrNull(set.reps),
+        weightKg: set.plannedDurationSeconds!=null?null:toNumberOrNull(set.weightKg),
+        ...(set.plannedDurationSeconds!=null&&toNumberOrNull(set.durationSeconds??"")!==null?{performanceMetrics:[{metricKey:"duration_seconds" as const,value:toNumberOrNull(set.durationSeconds??"")!,source:"manual" as const}]}:{}),
         notes: set.notes || null,
         ...(includeSetDetails ? {
           setDetails: {
@@ -909,3 +922,5 @@ export function buildWorkoutContextLogRows(states: ActiveWorkoutExerciseState[])
     };
   });
 }
+
+export function validPerformedDuration(value:string){const number=toNumberOrNull(value);return number!==null&&Number.isFinite(number)&&number>0&&number<=86400;}

@@ -207,6 +207,9 @@ export type MealPlanItem = {
 export type Workout = {
   id: string;
   plan_exercise_id?: string | null;
+  target_rir?: number | null;
+  duration_seconds?: number | null;
+  activity_kind?: string | null;
   name: string;
   category: string;
   target_muscle: string;
@@ -435,6 +438,9 @@ export type UserWorkoutPlanExercise = {
   exercise_url?: string | null;
   video_url?: string | null;
   custom_video_url?: string | null;
+  target_rir?: number | null;
+  duration_seconds?: number | null;
+  activity_kind?: string | null;
   sort_order: number;
   notes: string | null;
 };
@@ -445,12 +451,22 @@ export type UserWorkoutPlanDay = {
   day_number: number;
   day_name: string;
   weekday: Weekday | null;
+  focus?:string|null;
   notes: string | null;
+  program_phase_id?: string | null;
+  phase_day_number?: number | null;
+  session_duration_minutes?: number | null;
   exercises: UserWorkoutPlanExercise[];
 };
 
 export type WorkoutPlanDaySession = UserWorkoutPlanDay & {
   plan: Pick<UserWorkoutPlan, "id" | "name" | "user_id" | "is_active" | "is_default"> | null;
+};
+
+export type WorkoutProgramPhase = {
+  id:string; phase_number:number; name:string; duration_weeks:number; start_week:number; start_date:string;
+  min_session_duration_minutes:number|null; max_session_duration_minutes:number|null; target_rir:number|null;
+  requires_recovery_approval:boolean; state:"approved"|"awaiting_recovery";
 };
 
 export type UserWorkoutPlan = {
@@ -469,6 +485,8 @@ export type UserWorkoutPlan = {
   days_per_week?: number | null;
   created_at: string;
   updated_at: string;
+  program_start_date?: string | null;
+  program_phases?: WorkoutProgramPhase[];
   days: UserWorkoutPlanDay[];
 };
 

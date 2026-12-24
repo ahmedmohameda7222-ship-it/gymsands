@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
+import { PhasedWorkoutProgramEditor } from "@/components/workouts/phased-workout-program";
+import type { UserWorkoutPlan } from "@/types";
 import { WorkoutPlanEditor } from "@/components/workouts/workout-plan-editor";
 import { ErrorState } from "@/components/ui/state-views";
 import { useTrainTranslation } from "@/lib/i18n/train";
@@ -12,6 +14,8 @@ import { getWorkoutPlanById } from "@/services/database/workout-plan-loader";
 export default function WorkoutPlanEditorPage() {
   const params = useParams<{ planId: string }>();
   const router = useRouter();
+  const search=useSearchParams();
+  const [loadedPlan,setLoadedPlan]=useState<UserWorkoutPlan|null>(null);
   const { user } = useAuth();
   const { tr } = useTrainTranslation();
   const [state, setState] = useState<"loading" | "allowed" | "blocked" | "failed">("loading");
@@ -34,6 +38,7 @@ export default function WorkoutPlanEditorPage() {
           router.replace(redirect);
           return;
         }
+        setLoadedPlan(plan);
         setState("allowed");
       } catch {
         if (current) setState("failed");
@@ -49,5 +54,6 @@ export default function WorkoutPlanEditorPage() {
   if (state === "failed") {
     return <ErrorState title={tr("editorUnavailable")} description={tr("editorLoadFallback")} fallbackHref="/my-workout/plans" fallbackLabel={tr("backToTrain")} />;
   }
+  if(loadedPlan?.program_start_date){const phase=loadedPlan.program_phases?.find(p=>p.id===search.get("phase"));if(!phase)return <ErrorState title={tr("editorUnavailable")} description={tr("editorLoadFallback")} fallbackHref={`/my-workout/plans/${loadedPlan.id}`} fallbackLabel={tr("backToTrain")}/>;return <PhasedWorkoutProgramEditor plan={loadedPlan} phase={phase} onSaved={()=>router.push(`/my-workout/plans/${loadedPlan.id}`)}/>;}
   return <WorkoutPlanEditor />;
 }

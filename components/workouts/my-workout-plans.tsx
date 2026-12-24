@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useQuickChatGpt } from "@/components/ai/quick-chatgpt-provider";
+import { readWorkoutProgramOccurrences,type WorkoutProgramOccurrence } from "@/services/workouts/program-phases/client";
+import { programDaysForDate,phasedProgramSummary } from "@/lib/workouts/program-phases";
 import { useAuth } from "@/components/auth/auth-provider";
 import { PageHeading } from "@/components/layout/page-heading";
 import { ActionMenu, ActionMenuItem } from "@/components/ui/action-menu";
@@ -78,13 +80,14 @@ type LoadState = "idle" | "loading" | "loaded" | "failed";
 
 const englishWeekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 
-function calendarDaysFromPlan(plan: UserWorkoutPlan) {
-  return plan.days.map((day) => ({
+function calendarDaysFromPlan(plan: UserWorkoutPlan, date?:string) {
+  return (date?programDaysForDate(plan,date):plan.days).map((day) => ({
     id: day.id,
     planId: day.plan_id,
     dayName: day.day_name,
     weekday: day.weekday,
     notes: day.notes ?? "",
+    sessionDurationMinutes:day.session_duration_minutes??null,
     exercises: workoutsFromLoadedPlanDay(day)
   }));
 }
@@ -327,18 +330,38 @@ export function MyWorkoutPlans() {
     () => availablePlans.find((plan) => plan.is_active) ?? availablePlans.find((plan) => plan.is_default) ?? null,
     [availablePlans]
   );
+  const phaseReadKey=activePlan?.program_start_date?`${activePlan.id}:${activePlan.updated_at}:${today}`:"";
+  const phaseReadGeneration=useRef(0);
+  const [phaseSchedule,setPhaseSchedule]=useState<{key:string;rows:WorkoutProgramOccurrence[];state:"loaded"|"failed"}|null>(null);
+  const phaseScheduleRows=phaseSchedule?.key===phaseReadKey&&phaseSchedule.state==="loaded"?phaseSchedule.rows:null;
+  const phaseStatus:LoadState=!phaseReadKey?"loaded":phaseSchedule?.key===phaseReadKey?phaseSchedule.state:"loading";
+  const loadPhasedSchedule=useCallback(async()=>{
+    const generation=++phaseReadGeneration.current;
+    if(!phaseReadKey||!userId||!activePlan)return;
+    const week=buildTrainWeek(settings.weekStartsOn,new Date(`${today}T12:00:00`));
+    const end=new Date(`${today}T12:00:00`);end.setDate(end.getDate()+14);
+    const endIso=`${end.getFullYear()}-${String(end.getMonth()+1).padStart(2,"0")}-${String(end.getDate()).padStart(2,"0")}`;
+    try{const rows=await readWorkoutProgramOccurrences(userId,activePlan.id,{start:week[0].iso,end:endIso});if(generation===phaseReadGeneration.current)setPhaseSchedule({key:phaseReadKey,rows,state:"loaded"});}
+    catch{if(generation===phaseReadGeneration.current)setPhaseSchedule({key:phaseReadKey,rows:[],state:"failed"});}
+  },[activePlan,phaseReadKey,settings.weekStartsOn,today,userId]);
+  const invalidatePhasedSchedule=useCallback(()=>{phaseReadGeneration.current++;},[]);
+  useEffect(()=>{void loadPhasedSchedule();return invalidatePhasedSchedule;},[loadPhasedSchedule,invalidatePhasedSchedule]);
   const otherPlans = useMemo(() => availablePlans.filter((plan) => plan.id !== activePlan?.id), [activePlan?.id, availablePlans]);
-  const activeDays = useMemo(() => (activePlan ? calendarDaysFromPlan(activePlan) : []), [activePlan]);
+  const activeDays = useMemo(() => (activePlan ? calendarDaysFromPlan(activePlan,today) : []), [activePlan,today]);
   const todayWeekday = englishWeekdays[new Date(`${today}T12:00:00`).getDay()];
   const scheduledPlanDay = useMemo(
-    () => activePlan?.days.find((day) => day.weekday === todayWeekday && day.exercises.length > 0) ?? null,
-    [activePlan, todayWeekday]
+    () => programDaysForDate(activePlan,today).find((day) => day.weekday === todayWeekday && day.exercises.length > 0 && (!phaseReadKey||phaseScheduleRows?.some(row=>row.scheduled_date===today&&row.plan_day_id===day.id))) ?? null,
+    [activePlan, todayWeekday,today,phaseReadKey,phaseScheduleRows]
   );
   const todayDay = useMemo(
-    () => activeDays.find((day) => day.weekday === todayWeekday && day.exercises.length > 0) ?? null,
-    [activeDays, todayWeekday]
+    () => activeDays.find((day) => day.id===scheduledPlanDay?.id) ?? null,
+    [activeDays, scheduledPlanDay?.id]
   );
-  const nextDay = useMemo(() => nextScheduledDay(activeDays, todayWeekday), [activeDays, todayWeekday]);
+  const nextDay = useMemo(() => {
+    if(!phaseReadKey||!activePlan)return nextScheduledDay(activeDays,todayWeekday);
+    const next=phaseScheduleRows?.find(row=>row.scheduled_date>today&&row.status==="scheduled");
+    return next?calendarDaysFromPlan(activePlan,next.scheduled_date).find(day=>day.id===next.plan_day_id)??null:null;
+  },[activeDays,todayWeekday,phaseReadKey,activePlan,phaseScheduleRows,today]);
   const openPlanContext = useMemo(() => findOpenSessionPlanContext(visiblePlans, visibleOpenSession), [visibleOpenSession, visiblePlans]);
   const displayedTodayPlan = visibleOpenSession ? openPlanContext.plan : activePlan;
   const displayedTodayDay = visibleOpenSession && openPlanContext.plan && openPlanContext.day
@@ -383,7 +406,7 @@ export function MyWorkoutPlans() {
     if (!userId || busyPlanId) return;
     setBusyPlanId(plan.id);
     try {
-      await setDefaultUserWorkoutPlan(userId, plan.id);
+      await setDefaultUserWorkoutPlan(userId, plan.id, plan.program_start_date&&plan.program_start_date>todayIso()?plan.program_start_date:todayIso());
       await loadPlans();
       toast({ title: tr("activePlanUpdated"), description: tr("activePlanUpdatedDescription", { name: plan.name }) });
     } catch (error) {
@@ -487,9 +510,9 @@ export function MyWorkoutPlans() {
           today={today}
           resolution={todayResolution}
           actionHref={todayActionHref}
-          statusState={visibleActivityState}
-          statusError={visibleActivityError}
-          onRetryStatus={loadTodayStatus}
+          statusState={phaseStatus!=="loaded"?phaseStatus:visibleActivityState}
+          statusError={phaseStatus==="failed"?tr("statusUnavailable"):visibleActivityError}
+          onRetryStatus={async()=>{await Promise.all([loadPhasedSchedule(),loadTodayStatus()]);}}
         />
       ) : null}
 
@@ -522,14 +545,16 @@ export function MyWorkoutPlans() {
 
       {visiblePlansState === "loaded" && activePlan ? (
         <>
-          <ThisWeek
+          {phaseStatus==="loaded"?<ThisWeek
             days={activeDays}
+            phaseRows={phaseReadKey?phaseScheduleRows:undefined}
+            plan={activePlan}
             sessions={visibleActivity}
             weekStartsOn={settings.weekStartsOn}
             today={today}
             todayPlanDayId={resolvedPlanDayId}
             todayResolution={todayResolution}
-          />
+          />:<Card><CardContent className="p-4">{phaseStatus==="loading"?tr("checkingStatus"):tr("statusUnavailable")}</CardContent></Card>}
 
           {weekBeforeActions ? planActions : null}
 
@@ -621,7 +646,7 @@ function TodayCard({
   const { language, locale, tr } = useTrainTranslation();
   const preview = day?.exercises.slice(0, 3) ?? [];
   const remaining = Math.max(0, (day?.exercises.length ?? 0) - preview.length);
-  const duration = plan ? (plan as PlanMeta).session_duration_minutes : null;
+  const duration = day?.sessionDurationMinutes ?? (plan ? (plan as PlanMeta).session_duration_minutes : null);
   const active = resolution.state === "active";
   const actionLabel = active ? tr("resumeWorkout") : resolution.state === "completed" ? tr("viewCompletedWorkout") : resolution.state === "skipped" ? tr("skippedToday") : tr("startWorkout");
   const title = active
@@ -650,7 +675,7 @@ function TodayCard({
                 {preview.map((exercise, index) => (
                   <li key={exercise.plan_exercise_id ?? exercise.id} className="flex min-w-0 items-center gap-3 rounded-xl border border-border/60 bg-background/70 p-2.5">
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">{index + 1}</span>
-                    <span className="min-w-0"><span className="block truncate text-sm font-semibold">{exercise.name}</span><span className="block text-xs text-muted-foreground">{exercise.sets ?? 3} × {exercise.reps ?? "8–12"}{exercise.target_muscle ? ` · ${formatExerciseDisplayValue(exercise.target_muscle, language, "muscle")}` : ""}</span></span>
+                    <span className="min-w-0"><span className="block truncate text-sm font-semibold">{exercise.name}</span><span className="block text-xs text-muted-foreground">{exercise.sets ?? 3} × {exercise.duration_seconds!=null?exercise.duration_seconds+"s":exercise.reps??"8–12"}{exercise.target_muscle ? ` · ${formatExerciseDisplayValue(exercise.target_muscle, language, "muscle")}` : ""}</span></span>
                   </li>
                 ))}
                 {remaining ? <li className="flex min-h-12 items-center rounded-xl border border-dashed border-border/70 px-3 text-sm font-medium text-muted-foreground">{tr("moreExercises", { count: remaining })}</li> : null}
@@ -720,6 +745,8 @@ function TodayCard({
 
 function ThisWeek({
   days,
+  plan,
+  phaseRows,
   sessions,
   weekStartsOn,
   today,
@@ -727,6 +754,8 @@ function ThisWeek({
   todayResolution
 }: {
   days: CalendarDay[];
+  plan:UserWorkoutPlan;
+  phaseRows?:WorkoutProgramOccurrence[]|null;
   sessions: WorkoutSession[];
   weekStartsOn: "monday" | "sunday";
   today: string;
@@ -741,16 +770,17 @@ function ThisWeek({
     setSelectedIso((current) => resolveTrainWeekSelection(current, today, weekIsos));
   }, [today, weekIsos]);
   const selectedWeekDay = week.find((day) => day.iso === selectedIso) ?? week[0];
-  const selectedDay = days.find((day) => day.weekday === selectedWeekDay?.weekday) ?? null;
+  const selectedDay = (plan.program_start_date?calendarDaysFromPlan(plan,selectedIso):days).find((day) => day.weekday === selectedWeekDay?.weekday&&(!plan.program_start_date||phaseRows?.some(row=>row.scheduled_date===selectedIso&&row.plan_day_id===day.id))) ?? null;
   const items = useMemo<TrainWeekItem[]>(() => week.map(({ date, iso, weekday }) => {
-    const planDay = days.find((day) => day.weekday === weekday) ?? null;
+    const planDay = (plan.program_start_date?calendarDaysFromPlan(plan,iso):days).find((day) => day.weekday === weekday&&(!plan.program_start_date||phaseRows?.some(row=>row.scheduled_date===iso&&row.plan_day_id===day.id))) ?? null;
+    const occurrence=phaseRows?.find(row=>row.scheduled_date===iso&&row.plan_day_id===planDay?.id);
     const session = planDay ? sessions.find((item) => item.plan_day_id === planDay.id && workoutSessionLocalDate(item) === iso) : null;
     const isToday = iso === today;
     const status = isToday && planDay && planDay.id === todayPlanDayId
       ? todayResolution.state
-      : session?.status === "completed"
+      : occurrence?.status === "completed" || session?.status === "completed"
         ? "completed"
-        : session?.status === "skipped"
+        : occurrence?.status === "skipped" || session?.status === "skipped"
           ? "skipped"
           : planDay
             ? "scheduled"
@@ -764,7 +794,7 @@ function ThisWeek({
       title: planDay?.dayName ?? tr("rest"),
       stateLabel: normalizedStatus === "active" ? tr("inProgress") : normalizedStatus === "completed" ? tr("completed") : normalizedStatus === "scheduled" ? tr("scheduled") : normalizedStatus === "skipped" ? tr("skippedToday") : tr("rest")
     };
-  }), [days, sessions, today, todayPlanDayId, todayResolution.state, tr, week]);
+  }), [days, plan, phaseRows, sessions, today, todayPlanDayId, todayResolution.state, tr, week]);
 
   return (
     <section aria-labelledby="this-week-heading" className="space-y-3" data-train-week>
@@ -787,7 +817,7 @@ function ThisWeek({
 
 
 function ActivePlanRow({ plan, busy, onDuplicate, onArchive, onDelete }: { plan: UserWorkoutPlan; busy: boolean; onDuplicate: () => void; onArchive: () => void; onDelete: () => void }) {
-  const { tr } = useTrainTranslation();
+  const { tr,language } = useTrainTranslation();
   const durationWeeks = planDurationWeeks(plan);
   return (
     <Card data-active-plan-row>
@@ -795,7 +825,7 @@ function ActivePlanRow({ plan, busy, onDuplicate, onArchive, onDelete }: { plan:
         <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground"><Dumbbell className="h-5 w-5" /></div>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2"><h3 className="min-w-0 truncate text-lg font-semibold">{plan.name}</h3><Badge>{tr("active")}</Badge><Badge variant="outline">{sourceLabel(plan, tr("sourceManual"))}</Badge></div>
-          <p className="mt-1 text-sm leading-5 text-muted-foreground">{tr("trainingDays", { count: plan.days.length })} · {tr("exercises", { count: planExerciseCount(plan) })}{durationWeeks ? ` · ${tr("programWeeks", { count: durationWeeks })}` : ""}</p>
+          <p className="mt-1 text-sm leading-5 text-muted-foreground">{plan.program_start_date?phasedProgramSummary(plan,language):tr("trainingDays", { count: plan.days.length })} · {tr("exercises", { count: planExerciseCount(plan) })}{durationWeeks ? ` · ${tr("programWeeks", { count: durationWeeks })}` : ""}</p>
         </div>
         <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-1 lg:justify-end">
           <Button asChild variant="outline" className="min-h-11"><Link href={`/my-workout/plans/${plan.id}`}>{tr("viewPlan")}</Link></Button>
@@ -810,7 +840,7 @@ function ActivePlanRow({ plan, busy, onDuplicate, onArchive, onDelete }: { plan:
 
 
 function CompactPlanRow({ plan, busy, onActivate, onDuplicate, onArchive, onDelete }: { plan: UserWorkoutPlan; busy: boolean; onActivate: () => void; onDuplicate: () => void; onArchive: () => void; onDelete: () => void }) {
-  const { tr } = useTrainTranslation();
+  const { tr,language } = useTrainTranslation();
   const durationWeeks = planDurationWeeks(plan);
   return (
     <Card data-compact-plan-row>
@@ -818,7 +848,7 @@ function CompactPlanRow({ plan, busy, onActivate, onDuplicate, onArchive, onDele
         <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-muted"><CalendarDays className="h-5 w-5" /></div>
         <Link href={`/my-workout/plans/${plan.id}`} className="min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <div className="flex min-w-0 flex-wrap items-center gap-2"><p className="min-w-0 truncate text-sm font-semibold">{plan.name}</p><Badge variant="outline" className="shrink-0">{sourceLabel(plan, tr("sourceManual"))}</Badge></div>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">{tr("trainingDays", { count: plan.days.length })} · {tr("exercises", { count: planExerciseCount(plan) })}{durationWeeks ? ` · ${tr("programWeeks", { count: durationWeeks })}` : ""}</p>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">{plan.program_start_date?phasedProgramSummary(plan,language):tr("trainingDays", { count: plan.days.length })} · {tr("exercises", { count: planExerciseCount(plan) })}{durationWeeks ? ` · ${tr("programWeeks", { count: durationWeeks })}` : ""}</p>
         </Link>
         <PlanMenu plan={plan} busy={busy} active={false} onActivate={onActivate} onDuplicate={onDuplicate} onArchive={onArchive} onDelete={onDelete} />
       </CardContent>
@@ -832,7 +862,7 @@ function PlanMenu({ plan, busy, active, onActivate, onDuplicate, onArchive, onDe
   const { tr } = useTrainTranslation();
   return (
     <ActionMenu label={`${tr("moreActions")}: ${plan.name}`} visibleLabel={tr("moreActions")} disabled={busy} triggerVariant="ghost" triggerClassName="min-h-11 shrink-0 px-3" icon={<MoreHorizontal className="h-4 w-4" />}>
-      <ActionMenuItem onSelect={() => router.push(`/my-workout/plans/${plan.id}/edit`)}>{tr("editPlan")}</ActionMenuItem>
+      <ActionMenuItem onSelect={() => router.push(plan.program_start_date?`/my-workout/plans/${plan.id}`:`/my-workout/plans/${plan.id}/edit`)}>{tr("editPlan")}</ActionMenuItem>
       {!active && onActivate ? <ActionMenuItem onSelect={onActivate}>{tr("setActive")}</ActionMenuItem> : null}
       <ActionMenuItem onSelect={onDuplicate}>{tr("duplicate")}</ActionMenuItem>
       <ActionMenuItem onSelect={onArchive}>{tr("archive")}</ActionMenuItem>

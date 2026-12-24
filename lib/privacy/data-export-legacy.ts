@@ -182,6 +182,7 @@ export async function buildCurrentUserDataExport(
 
   const planDays = await relatedRows("user_workout_plan_days", "plan_id", ids(owned.user_workout_plans));
   const planExercises = await relatedRows("user_workout_plan_exercises", "plan_day_id", ids(planDays));
+  const trainingProgramPhases = await relatedRows("user_workout_program_phases", "plan_id", ids(owned.user_workout_plans));
   const planWeekTemplates = await relatedRows("user_workout_plan_week_templates", "plan_id", ids(owned.user_workout_plans));
   const planWeeks = await relatedRows("user_workout_plan_weeks", "plan_id", ids(owned.user_workout_plans));
   const planSessionsV2 = await relatedRows("user_workout_plan_sessions", "week_template_id", ids(planWeekTemplates));
@@ -281,6 +282,7 @@ export async function buildCurrentUserDataExport(
         plans: owned.user_workout_plans,
         plan_days: planDays,
         plan_exercises: planExercises,
+        training_program_phases: trainingProgramPhases,
         program_week_templates: planWeekTemplates,
         program_weeks: planWeeks,
         program_sessions: planSessionsV2,

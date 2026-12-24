@@ -6,6 +6,7 @@ export const ACTIVE_WORKOUT_SET_DRAFT_STORE = "set_drafts" as const;
 export type ActiveWorkoutSetDraftPayload = {
   reps: string;
   weightKg: string;
+  durationSeconds?:string;
   rpe: string;
   rir: string;
   setType: string;
@@ -147,6 +148,7 @@ export function mergeActiveWorkoutSetDrafts<Exercise extends {
         ...set,
         reps: draft.reps,
         weightKg: draft.weightKg,
+        ...(draft.durationSeconds!==undefined?{durationSeconds:draft.durationSeconds}:{}),
         rpe: draft.rpe,
         rir: draft.rir,
         setType: draft.setType as typeof set.setType,

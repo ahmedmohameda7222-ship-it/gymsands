@@ -71,3 +71,10 @@ describe("Active Workout execution capability", () => {
       .toEqual({ supported: false, reason: "unknown_execution_contract" });
   });
 });
+
+it("supports only explicit, duration-only phased timed activity alongside strength",()=>{
+ const strength=prescription({metrics:["repetitions"],raw:{activity_kind:"strength"}});
+ const timed=prescription({metrics:["duration_seconds"],raw:{activity_kind:"mobility",duration_seconds:60}});
+ expect(resolveActiveWorkoutExecutionCapability([...strength,...timed])).toMatchObject({supported:true,contract:"phased_strength_timed_v1"});
+ expect(resolveActiveWorkoutExecutionCapability(prescription({metrics:["duration_seconds","distance_meters"],raw:{activity_kind:"cardio"}}))).toMatchObject({supported:false});
+});
