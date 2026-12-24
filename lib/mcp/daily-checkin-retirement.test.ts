@@ -32,7 +32,7 @@ describe("Daily Check-in MCP retirement", () => {
       expect(MCP_IDEMPOTENT_WRITE_TOOL_NAMES.has(name)).toBe(false);
     }
     expect(RETIRED_DAILY_CHECKIN_TOOLS).toEqual(new Set(retiredNames));
-    expect(MCP_CATALOG_VERSION).toBe("2026-12-1");
+    expect(MCP_CATALOG_VERSION).toBe("2026-12-2");
   });
 
   it("does not advertise either operation through tools/list", () => {

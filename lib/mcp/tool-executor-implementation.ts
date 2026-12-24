@@ -243,8 +243,8 @@ async function saveChatGptPlan(ctx: McpContext, input: JsonObject) {
     const resolved = [] as Array<ReturnType<typeof exerciseRow>&{source_workout_id:string}>;
     for(let offset=0;offset<flattened.length;offset+=6) {
       const batch=await Promise.all(flattened.slice(offset,offset+6).map(async ({block,item})=>{
-        const workout=await resolver.resolve(importedExerciseName(item),getOptionalString(item,"exercise_id"),getOptionalString(item,"equipment"),locale);
-        if(resolveReviewedAdvancedMappingIdentity({id:workout.id})) mappedExercisesCount++;
+        const workout=await resolver.resolve(importedExerciseName(item),getOptionalString(item,"exercise_id"),getOptionalString(item,"equipment"),locale,block);
+        if(workout.planHeatmapMapped ?? Boolean(resolveReviewedAdvancedMappingIdentity({id:workout.id}))) mappedExercisesCount++;
         const row=exerciseRow("rpc",item,block);
         return {...row,source_workout_id:workout.id,exercise_name:workout.name,category:workout.category||block,block_type:block,target_muscle:workout.target_muscle||workout.muscle_category||null,equipment:workout.equipment_required||workout.equipment||null,instructions:workout.instructions||defaultExerciseInstructions,exercise_url:workout.exercise_url??null,sets:row.sets??3,reps:row.reps??"8-12",rest_seconds:row.rest_seconds??75};
       }));
@@ -429,7 +429,7 @@ export async function executeMcpTool(ctx: McpContext, toolName: string, rawInput
       }
 
       case "search_exercises": {
-        try { return ok({ok:true,...await createWorkoutCatalogResolver(ctx).search(getString(input,"query"),getOptionalString(input,"locale")??"en",Math.min(20,Math.max(1,Math.floor(getOptionalNumber(input,"limit")??10))))}); }
+        try { return ok({ok:true,...await createWorkoutCatalogResolver(ctx).search(getString(input,"query"),getOptionalString(input,"locale")??"en",Math.min(20,Math.max(1,Math.floor(getOptionalNumber(input,"limit")??10))),getOptionalString(input,"domain"))}); }
         catch(cause) { return fail(cause instanceof WorkoutCatalogResolutionError?cause.code:"exercise_catalog_unavailable",cause instanceof WorkoutCatalogResolutionError?cause.message:"Exercise Library lookup failed. Retry later."); }
       }
       case "create_custom_workout_plan":
