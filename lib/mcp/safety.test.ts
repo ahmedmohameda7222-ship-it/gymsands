@@ -208,6 +208,19 @@ describe("MCP output minimization", () => {
     expect(JSON.stringify(result)).toContain("[REDACTED]");
   });
 
+  it("retains a bounded, privacy-safe error envelope instead of projecting it through the success-only schema", () => {
+    const definition = tool("get_training_planning_context");
+    const result = sanitizeMcpToolResult({
+      isError: true,
+      structuredContent: { ok: false, code: "projection_failed", message: "Workout plan context could not be loaded.", details: { user_id: validId, token: "plaivra_mcp_at_secret", raw_query: "private details" } },
+      content: [{ type: "text", text: "Workout plan context could not be loaded." }]
+    }, definition.outputSchema);
+    expect(result.structuredContent).toEqual({ ok: false, code: "projection_failed", message: "Workout plan context could not be loaded." });
+    expect(validateMcpToolOutput(definition, result).success).toBe(true);
+    expect(JSON.stringify(result)).not.toContain("private details");
+    expect(JSON.stringify(result)).not.toContain("plaivra_mcp_at_secret");
+  });
+
   it("projects database rows to the reviewed output schema before validation", () => {
     const definition = tool("add_water_log");
     const result = sanitizeMcpToolResult({

@@ -2,16 +2,23 @@ import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { authorizeContextTask, ContextProjectionError, projectTaskContext, storedUserText } from "@/lib/mcp/context-projections";
 import { MCP_SCOPES } from "@/lib/mcp/scopes";
+import { mcpTools } from "@/lib/mcp/tools";
+import { sanitizeMcpToolResult, validateMcpToolOutput } from "@/lib/mcp/safety";
 
 type QueryCall = { table: string; select: string; filters: Array<[string, unknown]> };
 
-function projectionClient(rows: Record<string, unknown>) {
+function projectionClient(rows: Record<string, unknown>, selectedColumns: Record<string, readonly string[]> = {}) {
   const calls: QueryCall[] = [];
   const client = {
     from: vi.fn((table: string) => {
       const call: QueryCall = { table, select: "", filters: [] };
       calls.push(call);
-      const response = () => ({ data: rows[table] ?? null, error: null });
+      const response = () => {
+        const unknownColumn = selectedColumns[table] && call.select.split(",").find((column) => !selectedColumns[table]?.includes(column));
+        return unknownColumn
+          ? { data: null, error: { code: "42703", message: `column ${table}.${unknownColumn} does not exist` } }
+          : { data: rows[table] ?? null, error: null };
+      };
       const builder: Record<string, unknown> = {};
       builder.select = vi.fn((selection: string) => { call.select = selection; return builder; });
       for (const method of ["eq", "gte", "lte", "lt", "in"] as const) builder[method] = vi.fn((field: string, value: unknown) => { call.filters.push([field, value]); return builder; });
@@ -44,6 +51,30 @@ describe("task-specific context authorization", () => {
 });
 
 describe("adaptive planning context", () => {
+  it.each([{ label: "empty plans", planRows: [] }, { label: "existing plan", planRows: [{ id: "11111111-1111-4111-8111-111111111112", name: "Sample plan", goal: "Build strength", is_active: true, program_duration_weeks: 6, days_per_week: 3, session_duration_minutes: 45, updated_at: "2026-07-11T12:00:00Z" }] }])("reads training profile against deployed plan schema with $label, without fabricating a start date", async ({ planRows }) => {
+    const { client, calls } = projectionClient({
+      onboarding_answers: {
+        primary_goal: "lose_fat", goals: ["lose_fat", "build_muscle"], primary_sport: "gym_strength",
+        primary_sport_other: null, training_level: "intermediate", training_place: "gym",
+        training_days_per_week: 3, available_days: ["monday", "tuesday"], workout_duration_minutes: 45,
+        sport_details: { strength_level: "intermediate", available_equipment: ["Barbell"] }
+      },
+      user_fitness_constraints: { injury_or_limitation_labels: [], areas_to_protect: ["Example restriction"], movement_restrictions: null },
+      user_workout_plans: planRows
+    }, {
+      user_workout_plans: ["id","user_id","name","is_active","created_at","updated_at","source","program_duration_weeks","days_per_week","is_default","goal","description","session_duration_minutes","chatgpt_source","archived_at","archived_reason"]
+    });
+    const trainingTool = mcpTools.find((tool) => tool.name === "get_training_planning_context")!;
+    const projection = await projectTaskContext({ supabase: client, userId, scopes: trainingScopes, task: "training_planning" });
+    const structuredContent = projection as unknown as Record<string, unknown>;
+    const safe = sanitizeMcpToolResult({ structuredContent, content: [{ type: "text", text: JSON.stringify(structuredContent) }] }, trainingTool.outputSchema);
+    expect(validateMcpToolOutput(trainingTool, safe)).toMatchObject({ success: true });
+    expect(projection.sections.planning_profile).toMatchObject({ training_days_per_week: 3, workout_duration_minutes: 45 });
+    expect(projection.sections.existing_plans).toHaveLength(planRows.length);
+    expect(JSON.stringify(projection.sections.existing_plans)).not.toContain("start_date");
+    expect(calls.find((call) => call.table === "user_workout_plans")?.filters).toContainEqual(["user_id", userId]);
+  });
+
   it("projects the new training profile, sport details, and complete physical constraints", async () => {
     const { client, calls } = projectionClient({
       onboarding_answers: {

@@ -180,7 +180,7 @@ async function trainingPlanning(supabase: SupabaseClient, userId: string) {
       .select("injury_or_limitation_labels,areas_to_protect,pain_sensitive_areas,movement_restrictions,movements_to_avoid,discomfort_exercises,mobility_limitations,professional_restrictions,legacy_context_notes")
       .eq("user_id", userId).maybeSingle(),
     supabase.from("user_workout_plans")
-      .select("id,name,goal,is_active,start_date,program_duration_weeks,days_per_week,session_duration_minutes,updated_at")
+      .select("id,name,goal,is_active,program_duration_weeks,days_per_week,session_duration_minutes,updated_at")
       .eq("user_id", userId).order("updated_at", { ascending: false }).limit(5)
   ]);
   throwQueryError(profile.error, "Training profile");
@@ -224,7 +224,6 @@ async function trainingPlanning(supabase: SupabaseClient, userId: string) {
       name: storedUserText(plan.name, 200),
       goal: storedUserText(plan.goal, 300),
       is_active: Boolean(plan.is_active),
-      start_date: plan.start_date ?? null,
       duration_weeks: plan.program_duration_weeks ?? null,
       days_per_week: plan.days_per_week ?? null,
       session_duration_minutes: plan.session_duration_minutes ?? null,
