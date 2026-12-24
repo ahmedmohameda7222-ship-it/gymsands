@@ -294,10 +294,20 @@ export async function handleMcpPost(request: Request) {
     return rpcResult(body.id, { protocolVersion: "2024-11-05", serverInfo: { name: "Plaivra", version: MCP_CATALOG_VERSION }, capabilities: { tools: {} }, instructions: MCP_SERVER_INSTRUCTIONS }, request);
   }
 
+  // These transport messages cannot access a user record or execute a tool.
+  // Acknowledge genuine notifications and answer the stateless heartbeat without
+  // charging user read/write budgets. Unsupported protocol methods likewise
+  // return an error before any account state or authorization lookup.
+  if ((body.method === "notifications/initialized" || body.method === "notifications/cancelled") && body.id === undefined) {
+    return new Response(null, {status:202,headers:corsHeaders(request)});
+  }
+  if (body.method === "ping") return rpcResult(body.id, {}, request);
+  if (body.method !== "tools/list" && body.method !== "tools/call") return rpcError(body.id,-32601,"Unsupported MCP method.",request);
+
   const requestedPublicTool = body.method === "tools/call" ? mcpTools.find((tool) => tool.name === body.params?.name) : undefined;
-  // Only the registered tool classification (never caller-provided annotations)
-  // can select the higher read budget. Unknown methods stay on the write lane.
-  const lane = body.method === "tools/list" || requestedPublicTool?.annotations.readOnlyHint === true ? "read" : "write";
+  // Only a known registered write tool can charge the write budget. Unknown
+  // tools still authenticate and are rejected; they cannot perform mutations.
+  const lane = requestedPublicTool && requestedPublicTool.annotations.readOnlyHint !== true ? "write" : "read";
   const auth = await authenticateMcpRequest(request, lane);
   if (auth instanceof NextResponse) {
     if (body.method === "tools/call" && (auth.status === 401 || auth.status === 403)) {
