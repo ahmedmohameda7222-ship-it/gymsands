@@ -505,3 +505,7 @@ Owner-authorized additive read-only migration `20261224123000_workout_history_fi
 ## Dynamic workout training phases — APPLIED (2026-12-24)
 
 differs; exact repository Git blob dada425d547af87f294a8eb6208f9e5b2247b124 applied once to owner-authorized Plaivra Main Production as generated identity 20261224161200_workout_program_phases. Preflight six existing workout functions matched the released repository logic, schema columns were absent, and the previous physical migration count was 136. Native PostgreSQL 15 fixture 17/17 and PostgreSQL 17 workout-chain/session verification passed locally. Live readback: all 17 new/replaced function bodies exactly match the migration; public RPCs restricted to authenticated/service_role, private functions inaccessible to those roles, phase table RLS enabled. Plans/days/exercises/scheduled/workouts/snapshots counts unchanged (3/5/8/24/2/2); no phase or actual account plan created. Physical history now 137; exact-file count remains 63; compatibility marker 20260724232734 unchanged. Applied prior to app merge. Do not replay.
+
+## Independent MCP read budget — PENDING (2026-12-24)
+
+`20261224174010_mcp_read_rate_limit.sql` adds separate read counter columns to the existing private connection row and a service-role-only, atomic 120-per-minute RPC. The existing write limiter and its 60-per-minute quota are unchanged. Production physical history remains 137; exact-file count 63; pending/unresolved 1. Do not replay older migrations. Production application and verification require authorization.

@@ -270,6 +270,28 @@ describe("atomic MCP rate-limit client", () => {
     expect(supabase.rpc).toHaveBeenCalledWith("consume_mcp_rate_limit",{p_connection_id:sessionB,p_limit:60,p_window_seconds:60});
   });
 
+  it("keeps 120 read requests and 60 writes in independent atomic lanes", async()=>{
+    const counts={read:0,write:0};
+    const reset_at=new Date(Date.now()+60_000).toISOString();
+    const supabase={rpc:vi.fn(async (name:string)=>{
+      const lane=name==="consume_mcp_read_rate_limit"?"read":"write";
+      const request_count=++counts[lane];
+      return {data:[{allowed:request_count<=(lane==="read"?120:60),request_count,reset_at}],error:null};
+    })} as unknown as SupabaseClient;
+    const mixed=await Promise.all([...Array.from({length:61},(_,i)=>[
+      rateLimit(supabase,sessionB,"read"),rateLimit(supabase,sessionB,"write")
+    ]).flat(),...Array.from({length:60},()=>rateLimit(supabase,sessionB,"read"))]);
+    expect(counts).toEqual({read:121,write:61});
+    expect(mixed.filter(Boolean)).toHaveLength(2);
+    expect(supabase.rpc).toHaveBeenCalledWith("consume_mcp_read_rate_limit",{p_connection_id:sessionB});
+    expect(supabase.rpc).toHaveBeenCalledWith("consume_mcp_rate_limit",{p_connection_id:sessionB,p_limit:60,p_window_seconds:60});
+  });
+
+  it.each(["read","write"] as const)("fails closed when the atomic %s counter is unavailable",async(lane)=>{
+    const supabase={rpc:vi.fn(async()=>({data:null,error:{message:"database unavailable"}}))} as unknown as SupabaseClient;
+    expect(await rateLimit(supabase,sessionB,lane)).toMatchObject({status:503});
+  });
+
   it("uses the atomic RPC for concurrent-ish requests", async () => {
     let count = 0;
     const resetAt = new Date(Date.now() + 60_000).toISOString();

@@ -80,7 +80,7 @@ const createMockSupabase = (overrides?: Record<string, unknown>) => {
     }),
     rpc: vi.fn((name: string, params: Record<string, unknown>) => {
       const key = `rpc:${name}:${JSON.stringify(params)}`;
-      if (name === "consume_oauth_rate_limit") {
+      if (["consume_oauth_rate_limit","consume_mcp_rate_limit","consume_mcp_read_rate_limit"].includes(name)) {
         const res = responses[key] ?? responses[name] ?? { data: [{ allowed: true, reset_at: null }], error: null };
         return Promise.resolve(res);
       }
