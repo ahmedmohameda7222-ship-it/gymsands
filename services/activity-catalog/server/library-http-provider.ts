@@ -114,6 +114,8 @@ function parseHeatMapMapping(value: unknown): LibraryHeatMapMapping {
   if (!isRecord(value) || typeof value.contribution !== "number" || !Number.isFinite(value.contribution)) return invalidResponse();
   return {
     muscleId: stringValue(value.muscleId),
+    ...(typeof value.muscleName === "string" && value.muscleName.trim() ? { muscleName: value.muscleName } : {}),
+    ...(typeof value.broadGroup === "string" && value.broadGroup.trim() ? { broadGroup: value.broadGroup } : {}),
     role: parseHeatMapRole(value.role),
     contribution: value.contribution,
     sideScope: stringValue(value.sideScope),

@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { McpContext } from "./auth";
 import { executeMcpTool, mcpTools } from "./public-surface";
 import { validateMcpToolInput, sanitizeMcpToolResult, validateMcpToolOutput } from "./safety";
+import { LibraryProviderError } from "@/services/activity-catalog/server/library-errors";
+import { HttpLibraryActivityProvider } from "@/services/activity-catalog/server/library-http-provider";
 import type { LibraryActivityDetail, LibraryProviderMeta } from "@/lib/activity-catalog/library-types";
 
 const providers = vi.hoisted(() => ({
   legacy: { searchActivities: vi.fn(), getActivity: vi.fn() },
-  v2: { searchActivities: vi.fn(), getActivityByIdentifier: vi.fn() },
+  v2: { searchActivities: vi.fn(), getActivityByIdentifier: vi.fn(), getActivity:vi.fn() },
 }));
 vi.mock("@/lib/integrations/env", () => ({ serverEnv: { plaivraActivityCatalogMode: "library_v2" } }));
 vi.mock("@/services/activity-catalog/server/selector", () => ({ createActivityCatalogProvider: () => providers.legacy }));
@@ -19,7 +21,7 @@ const meta: LibraryProviderMeta = { apiVersion:"v2",locale:"en",source:"library_
 const chest: LibraryActivityDetail = { id, revisionId, revisionNumber:2,revisionLifecycle:"in_review",domain:"strength",slug:"converging_chest_press_machine",name:"Converging Chest Press Machine",shortDescription:null,instructions:[{order:1,text:"Verified instruction"}],difficulty:null,movementPattern:null,activityType:{slug:"strength",name:"Strength"},membership:{kind:"owned",visibility:"default",domainPriority:1,primaryDomain:true},aliases:[],equipment:[{slug:"machine",name:"Machine",requirement:"required"}],coverage:[{muscleName:"Chest",role:"primary"}],executionProfiles:[],bodyEffects:[],heatMap:{policy:"required",mappingProfileId:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",mappingSchemaVersion:"exercise_muscle_mapping_v2",mappingProfileVersion:1,mappingChecksum:"c".repeat(64),taxonomy:{key:"main_muscle_intelligence",version:"advanced_visible_v1"},workloadModel:{key:"resistance_sets",version:"v1"},mapping:[{muscleId:"pectoralis.middle",role:"primary",contribution:1,sideScope:"bilateral"}]},authority:{libraryRelease:release,catalogRelease:catalog,activityId:id,revisionId,revisionNumber:2}};
 function context(){const rpc=vi.fn(async (_name:string,args:{p_plan:{days:unknown[]}})=>({data:{id:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",days:args.p_plan.days},error:null}));const ctx={supabase:{rpc},userId:"22222222-2222-4222-8222-222222222222",connectionId:"33333333-3333-4333-8333-333333333333",scopes:["plaivra.full_access"],profile:{id:"22222222-2222-4222-8222-222222222222",role:"member"}} as unknown as McpContext;return{ctx,rpc};}
 function plan(exercise:Record<string,unknown>){return{name:"Synthetic",start_date:"2026-12-28",activate:true,days:[{day_name:"Upper",day_number:1,weekday:"Monday",exercises:[{sets:2,reps:"10",rest_seconds:75,...exercise}]}]};}
-beforeEach(()=>{vi.clearAllMocks();providers.legacy.searchActivities.mockResolvedValue({data:{activities:[],pagination:{nextOffset:null}},meta:{degraded:false,source:"legacy"}});providers.v2.searchActivities.mockResolvedValue({data:[chest],pagination:{limit:50,returned:1,nextCursor:null},meta});providers.v2.getActivityByIdentifier.mockResolvedValue({data:chest,meta});});
+beforeEach(()=>{vi.clearAllMocks();providers.legacy.searchActivities.mockResolvedValue({data:{activities:[],pagination:{nextOffset:null}},meta:{degraded:false,source:"legacy"}});providers.v2.searchActivities.mockResolvedValue({data:[chest],pagination:{limit:50,returned:1,nextCursor:null},meta});providers.v2.getActivityByIdentifier.mockResolvedValue({data:chest,meta});providers.v2.getActivity.mockResolvedValue({data:chest,meta});});
 describe("MCP uses the active Library V2 release instead of empty legacy workouts",()=>{
   it("keeps older name-only clients valid and allows an explicit supported Library domain", async()=>{
     const tool=mcpTools.find(item=>item.name==="search_exercises")!;
@@ -33,6 +35,72 @@ describe("MCP uses the active Library V2 release instead of empty legacy workout
   it("saves the exact canonical ID and reports usable resistance-set mapping",async()=>{const{ctx,rpc}=context();const result=await executeMcpTool(ctx,"create_custom_workout_plan",plan({exercise_name:chest.name}));expect(result.structuredContent).toMatchObject({ok:true,mapped_exercises_count:1,unmapped_exercises_count:0});expect(rpc).toHaveBeenCalledWith("create_workout_plan_atomic",expect.objectContaining({p_plan:expect.objectContaining({days:[expect.objectContaining({exercises:[expect.objectContaining({source_workout_id:id,exercise_name:chest.name,sets:2,reps:"10",rest_seconds:75})]})]})}));});
   it("never persists ambiguous or mismatched identities",async()=>{const{ctx,rpc}=context();providers.v2.searchActivities.mockResolvedValueOnce({data:[chest,{...chest,id:"55555555-5555-4555-8555-555555555555"}],pagination:{limit:50,returned:2,nextCursor:null},meta});const result=await executeMcpTool(ctx,"create_custom_workout_plan",plan({exercise_name:chest.name}));expect(result.structuredContent).toMatchObject({ok:false,code:"exercise_ambiguous"});expect(rpc).not.toHaveBeenCalled();});
   it("rejects degraded V2 fallback without writing",async()=>{const{ctx,rpc}=context();providers.v2.searchActivities.mockResolvedValueOnce({data:[chest],pagination:{limit:50,returned:1,nextCursor:null},meta:{...meta,degraded:true}});const result=await executeMcpTool(ctx,"create_custom_workout_plan",plan({exercise_name:chest.name}));expect(result.structuredContent).toMatchObject({ok:false,code:"exercise_catalog_unavailable"});expect(rpc).not.toHaveBeenCalled();});
+});
+
+describe("production-shaped exercise search response", () => {
+  const searchTool = mcpTools.find(item => item.name === "search_exercises")!;
+  const detail = {...chest, coverage: [], heatMap: {...chest.heatMap!,
+    mapping: [{muscleId:"pectoralis.middle",role:"primary",contribution:1,sideScope:"bilateral",muscleName:"Middle pectoralis",broadGroup:"chest"}]}};
+  function httpFixture(candidate: Record<string,unknown>, semantic: Record<string,unknown>, queryMatches: (query:string|null)=>boolean = ()=>true) {
+    const fetchImpl = vi.fn(async (url:URL) => {
+      const isSearch = url.pathname.endsWith("/activities");
+      const data = isSearch ? (queryMatches(url.searchParams.get("query")) ? [candidate] : []) : semantic;
+      return new Response(JSON.stringify({data,meta,...(isSearch?{pagination:{limit:20,returned:(data as unknown[]).length,nextCursor:null}}:{})}));
+    });
+    const http = new HttpLibraryActivityProvider({baseUrl:"https://catalog.example",apiKey:"fixture",fetchImpl:fetchImpl as unknown as typeof fetch});
+    providers.v2.searchActivities.mockImplementation(http.searchActivities.bind(http));
+    providers.v2.getActivity.mockImplementation(http.getActivity.bind(http));
+    return fetchImpl;
+  }
+  it("hydrates a real list projection and returns canonical ID, primary muscle and verified heatmap through the sanitizer", async () => {
+    const list = {...chest,coverage:[],heatMap:undefined,authority:undefined};
+    httpFixture(list,detail);
+    const {ctx,rpc}=context();
+    const result = sanitizeMcpToolResult(await executeMcpTool(ctx,"search_exercises",{query:"Chest Press",limit:5}),searchTool.outputSchema);
+    expect(validateMcpToolOutput(searchTool,result)).toMatchObject({success:true});
+    expect(result.structuredContent).toMatchObject({ok:true,exercises:[{exercise_id:id,exercise_name:chest.name,target_muscle:"Middle pectoralis",heatmap_mapped:true}]});
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it("returns an explicit missing equipment description and no resistance heatmap for a timed activity", async () => {
+    const mobility = {...chest,domain:"mobility",name:"Hip Mobilization",equipment:[],coverage:[],heatMap:{policy:"not_applicable"}};
+    httpFixture({...mobility,authority:undefined,heatMap:undefined},mobility);
+    const {ctx}=context();
+    const result=sanitizeMcpToolResult(await executeMcpTool(ctx,"search_exercises",{query:"Hip Mobilization",domain:"mobility",limit:5}),searchTool.outputSchema);
+    expect(validateMcpToolOutput(searchTool,result)).toMatchObject({success:true});
+    expect(result.structuredContent).toMatchObject({ok:true,exercises:[{exercise_id:id,exercise_name:"Hip Mobilization",equipment:"Not specified by Exercise Library",target_muscle:"Not applicable",heatmap_mapped:false}]});
+  });
+  it("finds reordered and punctuation-varied terms without auto-selecting an exercise for a plan",async()=>{
+    const row={...detail,name:"Chest-Supported Row Machine",slug:"chest_supported_row_machine"};
+    httpFixture({...row,authority:undefined,heatMap:undefined},row,q=>q==="supported");
+    const {ctx,rpc}=context();
+    const result=sanitizeMcpToolResult(await executeMcpTool(ctx,"search_exercises",{query:"Machine Chest Supported Row",limit:5}),searchTool.outputSchema);
+    expect(result.structuredContent).toMatchObject({ok:true,exercises:[{exercise_id:id,exercise_name:row.name}]});
+    expect(validateMcpToolOutput(searchTool,result).success).toBe(true);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it("does not manufacture a match for an absent variant in the requested domain", async()=>{
+    const row={...detail,name:"Standing Dumbbell Curl",slug:"standing_dumbbell_curl"};
+    const fetchImpl=httpFixture({...row,authority:undefined,heatMap:undefined},row,q=>q==="biceps");
+    const {ctx,rpc}=context();
+    const result=await executeMcpTool(ctx,"search_exercises",{query:"Seated Dumbbell Biceps Curl",domain:"strength",limit:5});
+    expect(result.structuredContent).toEqual({ok:true,exercises:[],has_more:false});
+    expect(fetchImpl.mock.calls.every(([url])=>url.pathname.startsWith("/v2/library-domains/strength/"))).toBe(true);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it("stops a throttled detail lookup instead of retrying it", async()=>{
+    const {ctx}=context();
+    providers.v2.searchActivities.mockResolvedValueOnce({data:[{...chest,authority:undefined,heatMap:undefined}],pagination:{limit:5,returned:1,nextCursor:null},meta});
+    providers.v2.getActivity.mockRejectedValueOnce(new LibraryProviderError("catalog_rate_limited"));
+    const result=await executeMcpTool(ctx,"search_exercises",{query:chest.name,limit:5});
+    expect(result.structuredContent).toMatchObject({ok:false,code:"exercise_catalog_rate_limited"});
+    expect(providers.v2.getActivity).toHaveBeenCalledOnce();
+  });
+  it("fails closed if the detail identity no longer matches the list's release revision",async()=>{
+    httpFixture({...chest,authority:undefined,heatMap:undefined}, {...detail,revisionId:"55555555-5555-4555-8555-555555555555"});
+    const {ctx,rpc}=context();
+    expect((await executeMcpTool(ctx,"search_exercises",{query:"Chest Press"})).structuredContent).toMatchObject({ok:false,code:"exercise_catalog_unavailable"});
+    expect(rpc).not.toHaveBeenCalled();
+  });
 });
 
 describe("phased MCP creation contract",()=>{

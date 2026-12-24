@@ -80,6 +80,15 @@ function badMcpRequest(message: string, details?: unknown) {
   );
 }
 
+function rateLimitedResponse(resetAt: number, now = Date.now()) {
+  const retryAfterSeconds = Number.isFinite(resetAt) ? Math.max(1, Math.ceil((resetAt - now) / 1000)) : 60;
+  return NextResponse.json({
+    error: `Rate limit exceeded. Try again after ${retryAfterSeconds} seconds.`,
+    code: "rate_limited",
+    retry_after_seconds: retryAfterSeconds
+  }, { status: 429, headers: { "Retry-After": String(retryAfterSeconds), "Cache-Control": "no-store" } });
+}
+
 function inMemoryRateLimit(connectionId: string) {
   const now = Date.now();
   const current = rateLimitBuckets.get(connectionId);
@@ -89,7 +98,7 @@ function inMemoryRateLimit(connectionId: string) {
   }
   current.count += 1;
   if (current.count > MAX_REQUESTS_PER_MINUTE) {
-    return `Rate limit exceeded. Try again after ${Math.ceil((current.resetAt - now) / 1000)} seconds.`;
+    return rateLimitedResponse(current.resetAt, now);
   }
   return null;
 }
@@ -107,7 +116,7 @@ export async function rateLimit(supabase: SupabaseClient, connectionId: string) 
   if (!row) return inMemoryRateLimit(connectionId);
   if (row.allowed !== false) return null;
   const resetAt = row.reset_at ? Date.parse(row.reset_at) : Date.now() + 60_000;
-  return `Rate limit exceeded. Try again after ${Math.max(1, Math.ceil((resetAt - Date.now()) / 1000))} seconds.`;
+  return rateLimitedResponse(resetAt);
 }
 
 export function connectionIsUsable<T extends { is_active?: boolean | null; revoked_at?: string | null }>(
@@ -229,7 +238,7 @@ export async function authenticateMcpRequest(request: Request): Promise<McpConte
   }
 
   const limitError = await rateLimit(supabase, connectionId);
-  if (limitError) return NextResponse.json({ error: limitError }, { status: 429 });
+  if (limitError) return limitError;
 
   const { data: profile, error: profileError } = await supabase
     .from("profiles")

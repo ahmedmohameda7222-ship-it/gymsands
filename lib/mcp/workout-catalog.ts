@@ -17,6 +17,8 @@ import { hasVerifiedLibraryAuthority, libraryPlanMapping } from "@/lib/train/mus
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PAGE_SIZE = 50;
 const MAX_PAGES = 4;
+const SEARCH_DETAIL_CONCURRENCY = 4;
+const NON_DISTINCTIVE_EQUIPMENT_WORDS = new Set(["machine","dumbbell","barbell","cable","band","kettlebell"]);
 
 export class WorkoutCatalogResolutionError extends Error {
   constructor(readonly code: string, message: string) { super(message.slice(0, 490)); }
@@ -28,8 +30,11 @@ function aliases(activity: TrainingActivity) {
 function exactName(activity: TrainingActivity, name: string) { return aliases(activity).includes(clean(name)); }
 function publicExercise(activity: TrainingActivity, meta: CatalogResult<unknown>["meta"]) {
   const workout = activityToWorkout(activity, meta);
-  return { exercise_id: workout.id, exercise_name: workout.name.slice(0, 200), equipment: workout.equipment.slice(0, 200), target_muscle: workout.target_muscle.slice(0, 200), heatmap_mapped: Boolean(resolveReviewedAdvancedMappingIdentity({ id: workout.id })) };
+  return { exercise_id: workout.id, exercise_name: workout.name.slice(0, 200), equipment: searchEquipment(workout.equipment), target_muscle: searchMuscles(workout.target_muscle), heatmap_mapped: Boolean(resolveReviewedAdvancedMappingIdentity({ id: workout.id })) };
 }
+// The public response requires nonblank strings. Do not invent equipment or anatomy.
+function searchEquipment(value: string) { return value.trim().slice(0,200) || "Not specified by Exercise Library"; }
+function searchMuscles(value: string, heatMapNotApplicable = false) { return value.trim().slice(0,200) || (heatMapNotApplicable ? "Not applicable" : "Not specified by Exercise Library"); }
 function checked<T>(result: CatalogResult<T>) {
   if (result.meta.degraded) throw new WorkoutCatalogResolutionError("exercise_catalog_unavailable", "Exercise Library is degraded. No workout plan was saved; retry when the authoritative catalog is available.");
   return result;
@@ -104,12 +109,20 @@ function domainsForBlock(block?: string): readonly string[] {
   if (block === "cardio") return ["cardio_conditioning","running","cycling","swimming"];
   return ["strength"];
 }
-function libraryExact(activity: LibraryActivity, name: string) {
-  const texts = [activity.name, activity.slug, ...activity.aliases.flatMap(alias =>
+function libraryNames(activity: LibraryActivity) {
+  return [activity.name, activity.slug, ...activity.aliases.flatMap(alias =>
     [alias.aliasText, alias.alias_text, alias.text, alias.name].filter((value): value is string => typeof value === "string"))];
-  return texts.map(clean).includes(clean(name));
+}
+function libraryExact(activity: LibraryActivity, name: string) { return libraryNames(activity).map(clean).includes(clean(name)); }
+function matchesSearchWords(activity: LibraryActivity, words: readonly string[]) {
+  // Search suggestions only. This never changes the stricter plan identity check.
+  return libraryNames(activity).some(name => {
+    const tokens = new Set(clean(name).split(" "));
+    return words.every(word => tokens.has(word));
+  });
 }
 function checkedV2<T>(result: LibraryResult<T>): LibraryResult<T> {
+  if (result.meta.fallbackReason === "catalog_rate_limited") throw new WorkoutCatalogResolutionError("exercise_catalog_rate_limited", "Exercise Library is busy. Wait before retrying; do not retry in parallel.");
   if (result.meta.degraded || result.meta.source !== "library_v2" || result.meta.apiVersion !== "v2")
     throw new WorkoutCatalogResolutionError("exercise_catalog_unavailable", "Authoritative Library V2 is unavailable. No workout plan was saved.");
   return result;
@@ -122,15 +135,62 @@ function createV2WorkoutCatalogResolver(ctx: Pick<McpContext, "supabase">, mode:
   const provider: LibraryActivityProvider = createLibraryActivityProvider(ctx.supabase, mode);
   const cache = new Map<string, Promise<ResolvedWorkout>>();
   const search = async (query: string, locale: string, limit: number, domain = "strength") => {
-    if (!query.trim() || !LIBRARY_DOMAINS.some(value => value === domain)) throw new WorkoutCatalogResolutionError("invalid_exercise_query", "Provide a non-empty query and supported Library domain.");
-    const result = await provider.searchActivities({domain, query:query.trim(), locale:toCatalogLocaleFromIntlLocale(locale), limit});
-    checkedV2(result);
-    const exercises = result.data.filter(x=>uuid.test(x.id)).slice(0,limit).map(activity=>{
-      const workout = libraryActivityToWorkout(activity,result.meta);
-      return {exercise_id:workout.id,exercise_name:workout.name.slice(0,200),equipment:workout.equipment.slice(0,200),
-        target_muscle:workout.target_muscle.slice(0,200),heatmap_mapped:Boolean(libraryPlanMapping(activity as LibraryActivityDetail,result.meta))};
-    });
-    return { exercises, has_more:result.pagination.nextCursor !== null };
+    query = query.trim();
+    if (!query || query.length > 100 || !LIBRARY_DOMAINS.some(value => value === domain)) throw new WorkoutCatalogResolutionError("invalid_exercise_query", "Provide a non-empty query of at most 100 characters and a supported Library domain.");
+    try {
+      const catalogLocale = toCatalogLocaleFromIntlLocale(locale);
+      const result = await provider.searchActivities({domain, query, locale:catalogLocale, limit});
+      checkedV2(result);
+      let candidates = result.data.filter(x=>uuid.test(x.id));
+      let hasMore = result.pagination.nextCursor !== null;
+      const sameRelease = (other: LibraryProviderMeta) => other.libraryRelease?.id === result.meta.libraryRelease?.id && other.libraryRelease?.checksum === result.meta.libraryRelease?.checksum
+        && other.catalogRelease?.id === result.meta.catalogRelease?.id && other.catalogRelease?.checksum === result.meta.catalogRelease?.checksum;
+      // The published catalog matches literal substrings. Normalized word matching
+      // is a bounded discovery fallback for punctuation and word-order differences.
+      const words = [...new Set(clean(query).split(" ").filter(Boolean))];
+      if (!candidates.length && !hasMore && words.length > 1) {
+        const descriptive = words.filter(word=>!NON_DISTINCTIVE_EQUIPMENT_WORDS.has(word));
+        const anchor = [...(descriptive.length ? descriptive : words)].sort((a,b)=>b.length-a.length)[0];
+        let cursor: string | undefined;
+        const matches = new Map<string,LibraryActivity>();
+        for (let page=0;page<MAX_PAGES;page++) {
+          const response = await provider.searchActivities({domain,query:anchor,locale:catalogLocale,limit:PAGE_SIZE,cursor});
+          checkedV2(response);
+          if (response.restarted || !sameRelease(response.meta)) throw new WorkoutCatalogResolutionError("exercise_catalog_unavailable","The Exercise Library release changed during lookup. Retry the search.");
+          for (const candidate of response.data) if(uuid.test(candidate.id)&&matchesSearchWords(candidate,words)) matches.set(candidate.id,candidate);
+          const next = response.pagination.nextCursor;
+          hasMore = next !== null;
+          if (!next || matches.size > limit) break;
+          if (next === cursor) throw new WorkoutCatalogResolutionError("exercise_catalog_unavailable","Exercise Library search pagination did not advance. Retry later.");
+          cursor = next;
+        }
+        candidates = [...matches.values()];
+        hasMore ||= candidates.length > limit;
+      }
+      // Search summaries intentionally omit semantic authority and anatomy. Fetch
+      // the published details for selected candidates only, with bounded parallelism.
+      const selected = candidates.slice(0,limit);
+      const exercises: ReturnType<typeof publicExercise>[] = [];
+      for(let offset=0;offset<selected.length;offset+=SEARCH_DETAIL_CONCURRENCY) {
+        const batch = await Promise.all(selected.slice(offset,offset+SEARCH_DETAIL_CONCURRENCY).map(async activity=>{
+          const candidateDetail = activity as LibraryActivityDetail;
+          const detail = hasVerifiedLibraryAuthority(candidateDetail,result.meta) ? {data:candidateDetail,meta:result.meta}
+            : checkedV2(await provider.getActivity(domain,activity.id,{locale:catalogLocale}));
+          if(!sameRelease(detail.meta)||detail.data.id!==activity.id||detail.data.revisionId!==activity.revisionId||detail.data.revisionNumber!==activity.revisionNumber||detail.data.name!==activity.name||detail.data.domain!==domain)
+            throw new WorkoutCatalogResolutionError("exercise_catalog_unavailable","Exercise Library search result changed during lookup. Retry later.");
+          const workout = verifiedV2Workout(detail.data,detail.meta);
+          return {exercise_id:workout.id,exercise_name:workout.name.slice(0,200),equipment:searchEquipment(workout.equipment),
+            target_muscle:searchMuscles(workout.target_muscle,detail.data.heatMap?.policy==="not_applicable"),heatmap_mapped:Boolean(workout.planHeatmapMapped)};
+        }));
+        exercises.push(...batch);
+      }
+      return {exercises,has_more:hasMore};
+    } catch (cause) {
+      if(cause instanceof WorkoutCatalogResolutionError)throw cause;
+      if(asLibraryProviderError(cause).code==="catalog_rate_limited")
+        throw new WorkoutCatalogResolutionError("exercise_catalog_rate_limited","Exercise Library is busy. Wait before retrying; do not retry in parallel.");
+      throw new WorkoutCatalogResolutionError("exercise_catalog_unavailable","Exercise Library lookup failed. Retry later.");
+    }
   };
   const resolve: WorkoutCatalogResolver["resolve"] = (name, exerciseId, equipment, locale, block) => {
     const key = JSON.stringify([clean(name),exerciseId??null,clean(equipment??""),locale,exerciseId?null:block??"strength"]);

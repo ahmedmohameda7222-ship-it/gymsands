@@ -170,6 +170,9 @@ export type LibraryHeatMapRole = "primary" | "secondary" | "stabilizer";
 /** Exact Catalog V2 anatomy identity. Display names never authorize geometry. */
 export type LibraryHeatMapMapping = {
   muscleId: string;
+  /** Published display metadata; never used as anatomical identity. */
+  muscleName?: string;
+  broadGroup?: string;
   role: LibraryHeatMapRole;
   contribution: number;
   sideScope: string;
