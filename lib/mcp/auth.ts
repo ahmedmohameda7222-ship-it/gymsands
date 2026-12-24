@@ -24,13 +24,8 @@ export type McpContext = {
   profile: McpProfile;
 };
 
-type RateLimitBucket = {
-  count: number;
-  resetAt: number;
-};
-
-const rateLimitBuckets = new Map<string, RateLimitBucket>();
-const MAX_REQUESTS_PER_MINUTE = 60;
+export type McpRateLimitLane = "read" | "write";
+const MAX_WRITE_REQUESTS_PER_MINUTE = 60;
 
 function getBearerToken(request: Request) {
   const authorization = request.headers.get("authorization") ?? "";
@@ -89,32 +84,22 @@ function rateLimitedResponse(resetAt: number, now = Date.now()) {
   }, { status: 429, headers: { "Retry-After": String(retryAfterSeconds), "Cache-Control": "no-store" } });
 }
 
-function inMemoryRateLimit(connectionId: string) {
-  const now = Date.now();
-  const current = rateLimitBuckets.get(connectionId);
-  if (!current || current.resetAt <= now) {
-    rateLimitBuckets.set(connectionId, { count: 1, resetAt: now + 60_000 });
-    return null;
-  }
-  current.count += 1;
-  if (current.count > MAX_REQUESTS_PER_MINUTE) {
-    return rateLimitedResponse(current.resetAt, now);
-  }
-  return null;
-}
-
-export async function rateLimit(supabase: SupabaseClient, connectionId: string) {
-  const { data, error } = await supabase.rpc("consume_mcp_rate_limit", {
-    p_connection_id: connectionId,
-    p_limit: MAX_REQUESTS_PER_MINUTE,
-    p_window_seconds: 60
-  });
-
-  if (error) return inMemoryRateLimit(connectionId);
+export async function rateLimit(supabase: SupabaseClient, connectionId: string, lane: McpRateLimitLane = "write") {
+  const { data, error } = lane === "read"
+    ? await supabase.rpc("consume_mcp_read_rate_limit", { p_connection_id: connectionId })
+    : await supabase.rpc("consume_mcp_rate_limit", {
+      p_connection_id: connectionId,
+      p_limit: MAX_WRITE_REQUESTS_PER_MINUTE,
+      p_window_seconds: 60
+    });
 
   const row = (Array.isArray(data) ? data[0] : data) as { allowed?: boolean; reset_at?: string | null } | null;
-  if (!row) return inMemoryRateLimit(connectionId);
-  if (row.allowed !== false) return null;
+  // A process-local fallback could exceed the connection budget across multiple
+  // function instances. Do not execute a read or write without an atomic decision.
+  if (error || typeof row?.allowed !== "boolean") {
+    return NextResponse.json({ error: "Plaivra request limit is temporarily unavailable. Retry later.", code: "rate_limit_unavailable" }, { status: 503, headers: { "Retry-After": "30", "Cache-Control":"no-store" } });
+  }
+  if (row.allowed) return null;
   const resetAt = row.reset_at ? Date.parse(row.reset_at) : Date.now() + 60_000;
   return rateLimitedResponse(resetAt);
 }
@@ -151,7 +136,7 @@ async function auditMcpAuthenticationDenied(
   });
 }
 
-export async function authenticateMcpRequest(request: Request): Promise<McpContext | NextResponse> {
+export async function authenticateMcpRequest(request: Request, lane: McpRateLimitLane = "write"): Promise<McpContext | NextResponse> {
   const url = new URL(request.url);
   const token = getBearerToken(request);
   if (!token) return unauthorizedMcpResponse(request);
@@ -237,7 +222,7 @@ export async function authenticateMcpRequest(request: Request): Promise<McpConte
     return unauthorizedMcpResponse(request, eligibility.message, 403);
   }
 
-  const limitError = await rateLimit(supabase, connectionId);
+  const limitError = await rateLimit(supabase, connectionId, lane);
   if (limitError) return limitError;
 
   const { data: profile, error: profileError } = await supabase

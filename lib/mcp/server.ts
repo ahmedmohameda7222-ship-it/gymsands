@@ -277,7 +277,7 @@ export function handleMcpOptions(request: Request) {
 }
 
 export async function handleMcpGet(request: Request) {
-  const auth = await authenticateMcpRequest(request);
+  const auth = await authenticateMcpRequest(request, "read");
   if (auth instanceof NextResponse) return auth;
   return NextResponse.json({ name: "Plaivra MCP", version: MCP_CATALOG_VERSION, transport: "http-json-rpc", instructions: MCP_SERVER_INSTRUCTIONS, ...toolListPayload(auth) }, { headers: corsHeaders(request) });
 }
@@ -295,7 +295,10 @@ export async function handleMcpPost(request: Request) {
   }
 
   const requestedPublicTool = body.method === "tools/call" ? mcpTools.find((tool) => tool.name === body.params?.name) : undefined;
-  const auth = await authenticateMcpRequest(request);
+  // Only the registered tool classification (never caller-provided annotations)
+  // can select the higher read budget. Unknown methods stay on the write lane.
+  const lane = body.method === "tools/list" || requestedPublicTool?.annotations.readOnlyHint === true ? "read" : "write";
+  const auth = await authenticateMcpRequest(request, lane);
   if (auth instanceof NextResponse) {
     if (body.method === "tools/call" && (auth.status === 401 || auth.status === 403)) {
       const error = auth.status === 403 ? "insufficient_scope" : "invalid_token";
