@@ -5,14 +5,14 @@
   "auditedRepositoryCommit": "dfa14c3bc2c1524ff185b1ee4e170f4537a80230",
   "productionMigrationCount": 63,
   "schemaVerifiedUntrackedCount": 0,
-  "pendingCount": 2,
-  "unresolvedCount": 2,
+  "pendingCount": 0,
+  "unresolvedCount": 0,
   "historyRepair": {
-    "state": "pending",
+    "state": "reconciled",
     "schemaAppliedUntrackedCount": 0,
-    "pendingCount": 2,
-    "unresolvedCount": 2,
-    "note": "Main Production history reconciled through 20261013070122_food_catalog_plan9_cross_batch_source_fact_idempotency with 133 physical migration records, 63 exact-file applied repository entries and three Plan 9 applied-version aliases. All Production Food, batch, run, Owner, grant, generation, SearchDocument counts still zero; current-generation NULL; compatibility marker 20260724232734 unchanged. New Plan 9 80→363 isolated real DB integration GREEN. Do not replay already applied migrations. Individual Production Food/Owner authorization gates remain closed. On 2026-12-24 the two MCP migrations were applied once to Plaivra Main Production (owner-authorized), actual generated identities 20261224110902_mcp_rotating_refresh_tokens and 20261224110914_mcp_workout_catalog_snapshot_linkage. Current physical count 135; exact-file count remains 63. Readback matched all four changed function bodies byte-for-byte, OAuth rows remained 25, workout muscle snapshots 18, verified exercise provider links 9, runtime compatibility marker 20260724232734 unchanged. The earlier capture/evidence remains historical. Application deployment not performed. Do not replay. Subsequently 20261224113932_workout_history_first_page_bundle was applied once and verified against exact source, privileges, synthetic owner empty read and foreign actor rejection; physical count 136, exact-file count still 63; no application deployment or compatibility marker promotion. The owner-authorized workout program phases migration was applied once as 20261224161200_workout_program_phases, with 17 exact routine body readbacks and legacy counts preserved; physical history 137, marker unchanged. Do not replay. The owner-authorized independent MCP read limit was applied once as 20261224174635_mcp_read_rate_limit; physical history 138, exact-file count 63, previous write function unchanged. Do not replay. The two owner-only custom exercise and workload model migrations are pending explicit Production application and readback."
+    "pendingCount": 0,
+    "unresolvedCount": 0,
+    "note": "Main Production history reconciled through 20261013070122_food_catalog_plan9_cross_batch_source_fact_idempotency with 133 physical migration records, 63 exact-file applied repository entries and three Plan 9 applied-version aliases. All Production Food, batch, run, Owner, grant, generation, SearchDocument counts still zero; current-generation NULL; compatibility marker 20260724232734 unchanged. New Plan 9 80→363 isolated real DB integration GREEN. Do not replay already applied migrations. Individual Production Food/Owner authorization gates remain closed. On 2026-12-24 the two MCP migrations were applied once to Plaivra Main Production (owner-authorized), actual generated identities 20261224110902_mcp_rotating_refresh_tokens and 20261224110914_mcp_workout_catalog_snapshot_linkage. Current physical count 135; exact-file count remains 63. Readback matched all four changed function bodies byte-for-byte, OAuth rows remained 25, workout muscle snapshots 18, verified exercise provider links 9, runtime compatibility marker 20260724232734 unchanged. The earlier capture/evidence remains historical. Application deployment not performed. Do not replay. Subsequently 20261224113932_workout_history_first_page_bundle was applied once and verified against exact source, privileges, synthetic owner empty read and foreign actor rejection; physical count 136, exact-file count still 63; no application deployment or compatibility marker promotion. The owner-authorized workout program phases migration was applied once as 20261224161200_workout_program_phases, with 17 exact routine body readbacks and legacy counts preserved; physical history 137, marker unchanged. Do not replay. The owner-authorized independent MCP read limit was applied once as 20261224174635_mcp_read_rate_limit; physical history 138, exact-file count 63, previous write function unchanged. Do not replay. Both owner-authorized custom exercise migrations applied once as 20261224175846_mcp_user_custom_exercise and 20261224175853_custom_exercise_workload_model; physical history 140, exact-file count 63, all six final routine bodies and privileges verified, RLS preserved, zero custom rows before and after. Do not replay."
   },
   "entries": [
     {
@@ -923,14 +923,18 @@
     },
     {
       "localFile": "20261224190000_mcp_user_custom_exercise.sql",
-      "state": "pending",
-      "note": "Atomic owner personal exercise, versioned mapping and existing V2 freeze helper correction; requires explicit application."
+      "state": "applied_version_alias",
+      "note": "differs; exact reviewed blob 608cc53be79a3acaa04e0d379495a0727dd17e12 applied once to owner-authorized Main Production as 20261224175846_mcp_user_custom_exercise. PostgreSQL fixture passed; live readback matched all six final routine bodies, creation RPCs service-role only, private routines inaccessible to anon/authenticated/service_role, table RLS preserved, immutable workload constraint and trigger present, existing custom count remained zero. No personal exercise or plan created. Do not replay.",
+      "productionVersion": "20261224175846",
+      "productionName": "mcp_user_custom_exercise"
     },
     {
       "localFile": "20261224190100_custom_exercise_workload_model.sql",
-      "state": "pending",
-      "note": "Immutable workload identity, timed anatomical preview and resistance-only exposure resolution. Requires explicit application after custom exercise migration."
+      "state": "applied_version_alias",
+      "note": "differs; exact reviewed blob 82f6b70a86567edec367fb45fc9648c418a85a09 applied once to owner-authorized Main Production as 20261224175853_custom_exercise_workload_model. PostgreSQL fixture passed; live readback matched all six final routine bodies, creation RPCs service-role only, private routines inaccessible to anon/authenticated/service_role, table RLS preserved, immutable workload constraint and trigger present, existing custom count remained zero. No personal exercise or plan created. Do not replay.",
+      "productionVersion": "20261224175853",
+      "productionName": "custom_exercise_workload_model"
     }
   ],
-  "productionRecordCount": 138
+  "productionRecordCount": 140
 }

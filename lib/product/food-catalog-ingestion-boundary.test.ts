@@ -156,7 +156,7 @@ describe("Food Catalog Batch 0 ingestion boundary", () => {
         productionName: "food_catalog_governance_gtin_lock_exactness",
       }),
     ]);
-    expect(currentPendingEntries.map(entry=>entry.localFile)).toEqual(["20261224190000_mcp_user_custom_exercise.sql", "20261224190100_custom_exercise_workload_model.sql"]);
+    expect(currentPendingEntries).toEqual([]);
     expect(current.entries.find((entry) => entry.localFile === "20261008060000_food_catalog_plan7_retirement_prerequisite.sql"))
       .toEqual(expect.objectContaining({
         state: "applied_version_alias",
@@ -169,13 +169,13 @@ describe("Food Catalog Batch 0 ingestion boundary", () => {
         productionVersion: "20261008224322",
         productionName: "food_catalog_plan7_retirement_contract",
       }));
-    expect(current.pendingCount).toBe(2);
-    expect(current.unresolvedCount).toBe(2);
+    expect(current.pendingCount).toBe(0);
+    expect(current.unresolvedCount).toBe(0);
     expect(current.historyRepair).toEqual(
       expect.objectContaining({
-        state: "pending",
-        pendingCount: 2,
-        unresolvedCount: 2,
+        state: "reconciled",
+        pendingCount: 0,
+        unresolvedCount: 0,
       })
     );
   });

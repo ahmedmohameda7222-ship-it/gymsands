@@ -114,12 +114,14 @@ describe("Plan 7 Tasks 13-14 owner reconciliation and expand authority", () => {
         productionVersion: "20261008224322",
         productionName: "food_catalog_plan7_retirement_contract",
       }));
-    expect(ledger.entries.filter((entry: {state:string}) => entry.state === "pending").map((entry: {localFile:string})=>entry.localFile)).toEqual(["20261224190000_mcp_user_custom_exercise.sql", "20261224190100_custom_exercise_workload_model.sql"]);
+    expect(ledger.entries.filter((entry: {state:string}) => entry.state === "pending").map((entry: {localFile:string})=>entry.localFile)).toEqual([]);
     expect(ledger.entries.find((entry: {localFile:string}) => entry.localFile === "20261224150700_workout_program_phases.sql")).toEqual(expect.objectContaining({localFile:"20261224150700_workout_program_phases.sql",state:"applied_version_alias",productionVersion:"20261224161200",productionName:"workout_program_phases"}));
     expect(ledger.entries.find((entry: {localFile:string}) => entry.localFile === "20261224174010_mcp_read_rate_limit.sql")).toEqual(expect.objectContaining({localFile:"20261224174010_mcp_read_rate_limit.sql",state:"applied_version_alias",productionVersion:"20261224174635",productionName:"mcp_read_rate_limit"}));
-    expect(ledger.pendingCount).toBe(2);
-    expect(ledger.unresolvedCount).toBe(2);
-    expect(ledger.entries.filter((entry: { state: string }) => entry.state === "pending")).toHaveLength(2);
+    expect(ledger.entries.find((entry: {localFile:string}) => entry.localFile === "20261224190000_mcp_user_custom_exercise.sql")).toEqual(expect.objectContaining({localFile:"20261224190000_mcp_user_custom_exercise.sql",state:"applied_version_alias",productionVersion:"20261224175846",productionName:"mcp_user_custom_exercise"}));
+    expect(ledger.entries.find((entry: {localFile:string}) => entry.localFile === "20261224190100_custom_exercise_workload_model.sql")).toEqual(expect.objectContaining({localFile:"20261224190100_custom_exercise_workload_model.sql",state:"applied_version_alias",productionVersion:"20261224175853",productionName:"custom_exercise_workload_model"}));
+    expect(ledger.pendingCount).toBe(0);
+    expect(ledger.unresolvedCount).toBe(0);
+    expect(ledger.entries.filter((entry: { state: string }) => entry.state === "pending")).toHaveLength(0);
   });
 
   it("ships a read-only owner reconciliation report with the required aggregate surface", () => {

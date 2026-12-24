@@ -510,6 +510,10 @@ differs; exact repository Git blob dada425d547af87f294a8eb6208f9e5b2247b124 appl
 
 differs; exact repository Git blob 5e57f7e91bec4d6b583246e53367b51ee81ffa01 applied once to owner-authorized Plaivra Main Production as generated identity 20261224174635_mcp_read_rate_limit. Physical migration history 137 to 138; exact-file count remains 63. Live readback: read RPC body MD5 50c11f1bc774d42681a05584b2441023 exactly matches reviewed SQL; old write RPC body MD5 167d1cbeeaafa84118b98c19c16b79e6 unchanged; 26 rate rows preserved, all three read columns present, RLS true, security invoker, anon/authenticated EXECUTE false and service_role true. Local actual PostgreSQL-engine probe verified both boundaries, mixed independent lanes, independent reset, per-connection isolation and cascade deletion. Compatibility marker unchanged. Do not replay.
 
-## Personal exercise and workout workload model — PENDING (2026-12-24)
+## Personal exercise and workout workload model — APPLIED (2026-12-24)
 
-`20261224190000_mcp_user_custom_exercise.sql` and `20261224190100_custom_exercise_workload_model.sql` add owner-scoped confirmed custom anatomy and immutable workload type (resistance or timed), preserving the existing global Library and completed snapshots. Physical migration history remains 138; exact-file count 63; pending/unresolved 2. Production application and readback require authorization. Do not replay older migrations.
+Both exact reviewed migrations were applied once to owner-authorized Plaivra Main Production:
+- `20261224190000_mcp_user_custom_exercise.sql` (blob `608cc53be79a3acaa04e0d379495a0727dd17e12`) → `20261224175846_mcp_user_custom_exercise`.
+- `20261224190100_custom_exercise_workload_model.sql` (blob `82f6b70a86567edec367fb45fc9648c418a85a09`) → `20261224175853_custom_exercise_workload_model`.
+
+Live post-apply readback: 140 physical records, all six final routine bodies match source hashes; creation RPCs service-role only, private routines inaccessible to anon/authenticated/service_role, publication access unchanged. Existing custom table RLS preserved, non-null workload model defaults to resistance sets with two allowed values and immutable trigger. Custom rows remained zero. Exact-file count 63, pending/unresolved zero, history reconciled; schema compatibility marker not changed by either migration. No personal exercise or plan created. Do not replay.

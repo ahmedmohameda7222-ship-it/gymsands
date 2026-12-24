@@ -230,15 +230,17 @@ describe("Food Catalog Plan 4 ingestion V2 authority migration", () => {
 
   it("records verified Plan 4/5 aliases while Task 17 retirement is pending", () => {
     expect(ledger.productionMigrationCount).toBe(63);
-    expect(ledger.productionRecordCount).toBe(138);
-    expect(ledger.entries.filter((entry: {state:string}) => entry.state === "pending").map((entry: {localFile:string})=>entry.localFile)).toEqual(["20261224190000_mcp_user_custom_exercise.sql", "20261224190100_custom_exercise_workload_model.sql"]);
+    expect(ledger.productionRecordCount).toBe(140);
+    expect(ledger.entries.filter((entry: {state:string}) => entry.state === "pending").map((entry: {localFile:string})=>entry.localFile)).toEqual([]);
     expect(ledger.entries.find(entry => entry.localFile === "20261224150700_workout_program_phases.sql")).toEqual(expect.objectContaining({localFile:"20261224150700_workout_program_phases.sql",state:"applied_version_alias",productionVersion:"20261224161200",productionName:"workout_program_phases"}));
     expect(ledger.entries.find((entry: {localFile:string}) => entry.localFile === "20261224174010_mcp_read_rate_limit.sql")).toEqual(expect.objectContaining({localFile:"20261224174010_mcp_read_rate_limit.sql",state:"applied_version_alias",productionVersion:"20261224174635",productionName:"mcp_read_rate_limit"}));
-    expect(ledger.pendingCount).toBe(2);
-    expect(ledger.unresolvedCount).toBe(2);
-    expect(ledger.historyRepair.state).toBe("pending");
-    expect(ledger.historyRepair.pendingCount).toBe(2);
-    expect(ledger.historyRepair.unresolvedCount).toBe(2);
+    expect(ledger.entries.find((entry: {localFile:string}) => entry.localFile === "20261224190000_mcp_user_custom_exercise.sql")).toEqual(expect.objectContaining({localFile:"20261224190000_mcp_user_custom_exercise.sql",state:"applied_version_alias",productionVersion:"20261224175846",productionName:"mcp_user_custom_exercise"}));
+    expect(ledger.entries.find((entry: {localFile:string}) => entry.localFile === "20261224190100_custom_exercise_workload_model.sql")).toEqual(expect.objectContaining({localFile:"20261224190100_custom_exercise_workload_model.sql",state:"applied_version_alias",productionVersion:"20261224175853",productionName:"custom_exercise_workload_model"}));
+    expect(ledger.pendingCount).toBe(0);
+    expect(ledger.unresolvedCount).toBe(0);
+    expect(ledger.historyRepair.state).toBe("reconciled");
+    expect(ledger.historyRepair.pendingCount).toBe(0);
+    expect(ledger.historyRepair.unresolvedCount).toBe(0);
     expect(ledger.historyRepair.schemaAppliedUntrackedCount).toBe(0);
     expect(releaseCompatibility.databaseMigrationMarkerVersion).toBe("20260724232734");
 
@@ -249,7 +251,7 @@ describe("Food Catalog Plan 4 ingestion V2 authority migration", () => {
       productionName: "food_catalog_governance_control_plane",
     }));
     const pendingEntries = ledger.entries.filter((entry) => entry.state === "pending");
-    expect(pendingEntries.map(entry=>entry.localFile)).toEqual(["20261224190000_mcp_user_custom_exercise.sql", "20261224190100_custom_exercise_workload_model.sql"]);
+    expect(pendingEntries).toEqual([]);
     expect(ledger.entries.find((entry) => entry.localFile === "20261008202500_food_catalog_plan7_retirement_contract.sql"))
       .toEqual(expect.objectContaining({
         state: "applied_version_alias",

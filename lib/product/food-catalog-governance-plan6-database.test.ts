@@ -110,7 +110,7 @@ describe("Food Catalog Plan 6 database authority", () => {
       productionName: "food_catalog_governance_gtin_lock_exactness",
     }));
     const pendingEntries = ledger.entries.filter((item) => item.state === "pending");
-    expect(pendingEntries.map(entry=>entry.localFile)).toEqual(["20261224190000_mcp_user_custom_exercise.sql", "20261224190100_custom_exercise_workload_model.sql"]);
+    expect(pendingEntries).toEqual([]);
     expect(ledger.entries.find((item) => item.localFile === "20261008202500_food_catalog_plan7_retirement_contract.sql"))
       .toEqual(expect.objectContaining({
         state: "applied_version_alias",
@@ -123,14 +123,16 @@ describe("Food Catalog Plan 6 database authority", () => {
         productionVersion: "20261008123814",
         productionName: "food_catalog_plan7_retirement_prerequisite",
       }));
-    expect(ledger.entries.filter(entry => entry.state === "pending").map(entry=>entry.localFile)).toEqual(["20261224190000_mcp_user_custom_exercise.sql", "20261224190100_custom_exercise_workload_model.sql"]);
+    expect(ledger.entries.filter(entry => entry.state === "pending").map(entry=>entry.localFile)).toEqual([]);
     expect(ledger.entries.find(entry => entry.localFile === "20261224150700_workout_program_phases.sql")).toEqual(expect.objectContaining({localFile:"20261224150700_workout_program_phases.sql",state:"applied_version_alias",productionVersion:"20261224161200",productionName:"workout_program_phases"}));
     expect(ledger.entries.find(entry => entry.localFile === "20261224174010_mcp_read_rate_limit.sql")).toEqual(expect.objectContaining({localFile:"20261224174010_mcp_read_rate_limit.sql",state:"applied_version_alias",productionVersion:"20261224174635",productionName:"mcp_read_rate_limit"}));
-    expect(ledger.pendingCount).toBe(2);
-    expect(ledger.unresolvedCount).toBe(2);
-    expect(ledger.historyRepair.state).toBe("pending");
-    expect(ledger.historyRepair.pendingCount).toBe(2);
-    expect(ledger.historyRepair.unresolvedCount).toBe(2);
+    expect(ledger.entries.find(entry => entry.localFile === "20261224190000_mcp_user_custom_exercise.sql")).toEqual(expect.objectContaining({localFile:"20261224190000_mcp_user_custom_exercise.sql",state:"applied_version_alias",productionVersion:"20261224175846",productionName:"mcp_user_custom_exercise"}));
+    expect(ledger.entries.find(entry => entry.localFile === "20261224190100_custom_exercise_workload_model.sql")).toEqual(expect.objectContaining({localFile:"20261224190100_custom_exercise_workload_model.sql",state:"applied_version_alias",productionVersion:"20261224175853",productionName:"custom_exercise_workload_model"}));
+    expect(ledger.pendingCount).toBe(0);
+    expect(ledger.unresolvedCount).toBe(0);
+    expect(ledger.historyRepair.state).toBe("reconciled");
+    expect(ledger.historyRepair.pendingCount).toBe(0);
+    expect(ledger.historyRepair.unresolvedCount).toBe(0);
   });
 
   it("removes the Plan 2 temporary food-curation direct-access exception", () => {
