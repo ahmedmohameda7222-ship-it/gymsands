@@ -136,3 +136,8 @@ The local candidate's exact file list follows. This report and the three verific
 - `supabase/migration-ledger.json`
 - `supabase/migrations/20261224150700_workout_program_phases.sql`
 - `types/database-legacy.ts`
+
+## Production migration reconciliation (2026-12-24)
+
+The preceding report describes the original draft handoff. The owner subsequently authorized migration application and a squash merge. differs; exact repository Git blob dada425d547af87f294a8eb6208f9e5b2247b124 applied once to owner-authorized Plaivra Main Production as generated identity 20261224161200_workout_program_phases. Preflight six existing workout functions matched the released repository logic, schema columns were absent, and the previous physical migration count was 136. Native PostgreSQL 15 fixture 17/17 and PostgreSQL 17 workout-chain/session verification passed locally. Live readback: all 17 new/replaced function bodies exactly match the migration; public RPCs restricted to authenticated/service_role, private functions inaccessible to those roles, phase table RLS enabled. Plans/days/exercises/scheduled/workouts/snapshots counts unchanged (3/5/8/24/2/2); no phase or actual account plan created. Physical history now 137; exact-file count remains 63; compatibility marker 20260724232734 unchanged. Applied prior to app merge. Do not replay.
+The full unrelated Supabase cron replay and pre-existing baseline unit failures remain documented; migration application itself was verified live.
