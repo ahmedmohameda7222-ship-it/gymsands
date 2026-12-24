@@ -41,7 +41,7 @@ test("release consumers preserve the declared marker after Plan 9 schema apply",
   const plan6Correction = ledger.entries.find((entry) => entry.localFile === PLAN6_EXACTNESS_CORRECTION);
 
   assert.equal(releaseTarget.expectedMigration, "20260724232734");
-  assert.equal(releaseTarget.latestAppliedMigrationVersion, "20261013070122");
+  assert.equal(releaseTarget.latestAppliedMigrationVersion, "20261224110914");
   assert.equal(releaseTarget.schemaCompatibilityVersion, "2");
   assert.equal(releaseTarget.reconciliationState, "reconciled");
   assert.deepEqual(pendingEntries.map((entry) => entry.localFile), []);
@@ -53,6 +53,11 @@ test("release consumers preserve the declared marker after Plan 9 schema apply",
   assert.equal(plan6Correction.state, "applied_version_alias");
   assert.equal(plan6Correction.productionVersion, "20260910071241");
   assert.equal(plan6Correction.productionName, "food_catalog_governance_gtin_lock_exactness");
+  assert.equal(ledger.productionRecordCount, 135);
+  assert.deepEqual(ledger.entries.filter((entry) => ["20261224100000_mcp_rotating_refresh_tokens.sql", "20261224110000_mcp_workout_catalog_snapshot_linkage.sql"].includes(entry.localFile)).map(({ localFile, state, productionVersion, productionName }) => ({ localFile, state, productionVersion, productionName })), [
+    { localFile: "20261224100000_mcp_rotating_refresh_tokens.sql", state: "applied_version_alias", productionVersion: "20261224110902", productionName: "mcp_rotating_refresh_tokens" },
+    { localFile: "20261224110000_mcp_workout_catalog_snapshot_linkage.sql", state: "applied_version_alias", productionVersion: "20261224110914", productionName: "mcp_workout_catalog_snapshot_linkage" },
+  ]);
   assert.equal(ledger.pendingCount, 0);
   assert.equal(releaseTarget.pendingCount, 0);
   assert.equal(releaseTarget.schemaAppliedUntrackedCount, 0);
