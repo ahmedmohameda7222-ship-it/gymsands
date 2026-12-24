@@ -51,7 +51,7 @@ function domainFromRequest(request: Request) {
 export async function withLibraryRoute(
   request: Request,
   namespace: string,
-  handler: (provider: LibraryActivityProvider) => Promise<{
+  handler: (provider: LibraryActivityProvider, context: Awaited<ReturnType<typeof requireEligibleUser>> extends infer T ? Exclude<T,NextResponse> : never) => Promise<{
     body: unknown;
     meta?: LibraryProviderMeta;
     count?: number;
@@ -73,7 +73,7 @@ export async function withLibraryRoute(
     if (!serverEnv.plaivraActivityCatalogMode) throw new LibraryProviderError("catalog_not_configured");
     mode = parseCatalogProviderMode(serverEnv.plaivraActivityCatalogMode);
     const provider = createLibraryActivityProvider(context.supabase, mode);
-    const result = await handler(provider);
+    const result = await handler(provider,context);
     const fallbackUsed = result.meta?.fallbackUsed ?? Boolean(result.meta?.degraded);
     const primarySource = result.meta?.primarySource ?? primarySourceForMode(mode);
     logOperationalEvent({

@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createWorkoutCatalogResolver } from "@/lib/mcp/workout-catalog";
+import {loadOwnedCustomExercise} from "@/lib/mcp/custom-exercise";
+import { createWorkoutCatalogResolver, WorkoutCatalogResolutionError } from "@/lib/mcp/workout-catalog";
 import { defaultExerciseInstructions } from "@/data/workouts";
 import { normalizeProgramPhases, explicitProgramDate, ProgramPhaseValidationError, PROGRAM_BLOCKS, type NormalizedProgramPhase, type ProgramBlock } from "@/lib/workouts/program-phases";
 import { resolveReviewedAdvancedMappingIdentity } from "@/lib/train/muscle-intelligence/advanced-mapping-registry";
@@ -12,7 +13,7 @@ function blockKind(block:ProgramBlock){return block==="exercises"?"strength":blo
 function str(value:unknown){return typeof value==="string"&&value.trim()?value.trim():null;}
 function obj(value:unknown):Entry {return value&&typeof value==="object"&&!Array.isArray(value)?value as Entry:{};}
 function list(value:unknown):Entry[]{return Array.isArray(value)?value.map(obj):[];}
-export async function resolveProgramPhaseExercises(actor:Actor,phases:readonly NormalizedProgramPhase[],locale="en"){
+export async function resolveProgramPhaseExercises(actor:Actor,phases:readonly NormalizedProgramPhase[],locale="en",resolveOwnedExisting=false){
   const resolver=createWorkoutCatalogResolver(actor);
   let mappedExercisesCount=0,savedExercisesCount=0;
   const resolved:ResolvedPhase[]=[];
@@ -24,7 +25,11 @@ export async function resolveProgramPhaseExercises(actor:Actor,phases:readonly N
       for(let offset=0;offset<items.length;offset+=6){
         const batch=await Promise.all(items.slice(offset,offset+6).map(async({block,item})=>{
           const kind=blockKind(block);
-          const workout=await resolver.resolve(item.exercise_name,str(item.exercise_id)??undefined,str(item.equipment)??undefined,locale,kind);
+          const custom=item.exercise_source==="custom"||(resolveOwnedExisting&&item.exercise_source===undefined&&item.exercise_id)?await loadOwnedCustomExercise(actor,str(item.exercise_id)??"",item.exercise_name):null;
+          if(custom?.workloadModel==="resistance_sets"&&(kind!=="strength"||item.duration_seconds!=null))throw new WorkoutCatalogResolutionError("exercise_identity_mismatch","This personal exercise requires a resistance strength block.");
+          if(custom?.workloadModel==="duration_exposure"&&item.duration_seconds==null)throw new WorkoutCatalogResolutionError("exercise_identity_mismatch","This timed personal exercise requires explicit duration_seconds.");
+          const workout=item.exercise_source==="custom"?custom:custom??await resolver.resolve(item.exercise_name,str(item.exercise_id)??undefined,str(item.equipment)??undefined,locale,kind);
+          if(!workout)throw new WorkoutCatalogResolutionError("exercise_identity_mismatch","Owned custom exercise ID and exact name are required.");
           if(workout.planHeatmapMapped??Boolean(resolveReviewedAdvancedMappingIdentity({id:workout.id})))mappedExercisesCount++;
           savedExercisesCount++;
           return {source_workout_id:workout.id,exercise_name:workout.name,category:workout.category||kind,block_type:kind,
@@ -84,7 +89,7 @@ export async function editPhasedWorkoutProgram(actor:Actor,input:Entry){
   if(!planId||!phaseId||!version)throw new ProgramPhaseValidationError("Plan, phase and current version required.");
   const phase=obj(input.phase);
   const normalized=normalizeProgramPhases({start_date:input.start_date,phases:[{...phase,phase_number:1,requires_recovery_approval:false}]});
-  const resolved=await resolveProgramPhaseExercises(actor,normalized.phases,str(input.locale)??"en");
+  const resolved=await resolveProgramPhaseExercises(actor,normalized.phases,str(input.locale)??"en",true);
   const {data,error}=await actor.supabase.rpc("save_workout_program_phase_atomic",{p_user_id:actor.userId,p_plan_id:planId,p_phase_id:phaseId,p_expected_updated_at:version,p_phase:resolved.phases[0]});
   if(error||!data)throw Error(error?.message??"Could not edit training phase.");
   return obj(data);

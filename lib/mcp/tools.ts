@@ -1,3 +1,4 @@
+import {ADVANCED_MUSCLE_TARGET_IDS} from "@/lib/train/muscle-intelligence/advanced-atlas";
 import { emptyInputSchema } from "@/lib/mcp/schemas";
 import {
   dailyExecutionContextOutputSchema,
@@ -24,7 +25,7 @@ export type McpToolDefinition = {
 
 type McpToolSource = Omit<McpToolDefinition, "annotations" | "outputSchema"> & { outputSchema?: Record<string, unknown> };
 
-export const MCP_CATALOG_VERSION = "2026-12-3";
+export const MCP_CATALOG_VERSION = "2026-12-4";
 
 const isoDate = { type: "string", description: "ISO date YYYY-MM-DD, or today where supported." };
 const uuid = { type: "string", format: "uuid" };
@@ -57,7 +58,8 @@ const mealPlanFoodInput = {
 };
 
 const planExerciseInput = {
-  exercise_id: { ...uuid, description: "Verified Exercise Library UUID returned by search_exercises. Never invent an ID." },
+  exercise_source:{type:"string",enum:["library","custom"],description:"Use custom only for an owner-created exercise ID returned by create_custom_exercise."},
+  exercise_id: { ...uuid, description: "Verified Library UUID from search_exercises or owned UUID from create_custom_exercise with exercise_source=custom. Never invent an ID." },
   exercise_name: { type: "string" },
   target_muscle: { type: "string" },
   equipment: { type: "string" },
@@ -158,7 +160,9 @@ const toolDefinitions: McpToolSource[] = [
   { name: "get_water_summary", title: "Get water summary", description: "Return water target, logged amount, and remaining amount.", inputSchema: objectSchema({ date: isoDate }), risk: "read" },
 
   { name: "search_exercises", title: "Search Exercise Library", description: "Read authoritative exercise identities, equipment, muscles and reviewed plan heatmap coverage. Search before saving a plan; choose the exact exercise variant and reuse its exercise_id.", inputSchema: objectSchema({ query: { type: "string", maxLength: 200 }, domain: { type: "string", enum: ["strength","mobility","cardio_conditioning","general_home","calisthenics","cycling","running","swimming","pilates","yoga"], description: "Library domain; defaults to strength." }, locale: { type: "string", enum: ["en","de","ar"] }, limit: { type: "number", minimum: 1, maximum: 20 } }, ["query"]), risk: "read" },
-  { name: "create_custom_workout_plan", title: "Create workout plan", description: "Persist a confirmed workout plan using verified Exercise Library IDs. Search exercises before saving and include each exact exercise_id and canonical name. Use either days for a repeating weekly plan or phases for different weekly structures. Phase weekdays must be unique within each phase; later recovery-gated phases are not scheduled until explicitly approved. Never invent IDs.", inputSchema: { ...objectSchema({ name: { type: "string" }, goal: { type: "string" }, description: { type: "string" }, duration_weeks: { type: "number" }, days_per_week: { type: "number" }, session_duration_minutes: { type: "number" }, activate: { type: "boolean" }, start_date: { type: "string", description: "Explicit user-local calendar date YYYY-MM-DD; never today." }, locale: { type: "string", enum: ["en","de","ar"] }, days: arrayOf(dayInput, ["day_name", "day_number"]), phases: arrayOf(phaseInput,["phase_number","name","duration_weeks","days"]) }, ["name", "start_date"]), anyOf:[{type:"object",required:["days"]},{type:"object",required:["phases"]}] }, risk: "medium" },
+  {name:"search_custom_exercises",title:"Search personal exercises",description:"Search only your saved personal exercises and check their estimated heatmap mapping. Use before creating an exercise absent from the global Library. Reuse an exact personal ID with exercise_source=custom.",inputSchema:objectSchema({query:{type:"string",maxLength:200},limit:{type:"number",minimum:1,maximum:20}},["query"]),risk:"read"},
+  {name:"create_custom_exercise",title:"Create personal exercise",description:"When the Library has no exact variant, create an owner-only exercise and estimated anatomy after explicit review and confirmation. Never claim global curation. Reuse the returned exercise_id and exercise_source=custom. Choose resistance_sets for strength sets or duration_exposure for timed phases. Timed anatomy can be previewed, but never contributes to resistance heatmap load.",inputSchema:objectSchema({name:{type:"string",maxLength:200},equipment:{type:"string",maxLength:200},instructions:{type:"string",maxLength:2000},workload_model:{type:"string",enum:["resistance_sets","duration_exposure"],description:"Defaults to resistance_sets. Choose duration_exposure for timed mobility, cardio, warm-up, cooldown or stretching."},confirm,muscle_mapping:arrayOf({muscle_target:{type:"string",enum:ADVANCED_MUSCLE_TARGET_IDS},role:{type:"string",enum:["primary","secondary","stabilizer"]},contribution:{type:"number",enum:[0,0.25,0.5,0.75,1]},side_scope:{type:"string",enum:["bilateral","left","right"]}},["muscle_target","role","contribution","side_scope"])},["name","equipment","instructions","confirm","muscle_mapping"]),risk:"medium"},
+  { name: "create_custom_workout_plan", title: "Create workout plan", description: "Persist a confirmed workout plan using verified Library or owner-created custom IDs. Search exercises before saving and include each exact exercise_id and canonical name. If no exact match exists, explicitly confirm and create a personal exercise and use exercise_source=custom. Use either days for a repeating weekly plan or phases for different weekly structures. Phase weekdays must be unique within each phase; later recovery-gated phases are not scheduled until explicitly approved. Never invent IDs.", inputSchema: { ...objectSchema({ name: { type: "string" }, goal: { type: "string" }, description: { type: "string" }, duration_weeks: { type: "number" }, days_per_week: { type: "number" }, session_duration_minutes: { type: "number" }, activate: { type: "boolean" }, start_date: { type: "string", description: "Explicit user-local calendar date YYYY-MM-DD; never today." }, locale: { type: "string", enum: ["en","de","ar"] }, days: arrayOf(dayInput, ["day_name", "day_number"]), phases: arrayOf(phaseInput,["phase_number","name","duration_weeks","days"]) }, ["name", "start_date"]), anyOf:[{type:"object",required:["days"]},{type:"object",required:["phases"]}] }, risk: "medium" },
   { name: "get_workout_plan_by_id", title: "Get workout plan", description: "Return one user-owned plan with days, exercises, phase recovery state and actual scheduled progress. For phased plans use optional phase_id, day_offset and exercise_offset to read remaining template records.", inputSchema: objectSchema({ plan_id: uuid,phase_id:uuid,day_offset:{type:"number",minimum:0,maximum:200},exercise_offset:{type:"number",minimum:0,maximum:200} }, ["plan_id"]), risk: "read" },
   { name: "transition_workout_program_phase", title: "Approve or postpone training phase", description: "After explicit user recovery review and confirmation, approve or postpone an upcoming phase on the chosen local date. Does not change performed history. Read the current plan first for its version and phase ID.", inputSchema: objectSchema({plan_id:uuid,phase_id:uuid,action:{type:"string",enum:["approve","postpone"]},start_date:isoDate,expected_updated_at:{type:"string"},confirm},["plan_id","phase_id","action","start_date","expected_updated_at","confirm"]),risk:"medium" },
   { name: "activate_workout_plan", title: "Activate workout plan", description: "Make one user-owned plan active from an explicit user-local schedule date only if its version timestamp still matches.", inputSchema: objectSchema({ plan_id: uuid, schedule_start_date: isoDate, expected_updated_at: { type: "string" } }, ["plan_id", "schedule_start_date", "expected_updated_at"]), risk: "medium" },
@@ -198,6 +202,8 @@ export const MCP_PUBLIC_TOOL_NAMES = [
   "add_water_log",
   "get_water_summary",
   "search_exercises",
+  "search_custom_exercises",
+  "create_custom_exercise",
   "create_custom_workout_plan",
   "get_workout_plan_by_id",
   "transition_workout_program_phase",
@@ -222,6 +228,7 @@ export const MCP_IDEMPOTENT_WRITE_TOOL_NAMES = new Set([
   "create_week_meal_plan",
   "mark_meal_plan_item_done",
   "add_water_log",
+  "create_custom_exercise",
   "create_custom_workout_plan",
   "transition_workout_program_phase",
   "start_workout",
@@ -254,7 +261,7 @@ const publicRecordSchema = {
     chatgpt_source: outputBoolean, program_duration_weeks: outputNumber, days_per_week: outputNumber,
     program_start_date: outputString, program_phase_id: outputString, phase_day_number: outputNumber, phase_number: outputNumber, start_week: outputNumber, duration_weeks: outputNumber, min_session_duration_minutes: outputNumber, max_session_duration_minutes: outputNumber, target_rir: outputNumber, requires_recovery_approval: outputBoolean, state: outputString, approved_at: outputString, activity_kind: outputString, block_type: outputString, phase_week_index: outputNumber, scheduled_sessions_count:outputNumber,completed_sessions_count:outputNumber,skipped_sessions_count:outputNumber, session_duration_minutes: outputNumber, start_date: outputString, day_number: outputNumber,
     day_name: outputString, focus: outputString, weekday: outputString, plan_id: outputString,
-    plan_day_id: outputString, workout_id: outputString, source_workout_id: outputString, exercise_name: outputString,
+    plan_day_id: outputString, plan_exercise_id:outputString,workout_id: outputString, source_workout_id: outputString, exercise_id:outputString,exercise_source:outputString,workload_model:outputString,anatomy_mapped:outputBoolean,heatmap_mapped:outputBoolean,mapping_set_id:outputString,exercise_name: outputString,
     target_muscle: outputString, equipment: outputString, sets: outputNumber,
     reps: { anyOf: [outputString, outputNumber] }, weight: outputString, weight_kg: outputNumber,
     rest_seconds: outputNumber, tempo: outputString, instructions: outputString, exercise_url: outputString,
@@ -293,6 +300,7 @@ function closedSuccessOutput(required: string[], properties: Record<string, unkn
   };
 }
 
+const estimatedAnatomySchema={type:"array",items:objectSchema({muscle_target:outputString,role:outputString,contribution:outputNumber,side_scope:outputString},["muscle_target","role","contribution","side_scope"])};
 const publicOutputSchemas: Record<string, Record<string, unknown>> = {
   get_plaivra_status: closedSuccessOutput(["connected", "scopes", "profile"], { connected: outputBoolean, scopes: outputStringArray, profile: { type: "object", additionalProperties: false, required: ["id", "role"], properties: { id: outputString, email: outputString, full_name: outputString, role: { type: "string", enum: ["member", "admin"] } } } }),
   search_foods: closedSuccessOutput(["foods"], { foods: recordArraySchema }),
@@ -313,6 +321,8 @@ const publicOutputSchemas: Record<string, Record<string, unknown>> = {
   add_water_log: closedSuccessOutput(["log", "logged_ml"], { log: publicRecordSchema, logged_ml: outputNumber }),
   get_water_summary: closedSuccessOutput(["date", "logged_ml"], { date: outputString, target_ml: outputNumber, logged_ml: outputNumber, remaining_ml: outputNumber, needs_target_setup: outputBoolean }),
   search_exercises: closedSuccessOutput(["exercises","has_more"], { exercises: { type: "array", items: { type: "object", additionalProperties: false, required: ["exercise_id","exercise_name","equipment","target_muscle","heatmap_mapped"], properties: { exercise_id: outputString, exercise_name: outputString, equipment: outputString, target_muscle: outputString, heatmap_mapped: outputBoolean } } }, has_more: outputBoolean }),
+  search_custom_exercises: closedSuccessOutput(["exercises","has_more"],{exercises:{type:"array",items:{type:"object",additionalProperties:false,required:["exercise_id","exercise_name","exercise_source","equipment","target_muscle","heatmap_mapped","anatomy_mapped","workload_model","estimated_muscle_mapping","mapping_authority"],properties:{exercise_id:outputString,exercise_name:outputString,exercise_source:outputString,equipment:outputString,target_muscle:outputString,heatmap_mapped:outputBoolean,anatomy_mapped:outputBoolean,workload_model:outputString,estimated_muscle_mapping:estimatedAnatomySchema,mapping_authority:outputString}}},has_more:outputBoolean}),
+  create_custom_exercise: closedSuccessOutput(["exercise_id","exercise_name","exercise_source","mapping_set_id","heatmap_mapped","anatomy_mapped","workload_model","estimated_muscle_mapping","mapping_authority"],{exercise_id:outputString,exercise_name:outputString,exercise_source:outputString,mapping_set_id:outputString,heatmap_mapped:outputBoolean,anatomy_mapped:outputBoolean,workload_model:outputString,estimated_muscle_mapping:estimatedAnatomySchema,mapping_authority:outputString}),
   create_custom_workout_plan: closedSuccessOutput(["plan_id", "saved_days_count", "saved_exercises_count","mapped_exercises_count","unmapped_exercises_count"], { success: outputBoolean, plan_id: outputString, saved_days_count: outputNumber, saved_exercises_count: outputNumber, mapped_exercises_count: outputNumber, unmapped_exercises_count: outputNumber, phase_count: outputNumber, planned_sessions_count: outputNumber, scheduled_sessions_count: outputNumber, pending_phase_count: outputNumber }),
   get_workout_plan_by_id: closedSuccessOutput(["plan"], { plan: publicRecordSchema, days: recordArraySchema, exercises: recordArraySchema, phases: recordArraySchema,day_total:outputNumber,exercise_total:outputNumber,day_offset:outputNumber,exercise_offset:outputNumber,has_more_days:outputBoolean,has_more_exercises:outputBoolean,scheduled_occurrences:recordArraySchema }),
   transition_workout_program_phase: closedSuccessOutput(["plan_id","phase_id","action","scheduled_sessions_count","updated_at"],{plan_id:outputString,phase_id:outputString,action:outputString,scheduled_sessions_count:outputNumber,updated_at:outputString}),

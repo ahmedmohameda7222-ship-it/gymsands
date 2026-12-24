@@ -54,8 +54,8 @@ function assertClosedObjects(schema: Schema, path: string) {
 }
 
 describe("public MCP output contracts", () => {
-  it("has an executable recursively closed output contract for all 36 public tools", () => {
-    expect(mcpTools).toHaveLength(36);
+  it("has an executable recursively closed output contract for all 38 public tools", () => {
+    expect(mcpTools).toHaveLength(38);
     for (const tool of mcpTools) {
       expect(tool.outputSchema, tool.name).toBeTruthy();
       assertClosedObjects(tool.outputSchema as Schema, tool.name);

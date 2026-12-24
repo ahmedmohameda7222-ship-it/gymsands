@@ -86,6 +86,7 @@ export function PlanMuscleLoadPanel({
     return ()=>controller.abort();
   },[selectedIds,shouldLoad]);
   const libraryMappings = resolvedMappings?.key===selectedIds ? resolvedMappings.mappings : undefined;
+  const hasCustomMapping = Object.values(libraryMappings ?? {}).some(mapping => mapping?.targetType === "custom_exercise");
   const mappingLoading = shouldLoad && !libraryMappings;
   const resolvedLanguage = language ?? "en";
   const text = getMuscleIntelligenceCopy(resolvedLanguage);
@@ -161,6 +162,7 @@ export function PlanMuscleLoadPanel({
           <span className="text-muted-foreground">{coverageText}</span>
         </div>
 
+        {hasCustomMapping ? <p className="text-sm text-muted-foreground" data-custom-mapping-disclosure>{resolvedLanguage === "ar" ? "يشمل تقديرات عضلية لتمارين شخصية، وليست مراجعة مكتبة التمارين الرسمية." : resolvedLanguage === "de" ? "Enthält geschätzte Muskelzuordnungen persönlicher Übungen, nicht offiziell kuratierte Bibliotheksdaten." : "Includes estimated muscle mappings for personal exercises, not curated Library mappings."}</p> : null}
         <div className="flex justify-center gap-2 sm:hidden" aria-label={`${text.front} / ${text.back}`}>
           <Button type="button" size="sm" variant={mobileView === "front" ? "default" : "outline"} aria-pressed={mobileView === "front"} onClick={() => setMobileView("front")}>{text.front}</Button>
           <Button type="button" size="sm" variant={mobileView === "back" ? "default" : "outline"} aria-pressed={mobileView === "back"} onClick={() => setMobileView("back")}>{text.back}</Button>

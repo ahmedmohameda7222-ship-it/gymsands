@@ -142,8 +142,8 @@ export function getLibraryDomainActivityAlternatives(domain: string, identifier:
   return catalogRequest<LibraryEnvelope<LibraryAlternative[]>>(`/api/activity-catalog/library-domains/${encodeURIComponent(domain)}/activities/${encodeURIComponent(identifier)}/alternatives${queryString(options)}`, context);
 }
 /** Resolve prospective plan anatomy in bounded batches; never return stale authority as current. */
-export function getLibraryPlanMappings(ids: readonly string[], context?: CatalogClientRequestContext) {
+export function getLibraryPlanMappings(ids: readonly string[], context?: CatalogClientRequestContext, anatomy=false) {
   return catalogRequest<{ mappings: import("@/lib/train/muscle-intelligence/plan-advanced-analysis").LibraryPlanMappings }>(
-    `/api/activity-catalog/library-plan-mappings${queryString({ ids: [...ids] })}`, context
+    `/api/activity-catalog/library-plan-mappings${queryString({ ids: [...ids],anatomy:anatomy?"1":undefined })}`, context
   );
 }

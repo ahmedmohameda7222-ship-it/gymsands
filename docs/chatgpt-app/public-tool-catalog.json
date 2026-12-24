@@ -1,6 +1,6 @@
 {
-  "catalogVersion": "2026-12-3",
-  "publicToolCount": 36,
+  "catalogVersion": "2026-12-4",
+  "publicToolCount": 38,
   "publicTools": [
     "get_plaivra_status",
     "get_training_planning_context",
@@ -26,6 +26,8 @@
     "add_water_log",
     "get_water_summary",
     "search_exercises",
+    "search_custom_exercises",
+    "create_custom_exercise",
     "create_custom_workout_plan",
     "get_workout_plan_by_id",
     "transition_workout_program_phase",
