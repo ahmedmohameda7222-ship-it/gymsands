@@ -58,7 +58,7 @@ describe("nullable Meal Plan snapshot migration boundary", () => {
       productionVersion: "20260910071241",
       productionName: "food_catalog_governance_gtin_lock_exactness",
     }));
-    expect(pendingEntries.map(entry=>entry.localFile)).toEqual(["20261224174010_mcp_read_rate_limit.sql"]);
+    expect(pendingEntries).toEqual([]);
     expect(ledger.entries.find((entry) => entry.localFile === "20261008060000_food_catalog_plan7_retirement_prerequisite.sql"))
       .toEqual(expect.objectContaining({
         state: "applied_version_alias",
@@ -91,13 +91,14 @@ describe("nullable Meal Plan snapshot migration boundary", () => {
       productionVersion: "20260907215257",
       productionName: "food_catalog_search_serving_semantics_correction",
     }));
-    expect(ledger.entries.filter(entry => entry.state === "pending").map(entry=>entry.localFile)).toEqual(["20261224174010_mcp_read_rate_limit.sql"]);
+    expect(ledger.entries.filter(entry => entry.state === "pending").map(entry=>entry.localFile)).toEqual([]);
     expect(ledger.entries.find(entry => entry.localFile === "20261224150700_workout_program_phases.sql")).toEqual(expect.objectContaining({localFile:"20261224150700_workout_program_phases.sql",state:"applied_version_alias",productionVersion:"20261224161200",productionName:"workout_program_phases"}));
-    expect(ledger.pendingCount).toBe(1);
-    expect(ledger.unresolvedCount).toBe(1);
-    expect(ledger.historyRepair.state).toBe("pending");
-    expect(ledger.historyRepair.pendingCount).toBe(1);
-    expect(ledger.historyRepair.unresolvedCount).toBe(1);
+    expect(ledger.entries.find((entry: {localFile:string}) => entry.localFile === "20261224174010_mcp_read_rate_limit.sql")).toEqual(expect.objectContaining({localFile:"20261224174010_mcp_read_rate_limit.sql",state:"applied_version_alias",productionVersion:"20261224174635",productionName:"mcp_read_rate_limit"}));
+    expect(ledger.pendingCount).toBe(0);
+    expect(ledger.unresolvedCount).toBe(0);
+    expect(ledger.historyRepair.state).toBe("reconciled");
+    expect(ledger.historyRepair.pendingCount).toBe(0);
+    expect(ledger.historyRepair.unresolvedCount).toBe(0);
   });
 
   it("keeps direct/manual Meal Plan authoring strict numeric", () => {
