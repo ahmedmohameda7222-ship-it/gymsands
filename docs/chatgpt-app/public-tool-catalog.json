@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "2026-12-4",
+  "catalogVersion": "2026-12-5",
   "publicToolCount": 38,
   "publicTools": [
     "get_plaivra_status",

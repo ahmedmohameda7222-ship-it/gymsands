@@ -1,3 +1,4 @@
+import { MUSCLE_ROLES, MUSCLE_CONTRIBUTIONS, MUSCLE_SIDE_SCOPES, isValidRoleContribution, MUSCLE_ROLE_CONTRIBUTION_GUIDANCE } from "@/lib/train/muscle-intelligence/contracts";
 import {ADVANCED_MUSCLE_TARGET_IDS} from "@/lib/train/muscle-intelligence/advanced-atlas";
 import { emptyInputSchema } from "@/lib/mcp/schemas";
 import {
@@ -25,7 +26,7 @@ export type McpToolDefinition = {
 
 type McpToolSource = Omit<McpToolDefinition, "annotations" | "outputSchema"> & { outputSchema?: Record<string, unknown> };
 
-export const MCP_CATALOG_VERSION = "2026-12-4";
+export const MCP_CATALOG_VERSION = "2026-12-5";
 
 const isoDate = { type: "string", description: "ISO date YYYY-MM-DD, or today where supported." };
 const uuid = { type: "string", format: "uuid" };
@@ -39,6 +40,25 @@ function objectSchema(properties: Record<string, unknown>, required: string[] = 
 function arrayOf(properties: Record<string, unknown>, required: string[] = []) {
   return { type: "array", items: objectSchema(properties, required) };
 }
+
+// Each alternative constrains both fields. The common object stays closed,
+// so an advertised valid pair cannot bypass the canonical Atlas or side enum.
+const personalMuscleMappingEntry = {
+  ...objectSchema({
+    muscle_target: { type: "string", enum: ADVANCED_MUSCLE_TARGET_IDS, description: "Exact advanced Atlas ID; use each ID once per exercise." },
+    role: { type: "string", enum: MUSCLE_ROLES, description: MUSCLE_ROLE_CONTRIBUTION_GUIDANCE },
+    contribution: { type: "number", enum: MUSCLE_CONTRIBUTIONS, description: MUSCLE_ROLE_CONTRIBUTION_GUIDANCE },
+    side_scope: { type: "string", enum: MUSCLE_SIDE_SCOPES, description: "Use bilateral for both sides, or left/right for a unilateral target. Do not duplicate the target ID." }
+  }, ["muscle_target", "role", "contribution", "side_scope"]),
+  description: MUSCLE_ROLE_CONTRIBUTION_GUIDANCE,
+  anyOf: MUSCLE_ROLES.flatMap(role =>
+    MUSCLE_CONTRIBUTIONS.filter(value => isValidRoleContribution(role,value)).map(contribution => ({
+      type: "object",
+      required: ["role", "contribution"],
+      properties: { role: { type: "string", const: role }, contribution: { type: "number", const: contribution } }
+    }))
+  )
+};
 
 const foodInput = {
   food_name: { type: "string" },
@@ -161,7 +181,7 @@ const toolDefinitions: McpToolSource[] = [
 
   { name: "search_exercises", title: "Search Exercise Library", description: "Read authoritative exercise identities, equipment, muscles and reviewed plan heatmap coverage. Search before saving a plan; choose the exact exercise variant and reuse its exercise_id.", inputSchema: objectSchema({ query: { type: "string", maxLength: 200 }, domain: { type: "string", enum: ["strength","mobility","cardio_conditioning","general_home","calisthenics","cycling","running","swimming","pilates","yoga"], description: "Library domain; defaults to strength." }, locale: { type: "string", enum: ["en","de","ar"] }, limit: { type: "number", minimum: 1, maximum: 20 } }, ["query"]), risk: "read" },
   {name:"search_custom_exercises",title:"Search personal exercises",description:"Search only your saved personal exercises and check their estimated heatmap mapping. Use before creating an exercise absent from the global Library. Reuse an exact personal ID with exercise_source=custom.",inputSchema:objectSchema({query:{type:"string",maxLength:200},limit:{type:"number",minimum:1,maximum:20}},["query"]),risk:"read"},
-  {name:"create_custom_exercise",title:"Create personal exercise",description:"When the Library has no exact variant, create an owner-only exercise and estimated anatomy after explicit review and confirmation. Never claim global curation. Reuse the returned exercise_id and exercise_source=custom. Choose resistance_sets for strength sets or duration_exposure for timed phases. Timed anatomy can be previewed, but never contributes to resistance heatmap load.",inputSchema:objectSchema({name:{type:"string",maxLength:200},equipment:{type:"string",maxLength:200},instructions:{type:"string",maxLength:2000},workload_model:{type:"string",enum:["resistance_sets","duration_exposure"],description:"Defaults to resistance_sets. Choose duration_exposure for timed mobility, cardio, warm-up, cooldown or stretching."},confirm,muscle_mapping:arrayOf({muscle_target:{type:"string",enum:ADVANCED_MUSCLE_TARGET_IDS},role:{type:"string",enum:["primary","secondary","stabilizer"]},contribution:{type:"number",enum:[0,0.25,0.5,0.75,1]},side_scope:{type:"string",enum:["bilateral","left","right"]}},["muscle_target","role","contribution","side_scope"])},["name","equipment","instructions","confirm","muscle_mapping"]),risk:"medium"},
+  {name:"create_custom_exercise",title:"Create personal exercise",description:"When the Library has no exact variant, create an owner-only exercise and estimated anatomy after explicit review and confirmation. Never claim global curation. Reuse the returned exercise_id and exercise_source=custom. Choose resistance_sets for strength sets or duration_exposure for timed phases. Timed anatomy can be previewed, but never contributes to resistance heatmap load. Keep valid stabilizer entries. " + MUSCLE_ROLE_CONTRIBUTION_GUIDANCE + " Include at least one primary and unique Atlas IDs.",inputSchema:objectSchema({name:{type:"string",maxLength:200},equipment:{type:"string",maxLength:200},instructions:{type:"string",maxLength:2000},workload_model:{type:"string",enum:["resistance_sets","duration_exposure"],description:"Defaults to resistance_sets. Choose duration_exposure for timed mobility, cardio, warm-up, cooldown or stretching."},confirm,muscle_mapping:{type:"array",minItems:1,maxItems:56,description:"At least one primary; each Atlas ID must be unique. "+MUSCLE_ROLE_CONTRIBUTION_GUIDANCE,items:personalMuscleMappingEntry}},["name","equipment","instructions","confirm","muscle_mapping"]),risk:"medium"},
   { name: "create_custom_workout_plan", title: "Create workout plan", description: "Persist a confirmed workout plan using verified Library or owner-created custom IDs. Search exercises before saving and include each exact exercise_id and canonical name. If no exact match exists, explicitly confirm and create a personal exercise and use exercise_source=custom. Use either days for a repeating weekly plan or phases for different weekly structures. Phase weekdays must be unique within each phase; later recovery-gated phases are not scheduled until explicitly approved. Never invent IDs.", inputSchema: { ...objectSchema({ name: { type: "string" }, goal: { type: "string" }, description: { type: "string" }, duration_weeks: { type: "number" }, days_per_week: { type: "number" }, session_duration_minutes: { type: "number" }, activate: { type: "boolean" }, start_date: { type: "string", description: "Explicit user-local calendar date YYYY-MM-DD; never today." }, locale: { type: "string", enum: ["en","de","ar"] }, days: arrayOf(dayInput, ["day_name", "day_number"]), phases: arrayOf(phaseInput,["phase_number","name","duration_weeks","days"]) }, ["name", "start_date"]), anyOf:[{type:"object",required:["days"]},{type:"object",required:["phases"]}] }, risk: "medium" },
   { name: "get_workout_plan_by_id", title: "Get workout plan", description: "Return one user-owned plan with days, exercises, phase recovery state and actual scheduled progress. For phased plans use optional phase_id, day_offset and exercise_offset to read remaining template records.", inputSchema: objectSchema({ plan_id: uuid,phase_id:uuid,day_offset:{type:"number",minimum:0,maximum:200},exercise_offset:{type:"number",minimum:0,maximum:200} }, ["plan_id"]), risk: "read" },
   { name: "transition_workout_program_phase", title: "Approve or postpone training phase", description: "After explicit user recovery review and confirmation, approve or postpone an upcoming phase on the chosen local date. Does not change performed history. Read the current plan first for its version and phase ID.", inputSchema: objectSchema({plan_id:uuid,phase_id:uuid,action:{type:"string",enum:["approve","postpone"]},start_date:isoDate,expected_updated_at:{type:"string"},confirm},["plan_id","phase_id","action","start_date","expected_updated_at","confirm"]),risk:"medium" },
