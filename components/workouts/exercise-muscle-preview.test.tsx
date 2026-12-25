@@ -20,3 +20,10 @@ describe("personal anatomy preview",()=>{
  } finally {await act(async()=>root.unmount());host.remove();}
  });
 });
+
+it("recovers an unavailable personal anatomy preview using Retry",async()=>{
+ const id="11111111-1111-4111-a111-111111111111";
+ api.getLibraryPlanMappings.mockReset();api.getLibraryPlanMappings.mockRejectedValueOnce(new Error("temporary failure")).mockResolvedValueOnce({mappings:{[id]:{targetId:id,targetType:"custom_exercise",mappingSetId:"mapping",mappingVersion:1,schemaVersion:"exercise_muscle_mapping_v2",checksum:"a".repeat(64),entries:[{muscleId:"deltoid.lateral",role:"primary",contribution:1,sideScope:"bilateral",sortOrder:1}]}}});
+ const host=document.createElement("div");document.body.appendChild(host);const root=createRoot(host);
+ try{await act(async()=>root.render(<ExerciseMusclePreview exercise={{id,is_global:false,name:"Fixture"}} language="en"/>));expect(host.querySelector('[data-state="unavailable"]')).toBeTruthy();const retry=Array.from(host.querySelectorAll('button')).find(b=>b.textContent==='Retry muscle analysis');expect(retry).toBeTruthy();await act(async()=>retry!.click());expect(host.querySelector('[data-state="ready"]')).toBeTruthy();}finally{await act(async()=>root.unmount());host.remove();}
+});

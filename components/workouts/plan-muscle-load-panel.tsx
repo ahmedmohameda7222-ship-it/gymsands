@@ -60,6 +60,7 @@ export function PlanMuscleLoadPanel({
   const [scope, setScope] = useState<"current_day" | "entire_plan">(defaultScope);
   const [mobileView, setMobileView] = useState<"front" | "back">("front");
   const [detailOpen, setDetailOpen] = useState(false);
+  const [reloadRevision,setReloadRevision] = useState(0);
   const selectedIds = useMemo(() => {
     const selection = scope === "current_day" ? days.slice(activeDayIndex,activeDayIndex+1) : days;
     // Unlinked curated legacy IDs stay local. Provider-linked identities use current published mappings.
@@ -86,10 +87,11 @@ export function PlanMuscleLoadPanel({
       if(!controller.signal.aborted) setResolvedMappings({key:selectedIds,mappings});
     })();
     return ()=>controller.abort();
-  },[selectedIds,shouldLoad]);
+  },[selectedIds,shouldLoad,reloadRevision]);
   const libraryMappings = resolvedMappings?.key===selectedIds ? resolvedMappings.mappings : undefined;
   const hasCustomMapping = Object.values(libraryMappings ?? {}).some(mapping => mapping?.targetType === "custom_exercise");
   const mappingLoading = shouldLoad && !libraryMappings;
+  const retryMappings = () => { setResolvedMappings(null);setReloadRevision(value=>value+1); };
   const resolvedLanguage = language ?? "en";
   const text = getMuscleIntelligenceCopy(resolvedLanguage);
   const labels = useMemo(() => getMuscleHeatMapLabels(resolvedLanguage), [resolvedLanguage]);
@@ -164,6 +166,7 @@ export function PlanMuscleLoadPanel({
           <span className="text-muted-foreground">{coverageText}</span>
         </div>
 
+        {shouldLoad && !mappingLoading && (state === "partial" || state === "unavailable" || state === "error") ? <Button type="button" size="sm" variant="outline" className="min-h-10" onClick={retryMappings}>{text.retry}</Button> : null}
         {hasCustomMapping ? <p className="text-sm text-muted-foreground" data-custom-mapping-disclosure>{resolvedLanguage === "ar" ? "يشمل تقديرات عضلية لتمارين شخصية، وليست مراجعة مكتبة التمارين الرسمية." : resolvedLanguage === "de" ? "Enthält geschätzte Muskelzuordnungen persönlicher Übungen, nicht offiziell kuratierte Bibliotheksdaten." : "Includes estimated muscle mappings for personal exercises, not curated Library mappings."}</p> : null}
         <div className="flex justify-center gap-2 sm:hidden" aria-label={`${text.front} / ${text.back}`}>
           <Button type="button" size="sm" variant={mobileView === "front" ? "default" : "outline"} aria-pressed={mobileView === "front"} onClick={() => setMobileView("front")}>{text.front}</Button>

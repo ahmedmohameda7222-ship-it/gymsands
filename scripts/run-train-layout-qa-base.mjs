@@ -40,7 +40,9 @@ const viewports = [
   { name: "393x852", width: 393, height: 852 },
 ];
 await mkdir(outputDir, { recursive: true });
-const browser = await chromium.launch({ headless: true });
+const vendor = process.env.CHROMIUM_MODULE ? (await import(process.env.CHROMIUM_MODULE)).default : null;
+const browser = await chromium.launch({ headless: true, ...(vendor ? { executablePath: await vendor.executablePath(), args: vendor.args } : {}) });
+const heatmapAuthEvidence = { session: 0, plan: 0, missing: 0 };
 const observations = [];
 
 const catalogActivities = Array.from({ length: 8 }, (_, index) => ({
@@ -490,6 +492,8 @@ async function openScenario({
   await context.route(
     /\/api\/workouts\/sessions\/[^/]+\/muscle-analysis(?:\?.*)?$/,
     async (requestRoute) => {
+      heatmapAuthEvidence.session++;
+      if (!/^Bearer\s+\S+$/i.test(requestRoute.request().headers().authorization??"")) { heatmapAuthEvidence.missing++;return requestRoute.fulfill({status:401,contentType:"application/json",body:JSON.stringify({error:"Sign in required"})}); }
       await requestRoute.fulfill({
         status: 200,
         contentType: "application/json",
@@ -532,6 +536,12 @@ async function openScenario({
   );
   await context.route("**/api/activity-catalog/**", async (requestRoute) => {
     const url = new URL(requestRoute.request().url());
+    if(url.pathname.endsWith("/library-plan-mappings")){
+      heatmapAuthEvidence.plan++;
+      if (!/^Bearer\s+\S+$/i.test(requestRoute.request().headers().authorization??"")) { heatmapAuthEvidence.missing++;return requestRoute.fulfill({status:401,contentType:"application/json",body:JSON.stringify({error:"Sign in required"})}); }
+      const ids=(url.searchParams.get("ids")??"").split(",").filter(Boolean);
+      return requestRoute.fulfill({status:200,contentType:"application/json",body:JSON.stringify({mappings:Object.fromEntries(ids.map(id=>[id,{targetId:id,targetType:"global_exercise",mappingSetId:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",mappingVersion:1,schemaVersion:"exercise_muscle_mapping_v2",checksum:"a".repeat(64),entries:[{muscleId:"pectoralis.middle",role:"primary",contribution:1,sideScope:"bilateral",sortOrder:1}]}]))})});
+    }
     await requestRoute.fulfill({
       status: 200,
       contentType: "application/json",
@@ -1667,6 +1677,23 @@ async function captureNamedEvidence({ filename, ...scenario }) {
   );
   item.requiredArtifact = filename;
   return item;
+}
+
+// Targeted audit of the actual rendered Train heatmap request boundary. The
+// transport fixture refuses an anonymous request rather than hiding 401s.
+if(process.env.QA_HEATMAP_ONLY === "1") {
+  for(const language of ["en","de","ar"]) for(const target of [
+    {route:`/workouts/session/day/${activeDayId}`}, {route:`/workouts/session/${catalogActivityId}`},
+    {route:"/my-workout/muscle-load"}, {route:`/my-workout/plans/${activePlanId}`},
+    {route:"/my-workout/plans/builder",step:2}, {route:`/workouts/${catalogActivityId}`}
+  ]) observations.push(await openScenario({viewport:viewports[2],scenario:"active",language,theme:language==="ar"?"dark":"light",variant:target.route.startsWith("/my-workout/")?"heatmap-remote":"default",...target}));
+  await browser.close();
+  const failures=observations.filter(o=>o.horizontalOverflowPx>1||o.frameworkOverlayDetected||o.pageErrors?.length);
+  const report={observations:observations.length,failures:failures.length,heatmapAuthEvidence,details:failures};
+  await writeFile(path.join(outputDir,"heatmap-auth-browser-results.json"),JSON.stringify(report,null,2));
+  console.log(JSON.stringify(report));
+  if(heatmapAuthEvidence.missing!==0||heatmapAuthEvidence.session===0||heatmapAuthEvidence.plan===0||failures.length)process.exit(1);
+  process.exit(0);
 }
 
 // Prove the persisted-set hydration and autosave contract before the expensive
