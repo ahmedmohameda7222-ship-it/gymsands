@@ -375,3 +375,22 @@ it("records timed phased sets as duration metrics, never fake reps or load",()=>
  fixture[0].sets[0].durationSeconds="0";
  expect(()=>buildCanonicalLogRows(fixture,{validOnly:true})).toThrow();
 });
+
+it("recovers an explicit frozen per-side strength target without inventing performed repetitions",()=>{
+ const item=mockPrescriptionItemsFromPlan([{...exercise,reps:"6 each side"}],"session-compat","user-compat")[0]!;
+ item.rawCompatibilityPrescription.activity_kind="strength";
+ const state=makeFrozenExerciseState(item,[exercise]);
+ expect(state.sets.map(s=>({planned:s.plannedReps,reps:s.reps,duration:s.plannedDurationSeconds}))).toEqual([
+   {planned:"6 each side",reps:"",duration:null},{planned:"6 each side",reps:"",duration:null}
+ ]);
+ state.sets[0]={...state.sets[0],reps:"6",completedAt:"2026-12-25T16:00:00Z",logWriteRequired:true};
+ expect(buildCanonicalLogRows([state])[0]).toMatchObject({plannedReps:"6 each side",reps:6});
+});
+it("hydrates an explicitly timed per-side hold and persists seconds without fictional reps",()=>{
+ const item=mockPrescriptionItemsFromPlan([{...exercise,reps:"20–30 sec each side"}],"session-compat","user-compat")[0]!;
+ item.rawCompatibilityPrescription.activity_kind="strength";
+ const state=makeFrozenExerciseState(item,[exercise]);
+ expect(state.sets[0]).toMatchObject({plannedReps:"20–30 sec each side",plannedDurationSeconds:20,reps:"",durationSeconds:""});
+ state.sets[0]={...state.sets[0],durationSeconds:"25",completedAt:"2026-12-25T16:00:00Z",logWriteRequired:true};
+ expect(buildCanonicalLogRows([state])[0]).toMatchObject({reps:null,weightKg:null,performanceMetrics:[{metricKey:"duration_seconds",value:25,source:"manual"}]});
+});

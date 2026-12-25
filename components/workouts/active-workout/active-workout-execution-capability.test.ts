@@ -78,3 +78,21 @@ it("supports only explicit, duration-only phased timed activity alongside streng
  expect(resolveActiveWorkoutExecutionCapability([...strength,...timed])).toMatchObject({supported:true,contract:"phased_strength_timed_v1"});
  expect(resolveActiveWorkoutExecutionCapability(prescription({metrics:["duration_seconds","distance_meters"],raw:{activity_kind:"cardio"}}))).toMatchObject({supported:false});
 });
+
+it("accepts a frozen phased session with structured timed sets and a valid per-side repetition prescription", () => {
+  const ordinary = prescription({metrics:["repetitions"],raw:{activity_kind:"strength",reps:"10–12",sets:2}});
+  const timed = prescription({metrics:["duration_seconds"],raw:{activity_kind:"warmup",duration_seconds:360,sets:1}});
+  const deadBug = prescription({raw:{activity_kind:"strength",reps:"6 each side",sets:2,rest_seconds:45,target_rir:4}});
+  expect(resolveActiveWorkoutExecutionCapability([...timed,...ordinary,...deadBug])).toMatchObject({supported:true,contract:"phased_strength_timed_v1"});
+});
+it("permits explicitly prescribed isometric holds but rejects unrelated free text or conflicting metrics", () => {
+  const timed = prescription({metrics:["duration_seconds"],raw:{activity_kind:"warmup",duration_seconds:360,sets:1}});
+  const hold = prescription({raw:{activity_kind:"strength",reps:"20–30 sec each side",sets:2,rest_seconds:45,target_rir:4}});
+  expect(resolveActiveWorkoutExecutionCapability([...timed,...hold])).toMatchObject({supported:true,contract:"phased_strength_timed_v1"});
+  for(const raw of [
+    {activity_kind:"strength",reps:"do whatever",sets:2},
+    {activity_kind:"strength",reps:"6 each side",sets:2,distance_meters:100},
+    {activity_kind:"cardio",reps:"6 each side",sets:2},
+    {activity_kind:"strength",reps:"20–10 sec each side",sets:2}
+  ]) expect(resolveActiveWorkoutExecutionCapability([...timed,...prescription({raw})])).toMatchObject({supported:false});
+});

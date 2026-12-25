@@ -35,6 +35,8 @@ import {
   workoutSetEffortInputForContext
 } from "@/services/database/workout-set-details";
 
+import { explicitPhasedStrengthTarget } from "./active-workout-execution-capability";
+
 export type ActiveWorkoutSource =
   | { kind: "plan-day"; day: WorkoutPlanDaySession }
   | { kind: "direct"; workout: Workout };
@@ -268,7 +270,7 @@ export function makeFrozenExerciseState(
       reps: frozenRepetitionsEntryDefault(frozenSet),
       weightKg: "",
       durationSeconds: "",
-      plannedDurationSeconds: frozenSet?.targets.find(t=>t.metricKey==="duration_seconds")?.targetValue??null,
+      plannedDurationSeconds: frozenSet?.targets.find(t=>t.metricKey==="duration_seconds")?.targetValue ?? (explicitPhasedStrengthTarget(item,frozenSet)?.kind==="duration" ? explicitPhasedStrengthTarget(item,frozenSet)!.min : null),
       notes: "",
       rpe: "",
       rir: "",
@@ -871,6 +873,7 @@ export function buildCanonicalLogRows(
           || item.exercise.equipment
           || "Workout",
         ...frozenLogCompatibility(item.prescriptionItem, set.frozenPrescriptionSet),
+        ...(explicitPhasedStrengthTarget(item.prescriptionItem,set.frozenPrescriptionSet)?.kind==="repetitions" ? {plannedReps:set.plannedReps}:{}),
         setNumber: set.setNumber,
         reps: set.plannedDurationSeconds!=null?null:toNumberOrNull(set.reps),
         weightKg: set.plannedDurationSeconds!=null?null:toNumberOrNull(set.weightKg),
