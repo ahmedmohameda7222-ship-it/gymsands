@@ -119,6 +119,20 @@ export function programDaysForDate(plan:UserWorkoutPlan|null|undefined,date:stri
   return phase?plan.days.filter(day=>day.program_phase_id===phase.id):[];
 }
 
+export type ProgramOccurrenceIdentity = {program_phase_id:string;plan_day_id:string;scheduled_date:string};
+export function scheduledProgramDayForDate(plan:UserWorkoutPlan|null|undefined,date:string,occurrences?:readonly ProgramOccurrenceIdentity[]|null){
+  if(!plan)return null;
+  const candidates=programDaysForDate(plan,date).filter(day=>day.exercises.length>0);
+  if(!plan.program_start_date){
+    const weekday=WORKOUT_WEEKDAYS[new Date(date+"T00:00:00Z").getUTCDay()];
+    return candidates.find(day=>day.weekday===weekday)??null;
+  }
+  // An approved, materialized occurrence owns the calendar date, not the
+  // repeating template weekday. Missing/stale schedule data never fabricates a session.
+  const occurrence=occurrences?.find(row=>row.scheduled_date===date&&candidates.some(day=>day.id===row.plan_day_id&&day.program_phase_id===row.program_phase_id));
+  return candidates.find(day=>day.id===occurrence?.plan_day_id)??null;
+}
+
 export function phasedProgramSummary(plan:UserWorkoutPlan,language:"en"|"de"|"ar"){
  const labels={en:["Training phases","Planned sessions"],de:["Trainingsphasen","Geplante Einheiten"],ar:["مراحل التدريب","الحصص المخططة"]}[language];
  const phases=plan.program_phases??[];

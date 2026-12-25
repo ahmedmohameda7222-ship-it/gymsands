@@ -14,6 +14,7 @@ import {
 import {
   calculateExerciseAdvancedMusclePreview,
   planMappingIdentifier,
+  planMappingNeedsPublishedLookup,
   type PlanMuscleExerciseLike
 } from "@/lib/train/muscle-intelligence/plan-advanced-analysis";
 
@@ -37,18 +38,19 @@ export function ExerciseMusclePreview({
     }
   }, [exercise]);
   const candidate=exercise?.is_global===false&&typeof exercise.id==="string"&&/^[a-f0-9-]{36}$/i.test(exercise.id)?exercise.id:exercise?planMappingIdentifier(exercise):null;
+  const needsPublishedLookup=planMappingNeedsPublishedLookup(candidate);
   const [remote,setRemote]=useState<{id:string;mapping:AdvancedMuscleMappingReference|null}|null>(null);
   useEffect(()=>{
-    if(localAnalysis||!candidate)return;
+    if(!candidate||(!needsPublishedLookup&&localAnalysis))return;
     const controller=new AbortController();
     void getLibraryPlanMappings([candidate],{signal:controller.signal},true).then(result=>{
       if(!controller.signal.aborted)setRemote({id:candidate,mapping:result.mappings[candidate]??null});
     }).catch(()=>{if(!controller.signal.aborted)setRemote({id:candidate,mapping:null});});
     return ()=>controller.abort();
-  },[candidate,localAnalysis]);
+  },[candidate,localAnalysis,needsPublishedLookup]);
   const mapping=remote?.id===candidate?remote.mapping:null;
-  const analysis=useMemo(()=>{try{return localAnalysis??(mapping?getAdvancedExercisePreview(mapping):null);}catch{return null;}},[localAnalysis,mapping]);
-  const loading=Boolean(candidate&&!localAnalysis&&remote?.id!==candidate);
+  const analysis=useMemo(()=>{try{return needsPublishedLookup?(mapping?getAdvancedExercisePreview(mapping):null):(localAnalysis??(mapping?getAdvancedExercisePreview(mapping):null));}catch{return null;}},[localAnalysis,mapping,needsPublishedLookup]);
+  const loading=Boolean(candidate&&(needsPublishedLookup||!localAnalysis)&&remote?.id!==candidate);
   const name = exercise?.name || exercise?.exercise_name || null;
   const state = !exercise ? "empty" : loading ? "loading" : analysis ? "ready" : "unavailable";
   const disclosure = mapping?.targetType==="custom_exercise" ? (language==="ar"?"تقدير تشريحي شخصي، وليس قياسًا للحمل التدريبي.":language==="de"?"Persönliche anatomische Schätzung, keine Messung der Trainingsbelastung.":"Personal anatomical estimate, not a measurement of training load.") : exercise && !analysis && !loading ? text.unavailableDisclosure : null;

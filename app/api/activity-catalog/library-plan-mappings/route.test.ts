@@ -35,3 +35,14 @@ describe("authenticated Library plan heatmap read",()=>{
   it("requires an eligible user",async()=>{mocks.requireEligibleUser.mockResolvedValueOnce(NextResponse.json({error:"Unauthorized"},{status:401}));expect((await GET(request(id))).status).toBe(401);expect(mocks.getActivityByIdentifier).not.toHaveBeenCalled();});
   it("does not claim mapping for mismatched identity, stale release, or unavailable catalog",async()=>{mocks.getActivityByIdentifier.mockResolvedValueOnce({data:detail(other,"resistance_sets"),meta});const mismatch=await GET(request(id));expect(await mismatch.json()).toEqual({mappings:{[id]:null}});mocks.getActivityByIdentifier.mockResolvedValueOnce({data:detail(id,"resistance_sets"),meta:{...meta,degraded:true}});expect(await (await GET(request(id))).json()).toEqual({mappings:{[id]:null}});mocks.getActivityByIdentifier.mockRejectedValueOnce(new LibraryProviderError("catalog_not_found"));expect(await (await GET(request(id))).json()).toEqual({mappings:{}});});
 });
+
+it("reads the current published mapping for an exact provider-linked legacy exercise, not the retired static mapping",async()=>{
+ const legacyId="28438f5c-0119-5620-97f9-e87a2e3ba42f";
+ const mappingId="22222222-2222-4222-8222-222222222222";
+ const row={id:mappingId,exercise_id:legacyId,mapping_version:3,schema_version:"exercise_muscle_mapping_v2",checksum:"e".repeat(64),exercises:{is_global:true,is_approved:true},exercise_muscle_mapping_entries:[{muscle_id:"latissimus.middle",role:"primary",contribution:1,side_scope:"bilateral",sort_order:1}]};
+ const from=vi.fn((table:string)=>({select(){return this},eq(){return this},maybeSingle:async()=>({data:table==="exercise_muscle_mapping_sets"?row:null,error:null})}));
+ mocks.requireEligibleUser.mockResolvedValueOnce({user:{id:"fixture"},supabase:{from}});
+ const res=await GET(request(legacyId));
+ expect(await res.json()).toMatchObject({mappings:{[legacyId]:{mappingSetId:mappingId,targetId:legacyId,mappingVersion:3,entries:[{muscleId:"latissimus.middle"}]}}});
+ expect(mocks.getActivityByIdentifier).not.toHaveBeenCalled();
+});

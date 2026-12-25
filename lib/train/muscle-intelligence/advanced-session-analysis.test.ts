@@ -146,3 +146,52 @@ describe("versioned session muscle analysis", () => {
     })).toThrowError(expect.objectContaining<Partial<SessionMuscleAnalysisError>>({ code: "unsupported_snapshot_version", status: 409 }));
   });
 });
+
+it("excludes explicit duration-only activities from resistance coverage, not just their load",()=>{
+ const strength={...v2Item,planned_prescription:{activity_kind:"strength",reps:"10",sets:3}};
+ const timed={...v2Item,id:"timed",item_order:2,planned_prescription:{activity_kind:"mobility",duration_seconds:60,sets:3}};
+ const timedWithoutMapping={...timed,id:"timed-no-map",item_order:3,planned_mapping_set_id:null,planned_mapping_version:null,planned_mapping_checksum:null,planned_mapping_schema_version:null};
+ const hold={...v2Item,id:"hold",item_order:4,planned_prescription:{activity_kind:"strength",reps:"20–30 sec each side",sets:2}};
+ const result=buildVersionedSessionMuscleAnalysis({...v1Input,snapshot:v2Snapshot,items:[strength,timed,timedWithoutMapping,hold],globalMappings:[v2Mapping]});
+ expect(result.analysis).toMatchObject({kind:"advanced",coverage:{totalItemCount:1,includedItemCount:1,unmappedItemCount:0}});
+ if(result.analysis && "kind" in result.analysis && result.analysis.kind==="advanced")expect(result.analysis.targets.find(t=>t.targetId==="pectoralis.upper")?.rawExposure).toBe(3);
+});
+
+it("uses frozen private resistance mappings and excludes completed timed events from heatmap exposure", () => {
+  const completed = { ...v2Item, state: "completed" as const, performed_total_sets: 1, performed_qualifying_sets: 1, performed_frozen_at: "2026-07-19T10:00:00.000Z" };
+  const custom = {
+    ...completed, id: "custom", item_order: 2, planned_target_type: "custom_exercise" as const,
+    planned_global_exercise_id: null, planned_mapping_set_id: null, planned_custom_exercise_id: "private-exercise", planned_custom_mapping_set_id: "private-map",
+    planned_custom_mapping_entries: [{ muscleId: "latissimus.middle", role: "primary", contribution: 1, sideScope: "bilateral", sortOrder: 1 }],
+    planned_prescription: { activity_kind: "strength", reps: "6 each side", sets: 1 }
+  };
+  const duration = { ...completed, id: "duration", item_order: 3, planned_prescription: { activity_kind: "strength", reps: "20–30 sec each side", sets: 1 } };
+  const warmup = { ...completed, id: "warmup", item_order: 4, planned_prescription: { activity_kind: "mobility", duration_seconds: 60, sets: 1 } };
+  const result = buildVersionedSessionMuscleAnalysis({ ...v1Input, mode: "completed", snapshot: v2Snapshot, items: [completed, custom, duration, warmup], globalMappings: [v2Mapping] });
+  expect(result.analysis).toMatchObject({ kind: "advanced", coverage: { totalItemCount: 2, includedItemCount: 2, unmappedItemCount: 0 } });
+  if (!result.analysis || !("kind" in result.analysis) || result.analysis.kind !== "advanced") throw new Error("Expected advanced analysis");
+  expect(result.analysis.targets.find(t => t.targetId === "pectoralis.upper")?.rawExposure).toBe(1);
+  expect(result.analysis.targets.find(t => t.targetId === "latissimus.middle")?.rawExposure).toBe(1);
+});
+
+// Optional native PostgreSQL replay cross-check. The replay writes only a disposable synthetic fixture.
+if (process.env.QA_NATIVE_MUSCLE_FIXTURE) {
+  it("replays native completed mixed-session rows through the real resistance heatmap engine", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const input = JSON.parse(await readFile(process.env.QA_NATIVE_MUSCLE_FIXTURE!, "utf8")) as BuildSessionMuscleAnalysisInput;
+    const result = buildVersionedSessionMuscleAnalysis(input);
+    expect(result.analysis).toMatchObject({ kind: "advanced", coverage: { totalItemCount: 4, includedItemCount: 4, unmappedItemCount: 0 } });
+    const mappings = new Map(input.globalMappings.map(mapping => [mapping.id, mapping]));
+    const expected = new Map<string, number>();
+    // Independently enumerate the four resistance items in the native fixture. Items 1 and 5 are timed.
+    for (const item of input.items.filter(row => [2, 3, 4, 6].includes(row.item_order))) {
+      const entries = (item.planned_custom_mapping_entries ?? mappings.get(item.planned_mapping_set_id ?? "")?.entries) as { muscleId: string; contribution: number }[];
+      expect(entries.length).toBeGreaterThan(0);
+      expect(item.performed_qualifying_sets).toBe(1);
+      for (const entry of entries) expected.set(entry.muscleId, (expected.get(entry.muscleId) ?? 0) + entry.contribution);
+    }
+    if (!result.analysis || !("kind" in result.analysis) || result.analysis.kind !== "advanced") throw new Error("Expected advanced analysis");
+    for (const [id, value] of expected) expect(result.analysis.targets.find(target => target.targetId === id)?.rawExposure).toBeCloseTo(value);
+    expect(result.analysis.targets.filter(target => target.rawExposure > 0).map(target => target.targetId).sort()).toEqual([...expected].filter(([, value]) => value > 0).map(([id]) => id).sort());
+  });
+}

@@ -157,6 +157,14 @@ export function getReviewedAdvancedMappingByExerciseId(exerciseId: string | null
   return exerciseId ? byExerciseId.get(exerciseId) ?? null : null;
 }
 
+/** Provider-linked curated IDs may have newer published Library bridge versions.
+ * Their current mapping must be read from the canonical database, not this
+ * historical reviewed registry. All other curated identities remain local. */
+export function isReviewedProviderLinkedExerciseId(exerciseId: string | null | undefined): boolean {
+  const local = getReviewedAdvancedMappingByExerciseId(exerciseId);
+  return Boolean(local && VERIFIED_PROVIDER_IDENTITIES.some(identity=>identity.slug===local.slug));
+}
+
 export function getReviewedAdvancedMappingBySourceId(sourceId: string | null | undefined): ReviewedAdvancedExerciseMapping | null {
   return sourceId ? bySourceId.get(sourceId as ReviewedAdvancedExerciseMapping["sourceId"]) ?? null : null;
 }

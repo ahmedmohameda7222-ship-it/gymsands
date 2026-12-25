@@ -22,7 +22,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useQuickChatGpt } from "@/components/ai/quick-chatgpt-provider";
 import { readWorkoutProgramOccurrences,type WorkoutProgramOccurrence } from "@/services/workouts/program-phases/client";
-import { programDaysForDate,phasedProgramSummary } from "@/lib/workouts/program-phases";
+import { programDaysForDate,phasedProgramSummary,scheduledProgramDayForDate } from "@/lib/workouts/program-phases";
 import { useAuth } from "@/components/auth/auth-provider";
 import { PageHeading } from "@/components/layout/page-heading";
 import { ActionMenu, ActionMenuItem } from "@/components/ui/action-menu";
@@ -346,12 +346,13 @@ export function MyWorkoutPlans() {
   },[activePlan,phaseReadKey,settings.weekStartsOn,today,userId]);
   const invalidatePhasedSchedule=useCallback(()=>{phaseReadGeneration.current++;},[]);
   useEffect(()=>{void loadPhasedSchedule();return invalidatePhasedSchedule;},[loadPhasedSchedule,invalidatePhasedSchedule]);
+  useEffect(()=>{const refresh=()=>{void loadPhasedSchedule();};window.addEventListener(activeWorkoutEvent,refresh);return()=>window.removeEventListener(activeWorkoutEvent,refresh);},[loadPhasedSchedule]);
   const otherPlans = useMemo(() => availablePlans.filter((plan) => plan.id !== activePlan?.id), [activePlan?.id, availablePlans]);
   const activeDays = useMemo(() => (activePlan ? calendarDaysFromPlan(activePlan,today) : []), [activePlan,today]);
   const todayWeekday = englishWeekdays[new Date(`${today}T12:00:00`).getDay()];
   const scheduledPlanDay = useMemo(
-    () => programDaysForDate(activePlan,today).find((day) => day.weekday === todayWeekday && day.exercises.length > 0 && (!phaseReadKey||phaseScheduleRows?.some(row=>row.scheduled_date===today&&row.plan_day_id===day.id))) ?? null,
-    [activePlan, todayWeekday,today,phaseReadKey,phaseScheduleRows]
+    () => scheduledProgramDayForDate(activePlan,today,phaseScheduleRows),
+    [activePlan,today,phaseScheduleRows]
   );
   const todayDay = useMemo(
     () => activeDays.find((day) => day.id===scheduledPlanDay?.id) ?? null,
@@ -770,9 +771,11 @@ function ThisWeek({
     setSelectedIso((current) => resolveTrainWeekSelection(current, today, weekIsos));
   }, [today, weekIsos]);
   const selectedWeekDay = week.find((day) => day.iso === selectedIso) ?? week[0];
-  const selectedDay = (plan.program_start_date?calendarDaysFromPlan(plan,selectedIso):days).find((day) => day.weekday === selectedWeekDay?.weekday&&(!plan.program_start_date||phaseRows?.some(row=>row.scheduled_date===selectedIso&&row.plan_day_id===day.id))) ?? null;
-  const items = useMemo<TrainWeekItem[]>(() => week.map(({ date, iso, weekday }) => {
-    const planDay = (plan.program_start_date?calendarDaysFromPlan(plan,iso):days).find((day) => day.weekday === weekday&&(!plan.program_start_date||phaseRows?.some(row=>row.scheduled_date===iso&&row.plan_day_id===day.id))) ?? null;
+  const selectedId = scheduledProgramDayForDate(plan,selectedIso,phaseRows)?.id;
+  const selectedDay = (plan.program_start_date?calendarDaysFromPlan(plan,selectedIso):days).find(day=>day.id===selectedId)??null;
+  const items = useMemo<TrainWeekItem[]>(() => week.map(({ date, iso }) => {
+    const scheduledId=scheduledProgramDayForDate(plan,iso,phaseRows)?.id;
+    const planDay = (plan.program_start_date?calendarDaysFromPlan(plan,iso):days).find(day=>day.id===scheduledId)??null;
     const occurrence=phaseRows?.find(row=>row.scheduled_date===iso&&row.plan_day_id===planDay?.id);
     const session = planDay ? sessions.find((item) => item.plan_day_id === planDay.id && workoutSessionLocalDate(item) === iso) : null;
     const isToday = iso === today;
@@ -780,7 +783,9 @@ function ThisWeek({
       ? todayResolution.state
       : occurrence?.status === "completed" || session?.status === "completed"
         ? "completed"
-        : occurrence?.status === "skipped" || session?.status === "skipped"
+        : occurrence?.status === "started" || session?.status === "started"
+          ? "active"
+          : occurrence?.status === "skipped" || session?.status === "skipped"
           ? "skipped"
           : planDay
             ? "scheduled"

@@ -59,6 +59,7 @@ export type SessionMuscleSnapshotItem = {
   planned_mapping_checksum: string | null;
   planned_custom_mapping_entries: unknown;
   planned_sets: number | null;
+  planned_prescription?: unknown;
   state: "planned" | "replaced" | "skipped" | "adjusted" | "completed";
   actual_target_type: "global_exercise" | "custom_exercise" | null;
   actual_global_exercise_id: string | null;
@@ -300,7 +301,7 @@ export async function getWorkoutSessionMuscleAnalysis(
 
   const itemsResult = await supabase
     .from("workout_session_muscle_snapshot_items")
-    .select("id,source_plan_exercise_id,item_order,planned_target_type,planned_global_exercise_id,planned_custom_exercise_id,planned_mapping_set_id,planned_custom_mapping_set_id,planned_mapping_version,planned_mapping_schema_version,planned_mapping_checksum,planned_custom_mapping_entries,planned_sets,state,actual_target_type,actual_global_exercise_id,actual_custom_exercise_id,actual_mapping_set_id,actual_custom_mapping_set_id,actual_mapping_version,actual_mapping_schema_version,actual_mapping_checksum,actual_custom_mapping_entries,performed_total_sets,performed_qualifying_sets,performed_frozen_at")
+    .select("id,source_plan_exercise_id,item_order,planned_target_type,planned_global_exercise_id,planned_custom_exercise_id,planned_mapping_set_id,planned_custom_mapping_set_id,planned_mapping_version,planned_mapping_schema_version,planned_mapping_checksum,planned_custom_mapping_entries,planned_sets,planned_prescription,state,actual_target_type,actual_global_exercise_id,actual_custom_exercise_id,actual_mapping_set_id,actual_custom_mapping_set_id,actual_mapping_version,actual_mapping_schema_version,actual_mapping_checksum,actual_custom_mapping_entries,performed_total_sets,performed_qualifying_sets,performed_frozen_at")
     .eq("snapshot_id", snapshot.id)
     .eq("user_id", userId)
     .order("item_order", { ascending: true });

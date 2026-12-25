@@ -1,3 +1,4 @@
+import { isExplicitNonResistancePrescription } from "@/lib/workouts/phased-prescription-target";
 import {
   calculateAdvancedExposure,
   getAdvancedExercisePreview,
@@ -6,6 +7,7 @@ import {
 } from "./advanced-exposure";
 import {
   resolveReviewedAdvancedMappingIdentity,
+  getReviewedAdvancedMappingByExerciseId,isReviewedProviderLinkedExerciseId,
   type ReviewedAdvancedMappingIdentity
 } from "./advanced-mapping-registry";
 
@@ -13,6 +15,9 @@ export type PlanMuscleExerciseLike = ReviewedAdvancedMappingIdentity & {
   name?: string | null;
   exercise_name?: string | null;
   sets?: number | null;
+  reps?: string | number | null;
+  duration_seconds?: number | null;
+  activity_kind?: string | null;
   is_global?: boolean | null;
 };
 
@@ -32,6 +37,10 @@ export function planMappingIdentifier(exercise: PlanMuscleExerciseLike): string 
     || exercise.providerActivityId || exercise.workout_id || exercise.workoutId || exercise.canonicalExerciseId
     || (exercise.id && (exercise.is_global === true || resolveReviewedAdvancedMappingIdentity({ id:exercise.id })) ? exercise.id : null);
   return identity && UUID.test(identity) ? identity.toLowerCase() : null;
+}
+
+export function planMappingNeedsPublishedLookup(id:string|null):boolean {
+  return Boolean(id && (!getReviewedAdvancedMappingByExerciseId(id) || isReviewedProviderLinkedExerciseId(id)));
 }
 
 function safeSets(value: number | null | undefined): number {
@@ -61,9 +70,10 @@ export function calculatePlanAdvancedMuscleExposure(input: {
 
   const originalIndex = input.scope === "current_day" ? input.activeDayIndex ?? 0 : 0;
   const items = selectedDays.flatMap((day, localDayIndex) =>
-    day.exercises.map((exercise, exerciseIndex) => {
+    day.exercises.flatMap((exercise, exerciseIndex) => {
+      if(isExplicitNonResistancePrescription(exercise)) return [];
       const identifier = planMappingIdentifier(exercise);
-      const hasLibraryAuthority = identifier && input.libraryMappings && Object.hasOwn(input.libraryMappings,identifier);
+      const hasLibraryAuthority = identifier && input.libraryMappings && (Object.hasOwn(input.libraryMappings,identifier) || planMappingNeedsPublishedLookup(identifier));
       const library = hasLibraryAuthority ? input.libraryMappings![identifier!] : undefined;
       const mapping = hasLibraryAuthority
         ? (library?.targetId === identifier ? library : null)

@@ -12,7 +12,8 @@ import { useTranslation } from "@/lib/i18n/use-translation";
 import { formatExerciseDisplayList } from "@/lib/train/exercise-display";
 import Link from "next/link";
 import { getTodayMealPlanItems, markMealPlanItemDone } from "@/services/database/nutrition";
-import { programDaysForDate } from "@/lib/workouts/program-phases";
+import { scheduledProgramDayForDate } from "@/lib/workouts/program-phases";
+import { readWorkoutProgramOccurrences,type WorkoutProgramOccurrence } from "@/services/workouts/program-phases/client";
 import { todayIso } from "@/lib/date-utils";
 import { getActiveWorkoutPlan } from "@/services/database/workout-plan-loader";
 import { getCurrentWeekday, workoutsFromPlanDay } from "@/services/database/workout-plans";
@@ -35,6 +36,8 @@ export function TodaysWorkout() {
   const { toast } = useToast();
   const { language, t, dir } = useTranslation();
   const [plan, setPlan] = useState<UserWorkoutPlan | null>(null);
+  const [occurrences,setOccurrences]=useState<WorkoutProgramOccurrence[]|null>(null);
+  const [scheduleError,setScheduleError]=useState(false);
   const [mealItems, setMealItems] = useState<MealPlanItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [savingMealId, setSavingMealId] = useState<string | null>(null);
@@ -46,12 +49,16 @@ export function TodaysWorkout() {
       setIsLoading(false);
       return;
     }
-    setIsLoading(true);
+    setIsLoading(true);setScheduleError(false);setOccurrences(null);
     Promise.all([getActiveWorkoutPlan(user.id), getTodayMealPlanItems(user.id)])
-      .then(([nextPlan, meals]) => {
+      .then(async ([nextPlan, meals]) => {
         if (!active) return;
         setPlan(nextPlan);
         setMealItems(meals);
+        if(nextPlan?.program_start_date){
+          try{const date=todayIso();const rows=await readWorkoutProgramOccurrences(user.id,nextPlan.id,{start:date,end:date});if(active)setOccurrences(rows);}
+          catch{if(active)setScheduleError(true);}
+        }
       })
       .catch((error) => {
         toast({ title: "Could not load today's workout", description: userSafeError(error, "Please refresh and try again.") });
@@ -94,7 +101,8 @@ export function TodaysWorkout() {
     );
   }
 
-  const todayDay = programDaysForDate(plan,todayIso()).find((day) => day.weekday === today && day.exercises.length > 0);
+  if(scheduleError)return <p role="alert" className="text-sm text-muted-foreground">Workout schedule unavailable. Please refresh.</p>;
+  const todayDay = scheduledProgramDayForDate(plan,todayIso(),occurrences);
 
   if (!todayDay) {
     return (
@@ -148,7 +156,7 @@ export function TodaysWorkout() {
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Badge variant="outline">{exercise.sets ?? 3} sets</Badge>
-                  <Badge variant="outline">{exercise.reps ?? "8-12"}</Badge>
+                  <Badge variant="outline">{exercise.duration_seconds!=null?`${exercise.duration_seconds}s`:exercise.reps ?? "8-12"}</Badge>
                   <Badge variant="outline">{exercise.rest_seconds ?? 75}s rest</Badge>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">

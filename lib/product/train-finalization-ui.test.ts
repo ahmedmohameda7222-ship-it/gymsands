@@ -40,7 +40,9 @@ describe("Train finalization UI contracts", () => {
     const overview = source("components/workouts/my-workout-plans.tsx");
     const week = source("components/workouts/train-week-selector.tsx");
     const weekModel = source("lib/workouts/train-week.ts");
-    expect(overview).toContain('programDaysForDate(activePlan,today).find((day) => day.weekday === todayWeekday');
+    expect(overview).toContain('scheduledProgramDayForDate(activePlan,today,phaseScheduleRows)');
+    expect(overview).toContain('scheduledProgramDayForDate(plan,iso,phaseRows)');
+    expect(overview).toContain('scheduledProgramDayForDate(plan,selectedIso,phaseRows)');
     expect(overview).not.toContain("activeDays[0]");
     expect(overview).toContain("findOpenSessionPlanContext(visiblePlans, visibleOpenSession)");
     expect(overview).toContain("visibleOpenSession ? openPlanContext.plan : activePlan");

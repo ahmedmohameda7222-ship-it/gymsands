@@ -1991,7 +1991,7 @@ export function ActiveWorkoutCoreSession({ source }: { source: ActiveWorkoutSour
   const nextExecutionSetLabel = nextExecutionExercise && nextExecutionSet
     ? tr("header.setProgress", { current: formatters.integer(nextExecutionSet.setNumber), total: formatters.integer(nextExecutionExercise.sets.length) })
     : tr("navigation.allDone");
-  const nextExecutionTarget = nextExecutionSet?.plannedDurationSeconds!=null?`${nextExecutionSet.plannedDurationSeconds} s`:nextExecutionSet?.plannedReps ? `${nextExecutionSet.plannedReps} ${tr("units.reps")}` : null;
+  const nextExecutionTarget = nextExecutionSet?.plannedDurationSeconds!=null?(nextExecutionSet.plannedReps ?? `${nextExecutionSet.plannedDurationSeconds} s`):nextExecutionSet?.plannedReps ? `${nextExecutionSet.plannedReps} ${tr("units.reps")}` : null;
   const exerciseDetailId = resolveActiveWorkoutExerciseDetailId({
     sourceWorkoutId: activeExercise.exercise.source_workout_id,
     workoutId: activeExercise.exercise.workout_id,
@@ -2067,7 +2067,7 @@ export function ActiveWorkoutCoreSession({ source }: { source: ActiveWorkoutSour
         exercisePositionLabel={tr("header.exerciseProgress", { current: formatters.integer(activeExerciseIndex + 1), total: formatters.integer(exerciseStates.length) })}
         setPositionLabel={tr("header.setProgress", { current: formatters.integer(activeSetIndex + 1), total: formatters.integer(activeExercise.sets.length) })}
         targetLabel={executionTargetLabel(language)}
-        targetValue={[activeSet.plannedDurationSeconds!=null?`${activeSet.plannedDurationSeconds} s`:activeSet.plannedReps ? `${activeSet.plannedReps} ${tr("units.reps")}` : null, typeof activeExercise.prescriptionItem.rawCompatibilityPrescription.target_rir === "number" ? `RIR ${activeExercise.prescriptionItem.rawCompatibilityPrescription.target_rir}` : null].filter(Boolean).join(" · ") || null}
+        targetValue={[activeSet.plannedDurationSeconds!=null?(activeSet.plannedReps ?? `${activeSet.plannedDurationSeconds} s`):activeSet.plannedReps ? `${activeSet.plannedReps} ${tr("units.reps")}` : null, typeof activeExercise.prescriptionItem.rawCompatibilityPrescription.target_rir === "number" ? `RIR ${activeExercise.prescriptionItem.rawCompatibilityPrescription.target_rir}` : null].filter(Boolean).join(" · ") || null}
         progressionTargetLabel={tr("exercise.nextTarget")}
         progressionTargetValue={progressionTargetValue}
         completedSetsLabel={tr("header.completedSetsProgress", { completed: formatters.integer(completedSets), total: formatters.integer(totalSets) })}
