@@ -72,4 +72,107 @@ assert.equal(advanced.scheduled_sessions_created,24);const countAll=(await clien
 assert.deepEqual((await client.query("select id,status,completed_at from public.workout_sessions where id=$1",[session.id])).rows[0],history);
 console.log("PASS real completed history unchanged, actual schedule now 30");
 
+// Continue the real replay with the exact pending Library V2 bridge. The
+// preceding workout deliberately predates publication so its old frozen
+// references must not be rewritten.
+const bridgePath="supabase/migrations/20261225161759_library_v2_session_mapping_bridge.sql";
+const bridgeSql=fs.readFileSync(bridgePath,"utf8");
+const manifest=bridgeSql.split("$manifest$")[1].trim().split("\n").map(JSON.parse);
+assert.equal(manifest.length,584);
+const missingSource=manifest.find(a=>a.slug==="chest_supported_row_machine");
+assert.ok(missingSource);
+const failedAttemptPlan={name:"Synthetic pre-publication unlogged attempt",source:"chatgpt",duration_weeks:1,idempotency_key:"native-prepublication-0001",phases:[{phase_number:1,name:"Return",duration_weeks:1,target_rir:4,min_session_duration_minutes:60,max_session_duration_minutes:75,days:[{day_number:1,weekday:"Friday",day_name:"Upper A",session_duration_minutes:70,exercises:[{exercise_name:missingSource.name,source_workout_id:missingSource.id,sets:2,reps:"10",rest_seconds:90,category:"strength",block_type:"strength",activity_kind:"strength",target_rir:4}]}]}]};
+const attempt=(await client.query("select public.create_workout_program_atomic($1,$2::jsonb,true,'2026-12-25') as p",[u,JSON.stringify(failedAttemptPlan)])).rows[0].p;
+const attemptSchedule=(await client.query("select id,plan_day_id from public.user_workout_sessions where user_workout_plan_id=$1",[attempt.id])).rows[0];
+const attemptSession=(await client.query("select public.start_or_resume_workout_session_atomic($1,$2,$3) as result",[u,attemptSchedule.plan_day_id,attemptSchedule.id])).rows[0].result.session;
+const missingBefore=(await client.query("select i.id,i.planned_mapping_set_id,i.planned_mapping_checksum,i.planned_prescription from public.workout_session_muscle_snapshot_items i join public.workout_session_muscle_snapshots s on s.id=i.snapshot_id where s.workout_session_id=$1",[attemptSession.id])).rows;
+assert.equal(missingBefore[0].planned_mapping_set_id,null);
+assert.equal((await client.query("select count(*)::int c from public.exercise_logs where workout_session_id=$1",[attemptSession.id])).rows[0].c,0);
+const oldFrozen=(await client.query("select i.id,i.planned_mapping_set_id,i.planned_mapping_checksum,i.planned_prescription,i.performed_qualifying_sets from public.workout_session_muscle_snapshot_items i join public.workout_session_muscle_snapshots s on s.id=i.snapshot_id where s.workout_session_id=$1 order by i.item_order",[session.id])).rows;
+const oldScheduled=(await client.query("select id,scheduled_date,status from public.user_workout_sessions where user_workout_plan_id=$1 order by scheduled_date",[created.id])).rows;
+await client.query(bridgeSql);
+assert.deepEqual((await client.query("select i.id,i.planned_mapping_set_id,i.planned_mapping_checksum,i.planned_prescription,i.performed_qualifying_sets from public.workout_session_muscle_snapshot_items i join public.workout_session_muscle_snapshots s on s.id=i.snapshot_id where s.workout_session_id=$1 order by i.item_order",[session.id])).rows,oldFrozen);
+assert.deepEqual((await client.query("select id,scheduled_date,status from public.user_workout_sessions where user_workout_plan_id=$1 order by scheduled_date",[created.id])).rows,oldScheduled);
+const verifiedBridge=(await client.query(`select count(*)::int as c from public.exercise_provider_links l
+ join public.exercise_muscle_mapping_sets m on m.exercise_id=l.exercise_id and m.status='published' and m.schema_version='exercise_muscle_mapping_v2'
+ where l.provider='plaivra_activity_catalog' and m.source like 'library_v2:e6dc6eaf-aba2-5be5-b089-331aeee4f023:%'`)).rows[0].c;
+assert.equal(verifiedBridge,584);
+console.log("PASS exact Library migration on native PostgreSQL, 584 current verified mappings; frozen history and schedule unchanged");
+assert.deepEqual((await client.query("select i.id,i.planned_mapping_set_id,i.planned_mapping_checksum,i.planned_prescription from public.workout_session_muscle_snapshot_items i join public.workout_session_muscle_snapshots s on s.id=i.snapshot_id where s.workout_session_id=$1",[attemptSession.id])).rows,missingBefore);
+await client.query("select public.cancel_workout_session_atomic($1,$2,'started_by_mistake')",[u,attemptSession.id]);
+assert.equal((await client.query("select status::text from public.workout_sessions where id=$1",[attemptSession.id])).rows[0].status,"cancelled");
+assert.equal((await client.query("select status from public.user_workout_sessions where id=$1",[attemptSchedule.id])).rows[0].status,"scheduled");
+const retrySession=(await client.query("select public.start_or_resume_workout_session_atomic($1,$2,$3) as result",[u,attemptSchedule.plan_day_id,attemptSchedule.id])).rows[0].result.session;
+assert.notEqual(retrySession.id,attemptSession.id);
+const retryMapped=(await client.query("select i.planned_mapping_set_id,s.completeness from public.workout_session_muscle_snapshot_items i join public.workout_session_muscle_snapshots s on s.id=i.snapshot_id where s.workout_session_id=$1",[retrySession.id])).rows[0];
+assert.deepEqual(retryMapped,{planned_mapping_set_id:missingSource.profile_id,completeness:"complete"});
+assert.deepEqual((await client.query("select i.id,i.planned_mapping_set_id,i.planned_mapping_checksum,i.planned_prescription from public.workout_session_muscle_snapshot_items i join public.workout_session_muscle_snapshots s on s.id=i.snapshot_id where s.workout_session_id=$1",[attemptSession.id])).rows,missingBefore);
+await client.query("select public.cancel_workout_session_atomic($1,$2,'started_by_mistake')",[u,retrySession.id]);
+console.log("PASS an unlogged stale attempt can be cancelled and restarted through canonical APIs, receives a new complete snapshot; old attempt remains frozen");
+
+
+const libraryBySlug=slug=>{const row=manifest.find(a=>a.slug===slug);assert.ok(row,slug);return row;};
+const rowMachine=libraryBySlug("chest_supported_row_machine");
+const deadBug=libraryBySlug("dead_bug");
+const remotePlank=libraryBySlug("front_plank");
+const remoteLat=libraryBySlug("lat_pulldown");
+const movement=(row,reps,sets=2)=>({exercise_name:row.name,source_workout_id:row.id,sets,reps,rest_seconds:45,category:"strength",block_type:"strength",activity_kind:"strength",target_rir:4});
+const mixedDay=(n,weekday,name)=>({day_number:n,weekday,day_name:name,session_duration_minutes:75,exercises:[
+ {exercise_name:remotePlank.name,source_workout_id:remotePlank.id,sets:1,duration_seconds:60,rest_seconds:0,category:"warmup",block_type:"warmup",activity_kind:"mobility"},
+ movement(rowMachine,"10–12"),movement(deadBug,"6 each side"),movement(remoteLat,"10–12"),movement(remotePlank,"20–30 sec each side")
+]});
+const mixedPlan={name:"Synthetic mixed bridge replay",source:"chatgpt",duration_weeks:8,idempotency_key:"native-mixed-bridge-0001",phases:[
+ {phase_number:1,name:"Return",duration_weeks:2,target_rir:4,min_session_duration_minutes:60,max_session_duration_minutes:75,days:[mixedDay(1,"Monday","Upper A"),mixedDay(2,"Tuesday","Lower A"),mixedDay(3,"Thursday","Full Body")]},
+ {phase_number:2,name:"Build",duration_weeks:6,requires_recovery_approval:true,target_rir:3,min_session_duration_minutes:75,max_session_duration_minutes:90,days:[mixedDay(1,"Monday","Upper A"),mixedDay(2,"Tuesday","Lower A"),mixedDay(3,"Wednesday","Upper B"),mixedDay(4,"Thursday","Lower B")]}
+]};
+const mixed=(await client.query("select public.create_workout_program_atomic($1,$2::jsonb,true,'2026-12-25') as p",[u,JSON.stringify(mixedPlan)])).rows[0].p;
+assert.equal(mixed.scheduled_sessions_created,6);
+const firstScheduled=(await client.query("select id,plan_day_id,scheduled_date::text from public.user_workout_sessions where user_workout_plan_id=$1 order by scheduled_date limit 1",[mixed.id])).rows[0];
+assert.equal(firstScheduled.scheduled_date,"2026-12-28");
+await client.query("update public.user_workout_sessions set scheduled_date='2026-12-25' where id=$1 and status='scheduled'",[firstScheduled.id]);
+const moved=(await client.query("select scheduled_date::text,status from public.user_workout_sessions where id=$1",[firstScheduled.id])).rows[0];
+assert.deepEqual(moved,{scheduled_date:"2026-12-25",status:"scheduled"});
+const mixedStarted=(await client.query("select public.start_or_resume_workout_session_atomic($1,$2,$3) as result",[u,firstScheduled.plan_day_id,firstScheduled.id])).rows[0].result.session;
+const mixedSnapshot=(await client.query("select id,completeness,reason_codes from public.workout_session_muscle_snapshots where workout_session_id=$1",[mixedStarted.id])).rows[0];
+const entries=(await client.query("select id,item_order,source_plan_exercise_id,planned_prescription,planned_mapping_set_id,activity_name_snapshot from public.workout_session_muscle_snapshot_items where snapshot_id=$1 order by item_order",[mixedSnapshot.id])).rows;
+assert.equal(entries.length,5);
+for(const [idx,activity] of [[1,rowMachine],[2,deadBug],[3,remoteLat],[4,remotePlank]])assert.equal(entries[idx].planned_mapping_set_id,activity.profile_id);
+assert.equal(mixedSnapshot.completeness,"complete");
+const frozenMappings=(await client.query("select * from public.get_workout_session_frozen_global_mappings($1,$2)",[u,mixedStarted.id])).rows;
+assert.ok(frozenMappings.some(m=>m.id===rowMachine.profile_id));
+assert.ok(frozenMappings.some(m=>m.id===deadBug.profile_id));
+await assert.rejects(client.query("select * from public.get_workout_session_frozen_global_mappings($1,$2)",["22222222-2222-4222-8222-222222222222",mixedStarted.id]),/actor|permission|authoriz|user|access/i);
+for(const a of [rowMachine,deadBug,remoteLat,remotePlank]){
+ const m=frozenMappings.find(x=>x.id===a.profile_id);assert.ok(m,a.name);
+ assert.equal(m.entries.length,a.entries.length,"Frozen mapping entries must not duplicate for a repeated activity: "+a.name);
+ assert.deepEqual(m.entries.sort((x,y)=>x.sortOrder-y.sortOrder).map(x=>[x.muscleId,x.role,Number(x.contribution),x.sideScope]),a.entries);
+}
+
+assert.equal(entries[0].planned_prescription.duration_seconds,60);
+assert.equal(entries[2].planned_prescription.reps,"6 each side");
+assert.equal(entries[4].planned_prescription.reps,"20–30 sec each side");
+console.log("PASS moved-date mixed workout freezes four exact Library V2 mapping references, actual prescription preserved, resistance coverage complete");
+const mixedWrites=entries.map((e,idx)=>({
+ plan_exercise_id:e.source_plan_exercise_id,exercise_name:e.activity_name_snapshot,set_number:1,
+ reps:idx===0||idx===4?null:idx===2?6:10,weight_kg:idx===0||idx===4?null:idx===2?0:35,
+ ...(idx===0||idx===4?{performance_metrics:[{metric_key:"duration_seconds",metric_version:1,side:"none",value:idx===0?52:25,source:"manual"}]}:{}),
+ completed_at:new Date().toISOString()
+}));
+await client.query("select public.upsert_workout_set_logs_atomic($1,$2,$3::jsonb)",[u,mixedStarted.id,JSON.stringify(mixedWrites)]);
+const actualMetrics=(await client.query("select m.metric_key,m.value,l.reps,l.weight_kg from public.exercise_log_metric_values m join public.exercise_logs l on l.id=m.exercise_log_id where m.workout_session_id=$1 order by m.metric_key",[mixedStarted.id])).rows;
+assert.ok(actualMetrics.some(m=>m.metric_key==="duration_seconds"&&Number(m.value)===52&&m.reps===null&&m.weight_kg===null));
+assert.ok(actualMetrics.some(m=>m.metric_key==="duration_seconds"&&Number(m.value)===25&&m.reps===null&&m.weight_kg===null));
+assert.ok(actualMetrics.some(m=>m.metric_key==="repetitions"&&Number(m.value)===6));
+await client.query("select public.complete_workout_session_atomic($1,$2,null,70,null)",[u,mixedStarted.id]);
+const mixedCompleted=(await client.query("select status,completed_at from public.workout_sessions where id=$1",[mixedStarted.id])).rows[0];
+assert.equal(mixedCompleted.status,"completed");
+assert.equal((await client.query("select completeness from public.workout_session_muscle_snapshots where id=$1",[mixedSnapshot.id])).rows[0].completeness,"complete");
+console.log("PASS real timed hold and per-side repetitions save and complete without fabricated reps or load");
+const mixedCurrent=(await client.query("select updated_at::text from public.user_workout_plans where id=$1",[mixed.id])).rows[0];
+const mixedAdvanced=(await client.query("select public.transition_workout_program_phase_atomic($1,$2,$3,'approve','2027-01-08',$4::timestamptz) as p",[u,mixed.id,mixed.phases[1].id,mixedCurrent.updated_at])).rows[0].p;
+assert.equal(mixedAdvanced.scheduled_sessions_created,24);
+assert.equal((await client.query("select count(*)::int c from public.user_workout_sessions where user_workout_plan_id=$1",[mixed.id])).rows[0].c,30);
+assert.deepEqual((await client.query("select status,completed_at from public.workout_sessions where id=$1",[mixedStarted.id])).rows[0],mixedCompleted);
+console.log("PASS mixed workout completed history intact after conditional progression to 30 sessions");
+
 }finally{await client.end();await pg.stop();}

@@ -96,3 +96,11 @@ it("permits explicitly prescribed isometric holds but rejects unrelated free tex
     {activity_kind:"strength",reps:"20–10 sec each side",sets:2}
   ]) expect(resolveActiveWorkoutExecutionCapability([...timed,...prescription({raw})])).toMatchObject({supported:false});
 });
+
+it("never falls back to the strength-only contract when a phased hold is mixed with unsupported semantics",()=>{
+ const strength=prescription({metrics:["repetitions"],raw:{activity_kind:"strength",reps:"10",sets:2}});
+ const timedHold=prescription({raw:{activity_kind:"strength",reps:"20–30 sec each side",sets:2}});
+ const unknown=prescription({raw:{activity_kind:"strength",reps:"as desired",sets:2}});
+ expect(resolveActiveWorkoutExecutionCapability([...strength,...timedHold])).toMatchObject({supported:true,contract:"phased_strength_timed_v1"});
+ expect(resolveActiveWorkoutExecutionCapability([...strength,...timedHold,...unknown])).toMatchObject({supported:false});
+});

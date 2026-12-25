@@ -7,7 +7,7 @@ const weekdays: Weekday[] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursd
 const planIds = trainMockContract.planIds;
 
 export type MockTrainScenario = "active" | "scheduled" | "rest";
-export type MockTrainVariant = "default" | "one-day-one-exercise" | "seven-day-many-exercises" | "long-names";
+export type MockTrainVariant = "default" | "one-day-one-exercise" | "seven-day-many-exercises" | "long-names" | "phased-moved";
 
 export function getMockTrainScenario(): MockTrainScenario {
   if (typeof window === "undefined") return "active";
@@ -18,7 +18,7 @@ export function getMockTrainScenario(): MockTrainScenario {
 export function getMockTrainVariant(): MockTrainVariant {
   if (typeof window === "undefined") return "default";
   const value = window.localStorage.getItem("plaivra.qa.train-variant");
-  if (value === "one-day-one-exercise" || value === "seven-day-many-exercises" || value === "long-names") return value;
+  if (value === "one-day-one-exercise" || value === "seven-day-many-exercises" || value === "long-names" || value === "phased-moved") return value;
   return "default";
 }
 
@@ -94,11 +94,23 @@ export function getMockTrainPlans(): UserWorkoutPlan[] {
       }))
     }));
   }
+  // QA-only variant: the template weekday deliberately differs from the
+  // materialized occurrence date so a calendar keyed by weekday cannot pass.
+  const phaseStart = addDays(todayIso(), -2);
+  const phaseId = "12000000-0000-4000-8000-000000000001";
+  const nextPhaseId = "12000000-0000-4000-8000-000000000002";
+  const phased = variant === "phased-moved";
+  if(phased){
+    const first = {...activeDays[0],day_name:"Moved Upper A",weekday:weekdays[(todayIndex+6)%7],program_phase_id:phaseId,phase_day_number:1};
+    const lower = {...activeDays[1],day_name:"Lower A",program_phase_id:phaseId,phase_day_number:2};
+    const pending = {...activeDays[2],day_name:"Pending Upper B",program_phase_id:nextPhaseId,phase_day_number:1};
+    activeDays=[first,lower,pending];
+  }
   const inactiveDays = [day(planIds.inactive, "21", 1, weekdays[(todayIndex + 1) % 7], "Conditioning", [["Kettlebell Swing", "Full body", "Kettlebell"]])];
   const archivedDays = [day(planIds.archived, "31", 1, weekdays[(todayIndex + 3) % 7], "Foundation", [["Goblet Squat", "Legs", "Dumbbell"]])];
 
   return [
-    { id: planIds.active, user_id: MOCK_AUTH_USER_ID, name: variant === "long-names" ? "Strength Foundation with a deliberately long plan name that must wrap without horizontal overflow" : "Strength Foundation", is_active: true, is_default: true, source: "chatgpt", goal: "Strength", description: "A balanced strength plan.", chatgpt_source: true, session_duration_minutes: 55, archived_at: null, program_duration_weeks: 8, days_per_week: activeDays.length, created_at: createdAt, updated_at: updatedAt, days: activeDays },
+    { id: planIds.active, user_id: MOCK_AUTH_USER_ID, name: variant === "long-names" ? "Strength Foundation with a deliberately long plan name that must wrap without horizontal overflow" : "Strength Foundation", is_active: true, is_default: true, source: "chatgpt", goal: "Strength", description: "A balanced strength plan.", chatgpt_source: true, session_duration_minutes: 55, archived_at: null, program_duration_weeks: 8, days_per_week: activeDays.length, created_at: createdAt, updated_at: updatedAt, days: activeDays, ...(phased?{program_start_date:phaseStart,program_phases:[{id:phaseId,phase_number:1,name:"Return",duration_weeks:2,start_week:1,start_date:phaseStart,min_session_duration_minutes:60,max_session_duration_minutes:75,target_rir:4,requires_recovery_approval:false,state:"approved" as const},{id:nextPhaseId,phase_number:2,name:"Build",duration_weeks:6,start_week:3,start_date:addDays(phaseStart,14),min_session_duration_minutes:75,max_session_duration_minutes:90,target_rir:3,requires_recovery_approval:true,state:"awaiting_recovery" as const}]}:{}) },
     { id: planIds.inactive, user_id: MOCK_AUTH_USER_ID, name: "Conditioning Option", is_active: false, is_default: false, source: "manual", goal: "Conditioning", description: "A compact alternative plan.", session_duration_minutes: 35, archived_at: null, program_duration_weeks: 4, days_per_week: 1, created_at: createdAt, updated_at: updatedAt, days: inactiveDays },
     { id: planIds.archived, user_id: MOCK_AUTH_USER_ID, name: "Archived Foundation", is_active: false, is_default: false, source: "manual", goal: "Technique", description: "Preserved historical plan.", session_duration_minutes: 40, archived_at: `${addDays(todayIso(), -14)}T09:00:00.000Z`, program_duration_weeks: 6, days_per_week: 1, created_at: createdAt, updated_at: updatedAt, days: archivedDays }
   ];

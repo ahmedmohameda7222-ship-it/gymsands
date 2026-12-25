@@ -938,7 +938,7 @@
     {
       "localFile": "20261225161759_library_v2_session_mapping_bridge.sql",
       "state": "pending",
-      "note": "Published Library strength release bridge, exact 584-entry projection and preserved frozen history verified in isolated PostgreSQL engine. Awaiting owner authorization, apply once; no Production writes yet."
+      "note": "Published Library strength release bridge: exact 584-entry projection, deduplicated frozen mapping reads, and preserved completed/cancelled snapshots and scheduling verified on native PostgreSQL 17 and PGlite. Isolated mixed-session logging, restart and conditional phase progression passed. Awaiting owner authorization; apply once. No Production writes yet."
     }
   ],
   "productionRecordCount": 140

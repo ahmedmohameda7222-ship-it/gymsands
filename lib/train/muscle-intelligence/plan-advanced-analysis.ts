@@ -7,6 +7,7 @@ import {
 } from "./advanced-exposure";
 import {
   resolveReviewedAdvancedMappingIdentity,
+  getReviewedAdvancedMappingByExerciseId,isReviewedProviderLinkedExerciseId,
   type ReviewedAdvancedMappingIdentity
 } from "./advanced-mapping-registry";
 
@@ -36,6 +37,10 @@ export function planMappingIdentifier(exercise: PlanMuscleExerciseLike): string 
     || exercise.providerActivityId || exercise.workout_id || exercise.workoutId || exercise.canonicalExerciseId
     || (exercise.id && (exercise.is_global === true || resolveReviewedAdvancedMappingIdentity({ id:exercise.id })) ? exercise.id : null);
   return identity && UUID.test(identity) ? identity.toLowerCase() : null;
+}
+
+export function planMappingNeedsPublishedLookup(id:string|null):boolean {
+  return Boolean(id && (!getReviewedAdvancedMappingByExerciseId(id) || isReviewedProviderLinkedExerciseId(id)));
 }
 
 function safeSets(value: number | null | undefined): number {
@@ -68,7 +73,7 @@ export function calculatePlanAdvancedMuscleExposure(input: {
     day.exercises.flatMap((exercise, exerciseIndex) => {
       if(isExplicitNonResistancePrescription(exercise)) return [];
       const identifier = planMappingIdentifier(exercise);
-      const hasLibraryAuthority = identifier && input.libraryMappings && Object.hasOwn(input.libraryMappings,identifier);
+      const hasLibraryAuthority = identifier && input.libraryMappings && (Object.hasOwn(input.libraryMappings,identifier) || planMappingNeedsPublishedLookup(identifier));
       const library = hasLibraryAuthority ? input.libraryMappings![identifier!] : undefined;
       const mapping = hasLibraryAuthority
         ? (library?.targetId === identifier ? library : null)

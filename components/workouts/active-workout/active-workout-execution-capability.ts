@@ -69,13 +69,14 @@ export function resolveActiveWorkoutExecutionCapability(
 
   // Only explicitly phased duration-only sets get timed execution. Unknown, mixed
   // metrics within one set, distance, and rounds remain fail-closed.
-  const phasedTimed = prescription.some(item=>item.prescriptionSets.some(set=>set.targets.some(target=>target.metricKey==="duration_seconds") || explicitPhasedStrengthTarget(item,set)?.kind==="duration"))
-    && prescription.every(item=>item.prescriptionSets.length>0&&item.prescriptionSets.every(set=>{
+  const hasTimedTarget = prescription.some(item=>item.prescriptionSets.some(set=>set.targets.some(target=>target.metricKey==="duration_seconds") || explicitPhasedStrengthTarget(item,set)?.kind==="duration"));
+  const phasedTimed = hasTimedTarget && prescription.every(item=>item.prescriptionSets.length>0&&item.prescriptionSets.every(set=>{
       const keys=set.targets.map(t=>t.metricKey);
       if(keys.includes("duration_seconds"))return keys.length===1&&["warmup","mobility","strength","cardio","cooldown","stretching"].includes(String(item.rawCompatibilityPrescription.activity_kind));
       return keys.length>0 ? keys.every(key=>strengthMetrics.has(key)) : explicitPhasedStrengthTarget(item,set)!==null;
     }));
   if(phasedTimed)return {supported:true,contract:"phased_strength_timed_v1",source:"structured"};
+  if(hasTimedTarget)return {supported:false,reason:"unsupported_non_strength_contract"};
   if (structured.length > 0) {
     if (structured.some((key) => !strengthMetrics.has(key))) {
       return { supported: false, reason: "unsupported_non_strength_contract" };

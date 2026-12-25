@@ -16,12 +16,12 @@ import {
 import {
   calculatePlanAdvancedMuscleExposure,
   planMappingIdentifier,
+  planMappingNeedsPublishedLookup,
   type LibraryPlanMappings,
   type PlanMuscleDayLike
 } from "@/lib/train/muscle-intelligence/plan-advanced-analysis";
 import { cn } from "@/lib/utils";
 import { getLibraryPlanMappings } from "@/services/activity-catalog/client";
-import { getReviewedAdvancedMappingByExerciseId } from "@/lib/train/muscle-intelligence/advanced-mapping-registry";
 
 export type PlanMuscleLoadPanelProps = {
   days: readonly PlanMuscleDayLike[];
@@ -62,8 +62,8 @@ export function PlanMuscleLoadPanel({
   const [detailOpen, setDetailOpen] = useState(false);
   const selectedIds = useMemo(() => {
     const selection = scope === "current_day" ? days.slice(activeDayIndex,activeDayIndex+1) : days;
-    // Local curated legacy IDs do not require network lookups.
-    return [...new Set(selection.flatMap(day=>day.exercises.filter(exercise=>!isExplicitNonResistancePrescription(exercise)).map(planMappingIdentifier)).filter((id): id is string=>Boolean(id)&&!getReviewedAdvancedMappingByExerciseId(id)))].sort().join(",");
+    // Unlinked curated legacy IDs stay local. Provider-linked identities use current published mappings.
+    return [...new Set(selection.flatMap(day=>day.exercises.filter(exercise=>!isExplicitNonResistancePrescription(exercise)).map(planMappingIdentifier)).filter((id): id is string=>Boolean(id)&&planMappingNeedsPublishedLookup(id)))].sort().join(",");
   },[days,scope,activeDayIndex]);
   const shouldLoad = selectedIds.length>0 && (variant!=="details" || detailOpen);
   const [resolvedMappings,setResolvedMappings] = useState<{key:string;mappings:LibraryPlanMappings}|null>(null);

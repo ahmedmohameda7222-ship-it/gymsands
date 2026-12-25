@@ -774,5 +774,62 @@ end
 $function$;
 
 
+-- A mapping can be referenced by several items in one session (for example
+-- a warm-up and a main-work set). Deduplicate frozen references BEFORE joining
+-- mapping entries so the canonical Atlas entries are returned exactly once.
+create or replace function public.get_workout_session_frozen_global_mappings(
+  p_user_id uuid,
+  p_session_id uuid
+)
+returns table (
+  id uuid,
+  exercise_id uuid,
+  mapping_version integer,
+  schema_version text,
+  checksum text,
+  entries jsonb
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+begin
+  perform public.assert_workout_actor(p_user_id);
+  if not exists (
+    select 1 from public.workout_sessions session
+    where session.id = p_session_id and session.user_id = p_user_id
+  ) then
+    raise exception 'Workout session not found.' using errcode = 'P0002';
+  end if;
+
+  return query
+  with frozen_references as (
+    select distinct ref.mapping_id, snapshot.mapping_schema_version
+    from public.workout_session_muscle_snapshots snapshot
+    join public.workout_session_muscle_snapshot_items item on item.snapshot_id = snapshot.id
+    cross join lateral (values(item.planned_mapping_set_id),(item.actual_mapping_set_id)) ref(mapping_id)
+    where snapshot.user_id = p_user_id
+      and snapshot.workout_session_id = p_session_id
+      and ref.mapping_id is not null
+  )
+  select mapping.id, mapping.exercise_id, mapping.mapping_version, mapping.schema_version, mapping.checksum,
+         coalesce(jsonb_agg(jsonb_build_object(
+           'muscleId', entry.muscle_id, 'role', entry.role, 'contribution', entry.contribution,
+           'sideScope', entry.side_scope, 'sortOrder', entry.sort_order
+         ) order by private.muscle_mapping_display_order(mapping.schema_version, entry.muscle_id), entry.muscle_id)
+         filter (where entry.id is not null), '[]'::jsonb)
+  from frozen_references ref
+  join public.exercise_muscle_mapping_sets mapping on mapping.id = ref.mapping_id
+    and mapping.schema_version = ref.mapping_schema_version
+  left join public.exercise_muscle_mapping_entries entry on entry.mapping_set_id = mapping.id
+  where mapping.status in ('published', 'retired')
+  group by mapping.id, mapping.exercise_id, mapping.mapping_version, mapping.schema_version, mapping.checksum
+  order by mapping.id;
+end
+$function$;
+revoke all on function public.get_workout_session_frozen_global_mappings(uuid,uuid) from public, anon, authenticated;
+grant execute on function public.get_workout_session_frozen_global_mappings(uuid,uuid) to authenticated, service_role;
+
 notify pgrst, 'reload schema';
 commit;
