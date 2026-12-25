@@ -1686,13 +1686,13 @@ if(process.env.QA_HEATMAP_ONLY === "1") {
     {route:`/workouts/session/day/${activeDayId}`}, {route:`/workouts/session/${catalogActivityId}`},
     {route:"/my-workout/muscle-load"}, {route:`/my-workout/plans/${activePlanId}`},
     {route:"/my-workout/plans/builder",step:2}, {route:`/workouts/${catalogActivityId}`}
-  ]) observations.push(await openScenario({viewport:viewports[2],scenario:"active",language,theme:language==="ar"?"dark":"light",...target}));
+  ]) observations.push(await openScenario({viewport:viewports[2],scenario:"active",language,theme:language==="ar"?"dark":"light",variant:target.route.startsWith("/my-workout/")?"heatmap-remote":"default",...target}));
   await browser.close();
   const failures=observations.filter(o=>o.horizontalOverflowPx>1||o.frameworkOverlayDetected||o.pageErrors?.length);
   const report={observations:observations.length,failures:failures.length,heatmapAuthEvidence,details:failures};
   await writeFile(path.join(outputDir,"heatmap-auth-browser-results.json"),JSON.stringify(report,null,2));
   console.log(JSON.stringify(report));
-  if(heatmapAuthEvidence.missing!==0||heatmapAuthEvidence.session===0||failures.length)process.exit(1);
+  if(heatmapAuthEvidence.missing!==0||heatmapAuthEvidence.session===0||heatmapAuthEvidence.plan===0||failures.length)process.exit(1);
   process.exit(0);
 }
 

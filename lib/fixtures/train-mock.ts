@@ -7,7 +7,7 @@ const weekdays: Weekday[] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursd
 const planIds = trainMockContract.planIds;
 
 export type MockTrainScenario = "active" | "scheduled" | "rest";
-export type MockTrainVariant = "default" | "one-day-one-exercise" | "seven-day-many-exercises" | "long-names" | "phased-moved";
+export type MockTrainVariant = "default" | "one-day-one-exercise" | "seven-day-many-exercises" | "long-names" | "phased-moved" | "heatmap-remote";
 
 export function getMockTrainScenario(): MockTrainScenario {
   if (typeof window === "undefined") return "active";
@@ -18,7 +18,7 @@ export function getMockTrainScenario(): MockTrainScenario {
 export function getMockTrainVariant(): MockTrainVariant {
   if (typeof window === "undefined") return "default";
   const value = window.localStorage.getItem("plaivra.qa.train-variant");
-  if (value === "one-day-one-exercise" || value === "seven-day-many-exercises" || value === "long-names" || value === "phased-moved") return value;
+  if (value === "one-day-one-exercise" || value === "seven-day-many-exercises" || value === "long-names" || value === "phased-moved" || value === "heatmap-remote") return value;
   return "default";
 }
 
@@ -93,6 +93,9 @@ export function getMockTrainPlans(): UserWorkoutPlan[] {
         exercise_name: `${entry.exercise_name} with a deliberately long catalog activity name ${exerciseIndex + 1}`
       }))
     }));
+  }
+  if(variant==="heatmap-remote"){
+    activeDays=activeDays.map((item,di)=>({...item,exercises:item.exercises.map((entry,ei)=>({...entry,source_workout_id:`91000000-0000-4000-8000-${String(di*10+ei+1).padStart(12,"0")}`}))}));
   }
   // QA-only variant: the template weekday deliberately differs from the
   // materialized occurrence date so a calendar keyed by weekday cannot pass.
