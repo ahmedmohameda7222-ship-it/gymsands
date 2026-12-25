@@ -5,14 +5,14 @@
   "auditedRepositoryCommit": "dfa14c3bc2c1524ff185b1ee4e170f4537a80230",
   "productionMigrationCount": 63,
   "schemaVerifiedUntrackedCount": 0,
-  "pendingCount": 1,
-  "unresolvedCount": 1,
+  "pendingCount": 0,
+  "unresolvedCount": 0,
   "historyRepair": {
-    "state": "pending",
+    "state": "reconciled",
     "schemaAppliedUntrackedCount": 0,
-    "pendingCount": 1,
-    "unresolvedCount": 1,
-    "note": "Main Production history reconciled through 20261013070122_food_catalog_plan9_cross_batch_source_fact_idempotency with 133 physical migration records, 63 exact-file applied repository entries and three Plan 9 applied-version aliases. All Production Food, batch, run, Owner, grant, generation, SearchDocument counts still zero; current-generation NULL; compatibility marker 20260724232734 unchanged. New Plan 9 80\u2192363 isolated real DB integration GREEN. Do not replay already applied migrations. Individual Production Food/Owner authorization gates remain closed. On 2026-12-24 the two MCP migrations were applied once to Plaivra Main Production (owner-authorized), actual generated identities 20261224110902_mcp_rotating_refresh_tokens and 20261224110914_mcp_workout_catalog_snapshot_linkage. Current physical count 135; exact-file count remains 63. Readback matched all four changed function bodies byte-for-byte, OAuth rows remained 25, workout muscle snapshots 18, verified exercise provider links 9, runtime compatibility marker 20260724232734 unchanged. The earlier capture/evidence remains historical. Application deployment not performed. Do not replay. Subsequently 20261224113932_workout_history_first_page_bundle was applied once and verified against exact source, privileges, synthetic owner empty read and foreign actor rejection; physical count 136, exact-file count still 63; no application deployment or compatibility marker promotion. The owner-authorized workout program phases migration was applied once as 20261224161200_workout_program_phases, with 17 exact routine body readbacks and legacy counts preserved; physical history 137, marker unchanged. Do not replay. The owner-authorized independent MCP read limit was applied once as 20261224174635_mcp_read_rate_limit; physical history 138, exact-file count 63, previous write function unchanged. Do not replay. Both owner-authorized custom exercise migrations applied once as 20261224175846_mcp_user_custom_exercise and 20261224175853_custom_exercise_workload_model; physical history 140, exact-file count 63, all six final routine bodies and privileges verified, RLS preserved, zero custom rows before and after. Do not replay."
+    "pendingCount": 0,
+    "unresolvedCount": 0,
+    "note": "Main Production history reconciled through 20261013070122_food_catalog_plan9_cross_batch_source_fact_idempotency with 133 physical migration records, 63 exact-file applied repository entries and three Plan 9 applied-version aliases. All Production Food, batch, run, Owner, grant, generation, SearchDocument counts still zero; current-generation NULL; compatibility marker 20260724232734 unchanged. New Plan 9 80\u2192363 isolated real DB integration GREEN. Do not replay already applied migrations. Individual Production Food/Owner authorization gates remain closed. On 2026-12-24 the two MCP migrations were applied once to Plaivra Main Production (owner-authorized), actual generated identities 20261224110902_mcp_rotating_refresh_tokens and 20261224110914_mcp_workout_catalog_snapshot_linkage. Current physical count 135; exact-file count remains 63. Readback matched all four changed function bodies byte-for-byte, OAuth rows remained 25, workout muscle snapshots 18, verified exercise provider links 9, runtime compatibility marker 20260724232734 unchanged. The earlier capture/evidence remains historical. Application deployment not performed. Do not replay. Subsequently 20261224113932_workout_history_first_page_bundle was applied once and verified against exact source, privileges, synthetic owner empty read and foreign actor rejection; physical count 136, exact-file count still 63; no application deployment or compatibility marker promotion. The owner-authorized workout program phases migration was applied once as 20261224161200_workout_program_phases, with 17 exact routine body readbacks and legacy counts preserved; physical history 137, marker unchanged. Do not replay. The owner-authorized independent MCP read limit was applied once as 20261224174635_mcp_read_rate_limit; physical history 138, exact-file count 63, previous write function unchanged. Do not replay. Both owner-authorized custom exercise migrations applied once as 20261224175846_mcp_user_custom_exercise and 20261224175853_custom_exercise_workload_model; physical history 140, exact-file count 63, all six final routine bodies and privileges verified, RLS preserved, zero custom rows before and after. Do not replay. Owner-authorized reviewed blob b180b4975365f1e101dd298983fdf04a7f090384 applied once to Main Production as 20261225165641_library_v2_session_mapping_bridge. Verified 584/584 exact published Library V2 profiles, canonical identities, mapping entries, provenance and local checksums; 575 new verified links, nine existing identities preserved. Three routine bodies match reviewed SQL, actor and grant boundaries verified, 10 custom exercises, three snapshots, snapshot-item and scheduled-session aggregate hashes and compatibility marker unchanged. Do not replay. Physical migration history 141, exact-file count 63, pending/unresolved zero."
   },
   "entries": [
     {
@@ -937,9 +937,11 @@
     },
     {
       "localFile": "20261225161759_library_v2_session_mapping_bridge.sql",
-      "state": "pending",
-      "note": "Published Library strength release bridge: exact 584-entry projection, deduplicated frozen mapping reads, and preserved completed/cancelled snapshots and scheduling verified on native PostgreSQL 17 and PGlite. Isolated mixed-session logging, restart and conditional phase progression passed. Awaiting owner authorization; apply once. No Production writes yet."
+      "state": "applied_version_alias",
+      "note": "differs; Owner-authorized reviewed blob b180b4975365f1e101dd298983fdf04a7f090384 applied once to Main Production as 20261225165641_library_v2_session_mapping_bridge. Verified 584/584 exact published Library V2 profiles, canonical identities, mapping entries, provenance and local checksums; 575 new verified links, nine existing identities preserved. Three routine bodies match reviewed SQL, actor and grant boundaries verified, 10 custom exercises, three snapshots, snapshot-item and scheduled-session aggregate hashes and compatibility marker unchanged. Do not replay.",
+      "productionVersion": "20261225165641",
+      "productionName": "library_v2_session_mapping_bridge"
     }
   ],
-  "productionRecordCount": 140
+  "productionRecordCount": 141
 }
