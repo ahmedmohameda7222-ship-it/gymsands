@@ -1,4 +1,5 @@
 import type { WorkoutSessionPrescriptionItem } from "@/types";
+import { parseExplicitPhasedStrengthReps } from "@/lib/workouts/phased-prescription-target";
 
 export type ActiveWorkoutExecutionCapability =
   | { supported: true; contract: "strength_reps_weight_v1" | "phased_strength_timed_v1"; source: "structured" | "legacy_compatibility" }
@@ -54,14 +55,9 @@ export function explicitPhasedStrengthTarget(item: WorkoutSessionPrescriptionIte
   const raw = item.rawCompatibilityPrescription ?? {};
   if (!set || set.targets.length || raw.activity_kind !== "strength" ||
       Object.keys(raw).some(key => !legacyNeutralKeys.has(key) && !legacyStrengthKeys.has(key))) return null;
-  if (typeof raw.reps !== "string") return null;
-  const text = raw.reps.trim();
-  const match = /^(\d{1,5})(?:\s*[-–—]\s*(\d{1,5}))?\s*(seconds?|secs?|s)?(?:\s*(?:each side|per side|\/side))?$/i.exec(text);
-  if (!match) return null;
-  if (match[3] && Object.keys(raw).some(key => legacyStrengthKeys.has(key) && key !== "reps" && raw[key] != null)) return null;
-  const min = Number(match[1]), max = Number(match[2] ?? match[1]);
-  if (min < 1 || max < min || max > (match[3] ? 86400 : 1000)) return null;
-  return { kind: match[3] ? "duration" as const : "repetitions" as const, min, max, label: text };
+  const target=parseExplicitPhasedStrengthReps(raw.reps);
+  if (target?.kind==="duration" && Object.keys(raw).some(key => legacyStrengthKeys.has(key) && key !== "reps" && raw[key] != null)) return null;
+  return target;
 }
 
 export function resolveActiveWorkoutExecutionCapability(

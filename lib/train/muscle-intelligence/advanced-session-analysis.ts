@@ -1,3 +1,4 @@
+import { isExplicitNonResistancePrescription } from "@/lib/workouts/phased-prescription-target";
 import { calculateMuscleLoad } from "./calculate-muscle-load";
 import {
   calculateAdvancedExposure,
@@ -131,6 +132,7 @@ export function buildAdvancedSessionMuscleAnalysis(input: BuildSessionMuscleAnal
   const advancedItems: AdvancedMuscleWorkItem[] = [];
   const broadItems: MuscleLoadWorkItem[] = [];
   for (const item of [...input.items].sort((left, right) => left.item_order - right.item_order || compareText(left.id, right.id))) {
+    if (isExplicitNonResistancePrescription(item.planned_prescription)) continue;
     const useActual = input.mode !== "planned" && item.actual_target_type !== null;
     const mapping = mappingFor(item, useActual, mappings);
     const performedSets = input.mode === "planned" ? 0 : performedSetCount(item, input);

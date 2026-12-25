@@ -90,3 +90,10 @@ describe("Library V2 plan mappings", () => {
     expect(result.coverage.includedItemCount).toBe(0);
   });
 });
+
+it("does not inflate plan resistance work or unmapped coverage with explicit timed activities",()=>{
+ const items=[{id:bench.reference.targetId,sets:3,activity_kind:"strength",reps:"10"},{id:bench.reference.targetId,sets:2,activity_kind:"strength",reps:"20–30 sec each side"},{id:"unknown-mobility",sets:2,activity_kind:"mobility",duration_seconds:45}];
+ const result=calculatePlanAdvancedMuscleExposure({scope:"entire_plan",days:[{exercises:items}]});
+ expect(result.coverage).toEqual({totalItemCount:1,includedItemCount:1,unmappedItemCount:0});
+ expect(result.targets.find(t=>t.targetId==="pectoralis.middle")?.rawExposure).toBe(calculatePlanAdvancedMuscleExposure({scope:"entire_plan",days:[{exercises:[items[0]]}]}).targets.find(t=>t.targetId==="pectoralis.middle")?.rawExposure);
+});

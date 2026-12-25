@@ -146,3 +146,13 @@ describe("versioned session muscle analysis", () => {
     })).toThrowError(expect.objectContaining<Partial<SessionMuscleAnalysisError>>({ code: "unsupported_snapshot_version", status: 409 }));
   });
 });
+
+it("excludes explicit duration-only activities from resistance coverage, not just their load",()=>{
+ const strength={...v2Item,planned_prescription:{activity_kind:"strength",reps:"10",sets:3}};
+ const timed={...v2Item,id:"timed",item_order:2,planned_prescription:{activity_kind:"mobility",duration_seconds:60,sets:3}};
+ const timedWithoutMapping={...timed,id:"timed-no-map",item_order:3,planned_mapping_set_id:null,planned_mapping_version:null,planned_mapping_checksum:null,planned_mapping_schema_version:null};
+ const hold={...v2Item,id:"hold",item_order:4,planned_prescription:{activity_kind:"strength",reps:"20–30 sec each side",sets:2}};
+ const result=buildVersionedSessionMuscleAnalysis({...v1Input,snapshot:v2Snapshot,items:[strength,timed,timedWithoutMapping,hold],globalMappings:[v2Mapping]});
+ expect(result.analysis).toMatchObject({kind:"advanced",coverage:{totalItemCount:1,includedItemCount:1,unmappedItemCount:0}});
+ if(result.analysis && "kind" in result.analysis && result.analysis.kind==="advanced")expect(result.analysis.targets.find(t=>t.targetId==="pectoralis.upper")?.rawExposure).toBe(3);
+});

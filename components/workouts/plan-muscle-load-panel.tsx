@@ -1,5 +1,7 @@
 "use client";
 
+import { isExplicitNonResistancePrescription } from "@/lib/workouts/phased-prescription-target";
+
 import { useEffect, useMemo, useState } from "react";
 
 import { MuscleHeatMap, type MuscleHeatMapState } from "@/components/train/muscle-heat-map/muscle-heat-map";
@@ -61,7 +63,7 @@ export function PlanMuscleLoadPanel({
   const selectedIds = useMemo(() => {
     const selection = scope === "current_day" ? days.slice(activeDayIndex,activeDayIndex+1) : days;
     // Local curated legacy IDs do not require network lookups.
-    return [...new Set(selection.flatMap(day=>day.exercises.map(planMappingIdentifier)).filter((id): id is string=>Boolean(id)&&!getReviewedAdvancedMappingByExerciseId(id)))].sort().join(",");
+    return [...new Set(selection.flatMap(day=>day.exercises.filter(exercise=>!isExplicitNonResistancePrescription(exercise)).map(planMappingIdentifier)).filter((id): id is string=>Boolean(id)&&!getReviewedAdvancedMappingByExerciseId(id)))].sort().join(",");
   },[days,scope,activeDayIndex]);
   const shouldLoad = selectedIds.length>0 && (variant!=="details" || detailOpen);
   const [resolvedMappings,setResolvedMappings] = useState<{key:string;mappings:LibraryPlanMappings}|null>(null);
