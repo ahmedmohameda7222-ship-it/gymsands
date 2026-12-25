@@ -4,6 +4,10 @@ import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const auth = vi.hoisted(() => ({ getSession: vi.fn() }));
+vi.mock("@/lib/supabase/client", () => ({ supabase: { auth: { getSession: auth.getSession } } }));
+vi.mock("@/lib/env", () => ({ env: { useMockAuth: false } }));
+
 import type { Phase3SessionAnalysisContract } from "@/lib/train/muscle-intelligence/session-analysis-contract";
 import {
   resolveActiveWorkoutMuscleLoadAnalysis,
@@ -70,12 +74,13 @@ let observed: ActiveWorkoutMuscleLoadController | null = null;
 
 function Harness({
   sessionId,
-  refreshRevision
+  refreshRevision, mode = "active"
 }: {
   sessionId: string | null;
   refreshRevision: number;
+  mode?: "active" | "completed";
 }) {
-  const controller = useActiveWorkoutMuscleLoad({ sessionId, refreshRevision });
+  const controller = useActiveWorkoutMuscleLoad({ sessionId, refreshRevision, mode });
   useEffect(() => {
     observed = controller;
   }, [controller]);
@@ -101,6 +106,8 @@ describe("AW-6 active workout Muscle Load controller", () => {
       .IS_REACT_ACT_ENVIRONMENT = true;
     observed = null;
     vi.stubGlobal("fetch", vi.fn());
+    auth.getSession.mockReset();
+    auth.getSession.mockResolvedValue({data:{session:{access_token:"member-token-1"}},error:null});
   });
 
   afterEach(() => {
@@ -122,7 +129,7 @@ describe("AW-6 active workout Muscle Load controller", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenLastCalledWith(
       "/api/workouts/sessions/session-1/muscle-analysis?mode=active",
-      expect.objectContaining({ cache: "no-store", signal: expect.any(AbortSignal) })
+      expect.objectContaining({ cache: "no-store", signal: expect.any(AbortSignal), headers: expect.objectContaining({ Authorization: "Bearer member-token-1" }) })
     );
 
     await act(async () => {
@@ -138,6 +145,37 @@ describe("AW-6 active workout Muscle Load controller", () => {
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
     await act(async () => runtime.root.unmount());
+  });
+
+  it("does not send an anonymous request and retries with the current member token", async () => {
+    auth.getSession.mockResolvedValueOnce({data:{session:null},error:null});
+    const request = vi.mocked(fetch);
+    request.mockImplementation((_url, init) => {
+      const token = new Headers(init?.headers).get("authorization");
+      return token === "Bearer refreshed-member-token" ? response(payload()) : response({error:"Sign in required"},401);
+    });
+    const runtime=await render("session-1");
+    expect(request).not.toHaveBeenCalled();
+    expect(observed?.state).toBe("error");
+    auth.getSession.mockResolvedValueOnce({data:{session:{access_token:"refreshed-member-token"}},error:null});
+    await act(async()=>observed?.reload());
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(observed?.state).toBe("ready");
+    await act(async()=>runtime.root.unmount());
+  });
+
+  it("authenticates completed review and never sends an obsolete session request while token lookup is pending", async () => {
+    const waiting = deferred<{data:{session:{access_token:string}},error:null}>();
+    auth.getSession.mockImplementationOnce(()=>waiting.promise);
+    vi.mocked(fetch).mockImplementation(()=>response(payload()));
+    const runtime=await render("session-1");
+    expect(fetch).not.toHaveBeenCalled();
+    await act(async()=>runtime.root.render(<Harness sessionId="session-2" refreshRevision={0} mode="completed"/>));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith("/api/workouts/sessions/session-2/muscle-analysis?mode=completed",expect.objectContaining({headers:expect.objectContaining({Authorization:"Bearer member-token-1"})}));
+    await act(async()=>waiting.resolve({data:{session:{access_token:"obsolete-token"}},error:null}));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await act(async()=>runtime.root.unmount());
   });
 
   it("ignores a stale response and keeps the newest generation", async () => {

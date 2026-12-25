@@ -46,3 +46,34 @@ it("reads the current published mapping for an exact provider-linked legacy exer
  expect(await res.json()).toMatchObject({mappings:{[legacyId]:{mappingSetId:mappingId,targetId:legacyId,mappingVersion:3,entries:[{muscleId:"latissimus.middle"}]}}});
  expect(mocks.getActivityByIdentifier).not.toHaveBeenCalled();
 });
+
+it("uses the verified local Library mirror for exact strength identities even when the catalog is unavailable",async()=>{
+ const mappingId="22222222-2222-4222-8222-222222222222";
+ const source=`library_v2:e6dc6eaf-aba2-5be5-b089-331aeee4f023:revision:${revisionId}:profile:${mappingId}:version:1:remote_checksum:${"c".repeat(64)}:item_checksum:${"d".repeat(64)}`;
+ const row={id:mappingId,exercise_id:id,mapping_version:1,schema_version:"exercise_muscle_mapping_v2",checksum:"e".repeat(64),source,exercises:{is_global:true,is_approved:true,source:"plaivra_library_v2",source_id:id},exercise_muscle_mapping_entries:[{muscle_id:"pectoralis.middle",role:"primary",contribution:1,side_scope:"bilateral",sort_order:1}]};
+ const from=vi.fn((table:string)=>({select(){return this},eq(){return this},maybeSingle:async()=>({data:table==="exercise_muscle_mapping_sets"?row:null,error:null})}));
+ mocks.requireEligibleUser.mockResolvedValueOnce({user:{id:"fixture"},supabase:{from}});
+ mocks.getActivityByIdentifier.mockRejectedValueOnce(new LibraryProviderError("catalog_network_error"));
+ const res=await GET(request(id));
+ expect(await res.json()).toMatchObject({mappings:{[id]:{targetId:id,mappingSetId:mappingId,entries:[{muscleId:"pectoralis.middle"}]}}});
+ expect(mocks.getActivityByIdentifier).not.toHaveBeenCalled();
+});
+
+it("does not trust an ordinary global row or mismatched mirror identity",async()=>{
+ const row={id:"22222222-2222-4222-8222-222222222222",exercise_id:id,mapping_version:1,schema_version:"exercise_muscle_mapping_v2",checksum:"e".repeat(64),source:"ordinary local mapping",exercises:{is_global:true,is_approved:true,source:"plaivra_library_v2",source_id:other},exercise_muscle_mapping_entries:[{muscle_id:"pectoralis.middle",role:"primary",contribution:1,side_scope:"bilateral",sort_order:1}]};
+ mocks.requireEligibleUser.mockResolvedValueOnce({user:{id:"fixture"},supabase:{from:(table:string)=>({select(){return this},eq(){return this},maybeSingle:async()=>({data:table==="exercise_muscle_mapping_sets"?row:null,error:null})})}});
+ mocks.getActivityByIdentifier.mockRejectedValueOnce(new LibraryProviderError("catalog_network_error"));
+ expect(await(await GET(request(id))).json()).toEqual({mappings:{[id]:null}});
+ expect(mocks.getActivityByIdentifier).toHaveBeenCalledWith(id,{locale:"en"});
+});
+
+it("resolves the reviewed provider alias to its canonical published mirror while preserving the requested identity",async()=>{
+ const providerId="0ee93d25-ad3a-46a1-b3d8-d94a7d04ecb2";
+ const {getReviewedAdvancedMappingByProviderActivityId}=await import("@/lib/train/muscle-intelligence/advanced-mapping-registry");
+ const canonical=getReviewedAdvancedMappingByProviderActivityId(providerId)!.reference.targetId;
+ const mappingId="22222222-2222-4222-8222-222222222222";
+ const row={id:mappingId,exercise_id:canonical,mapping_version:3,schema_version:"exercise_muscle_mapping_v2",checksum:"e".repeat(64),source:`library_v2:e6dc6eaf-aba2-5be5-b089-331aeee4f023:revision:${revisionId}:profile:${mappingId}:version:1:remote_checksum:${"c".repeat(64)}:item_checksum:${"d".repeat(64)}`,exercises:{is_global:true,is_approved:true,source:"plaivra_curated",source_id:"legacy"},exercise_muscle_mapping_entries:[{muscle_id:"latissimus.middle",role:"primary",contribution:1,side_scope:"bilateral",sort_order:1}]};
+ mocks.requireEligibleUser.mockResolvedValueOnce({user:{id:"fixture"},supabase:{from:(table:string)=>({select(){return this},eq(){return this},maybeSingle:async()=>({data:table==="exercise_muscle_mapping_sets"?row:null,error:null})})}});
+ expect(await(await GET(request(providerId))).json()).toMatchObject({mappings:{[providerId]:{targetId:providerId,mappingSetId:mappingId,mappingVersion:3}}});
+ expect(mocks.getActivityByIdentifier).not.toHaveBeenCalled();
+});

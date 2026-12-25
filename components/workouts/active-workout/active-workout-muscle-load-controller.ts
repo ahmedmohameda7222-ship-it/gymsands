@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { env } from "@/lib/env";
+import { supabase } from "@/lib/supabase/client";
 import type { AdvancedExposureResult } from "@/lib/train/muscle-intelligence/advanced-exposure";
 import type { MuscleLoadAnalysisResult } from "@/lib/train/muscle-intelligence/calculate-muscle-load";
 import {
@@ -127,10 +129,14 @@ export function useActiveWorkoutMuscleLoad({
     setFailed(false);
 
     try {
+      const session = supabase ? await supabase.auth.getSession() : null;
+      const token = session?.data.session?.access_token || (env.useMockAuth ? "plaivra-local-qa" : "");
+      if (abortController.signal.aborted || generation !== requestGenerationRef.current) return;
+      if (!token) throw new Error("Please sign in again.");
       const analysisModeQuery = mode === "active" ? "mode=active" : "mode=completed";
       const response = await fetch(
         `/api/workouts/sessions/${encodeURIComponent(sessionId)}/muscle-analysis?${analysisModeQuery}`,
-        { cache: "no-store", signal: abortController.signal }
+        { cache: "no-store", credentials: "same-origin", signal: abortController.signal, headers: { Accept: "application/json", Authorization: `Bearer ${token}` } }
       );
       const payload: unknown = await response.json().catch(() => null);
       if (!response.ok || !isAnalysisPayload(payload)) {
