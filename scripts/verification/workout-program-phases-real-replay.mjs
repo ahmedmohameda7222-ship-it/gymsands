@@ -116,10 +116,15 @@ const rowMachine=libraryBySlug("chest_supported_row_machine");
 const deadBug=libraryBySlug("dead_bug");
 const remotePlank=libraryBySlug("front_plank");
 const remoteLat=libraryBySlug("lat_pulldown");
+const customId="33333333-3333-4333-8333-333333333333";
+const customName="Synthetic private supported row";
+const customEntries=rowMachine.entries.map(([muscleId,role,contribution,sideScope],index)=>({muscleId,role,contribution,sideScope,sortOrder:index+1}));
+const custom=(await client.query("select public.create_mcp_custom_exercise_with_workload_atomic($1,$2,$3,'machine','Synthetic fixture only',$4::jsonb,'resistance_sets') as exercise",[u,customId,customName,JSON.stringify(customEntries)])).rows[0].exercise;
+assert.equal(custom.exercise_id,customId);
 const movement=(row,reps,sets=2)=>({exercise_name:row.name,source_workout_id:row.id,sets,reps,rest_seconds:45,category:"strength",block_type:"strength",activity_kind:"strength",target_rir:4});
 const mixedDay=(n,weekday,name)=>({day_number:n,weekday,day_name:name,session_duration_minutes:75,exercises:[
  {exercise_name:remotePlank.name,source_workout_id:remotePlank.id,sets:1,duration_seconds:60,rest_seconds:0,category:"warmup",block_type:"warmup",activity_kind:"mobility"},
- movement(rowMachine,"10–12"),movement(deadBug,"6 each side"),movement(remoteLat,"10–12"),movement(remotePlank,"20–30 sec each side")
+ movement(rowMachine,"10–12"),movement(deadBug,"6 each side"),movement(remoteLat,"10–12"),movement(remotePlank,"20–30 sec each side"),movement({id:customId,name:customName},"8–10")
 ]});
 const mixedPlan={name:"Synthetic mixed bridge replay",source:"chatgpt",duration_weeks:8,idempotency_key:"native-mixed-bridge-0001",phases:[
  {phase_number:1,name:"Return",duration_weeks:2,target_rir:4,min_session_duration_minutes:60,max_session_duration_minutes:75,days:[mixedDay(1,"Monday","Upper A"),mixedDay(2,"Tuesday","Lower A"),mixedDay(3,"Thursday","Full Body")]},
@@ -133,9 +138,15 @@ await client.query("update public.user_workout_sessions set scheduled_date='2026
 const moved=(await client.query("select scheduled_date::text,status from public.user_workout_sessions where id=$1",[firstScheduled.id])).rows[0];
 assert.deepEqual(moved,{scheduled_date:"2026-12-25",status:"scheduled"});
 const mixedStarted=(await client.query("select public.start_or_resume_workout_session_atomic($1,$2,$3) as result",[u,firstScheduled.plan_day_id,firstScheduled.id])).rows[0].result.session;
+const mixedResumed=(await client.query("select public.start_or_resume_workout_session_atomic($1,$2,$3) as result",[u,firstScheduled.plan_day_id,firstScheduled.id])).rows[0].result;
+assert.equal(mixedResumed.session.id,mixedStarted.id);
+assert.equal(mixedResumed.resumed,true);
 const mixedSnapshot=(await client.query("select id,completeness,reason_codes from public.workout_session_muscle_snapshots where workout_session_id=$1",[mixedStarted.id])).rows[0];
-const entries=(await client.query("select id,item_order,source_plan_exercise_id,planned_prescription,planned_mapping_set_id,activity_name_snapshot from public.workout_session_muscle_snapshot_items where snapshot_id=$1 order by item_order",[mixedSnapshot.id])).rows;
-assert.equal(entries.length,5);
+const entries=(await client.query("select id,item_order,source_plan_exercise_id,planned_prescription,planned_mapping_set_id,planned_custom_exercise_id,planned_custom_mapping_set_id,planned_custom_mapping_entries,activity_name_snapshot from public.workout_session_muscle_snapshot_items where snapshot_id=$1 order by item_order",[mixedSnapshot.id])).rows;
+assert.equal(entries.length,6);
+assert.equal(entries[5].planned_custom_exercise_id,customId);
+assert.equal(entries[5].planned_custom_mapping_set_id,custom.mapping_set_id);
+assert.deepEqual(entries[5].planned_custom_mapping_entries.sort((a,b)=>a.sortOrder-b.sortOrder),customEntries);
 for(const [idx,activity] of [[1,rowMachine],[2,deadBug],[3,remoteLat],[4,remotePlank]])assert.equal(entries[idx].planned_mapping_set_id,activity.profile_id);
 assert.equal(mixedSnapshot.completeness,"complete");
 const frozenMappings=(await client.query("select * from public.get_workout_session_frozen_global_mappings($1,$2)",[u,mixedStarted.id])).rows;
@@ -166,6 +177,18 @@ assert.ok(actualMetrics.some(m=>m.metric_key==="repetitions"&&Number(m.value)===
 await client.query("select public.complete_workout_session_atomic($1,$2,null,70,null)",[u,mixedStarted.id]);
 const mixedCompleted=(await client.query("select status,completed_at from public.workout_sessions where id=$1",[mixedStarted.id])).rows[0];
 assert.equal(mixedCompleted.status,"completed");
+const completedOccurrence=(await client.query("select id,status,scheduled_date::text from public.user_workout_sessions where id=$1",[firstScheduled.id])).rows[0];
+assert.deepEqual(completedOccurrence,{id:firstScheduled.id,status:"completed",scheduled_date:"2026-12-25"});
+const mixedQualifying=(await client.query("select item_order,performed_total_sets,performed_qualifying_sets from public.workout_session_muscle_snapshot_items where snapshot_id=$1 order by item_order",[mixedSnapshot.id])).rows;
+assert.equal(mixedQualifying[0].performed_total_sets,1);assert.equal(mixedQualifying[4].performed_total_sets,1);assert.equal(mixedQualifying[5].performed_qualifying_sets,1);
+// Terminal counters preserve completed activity events. Resistance analysis filters timed prescriptions before using these counters.
+if(process.env.QA_NATIVE_MUSCLE_FIXTURE){
+ const snapshot=(await client.query("select * from public.workout_session_muscle_snapshots where id=$1",[mixedSnapshot.id])).rows[0];
+ const data=(await client.query("select * from public.workout_session_muscle_snapshot_items where snapshot_id=$1 order by item_order",[mixedSnapshot.id])).rows;
+ fs.writeFileSync(process.env.QA_NATIVE_MUSCLE_FIXTURE,JSON.stringify({mode:"completed",snapshot,items:data,globalMappings:frozenMappings,completedLogs:[]}));
+}
+assert.equal((await client.query("select count(*)::int c from public.user_workout_sessions where user_workout_plan_id=$1",[mixed.id])).rows[0].c,6);
+console.log("PASS mapped private resistance exercise frozen and counted, two duration activities retain completion events, phase 2 remains held");
 assert.equal((await client.query("select completeness from public.workout_session_muscle_snapshots where id=$1",[mixedSnapshot.id])).rows[0].completeness,"complete");
 console.log("PASS real timed hold and per-side repetitions save and complete without fabricated reps or load");
 const mixedCurrent=(await client.query("select updated_at::text from public.user_workout_plans where id=$1",[mixed.id])).rows[0];
