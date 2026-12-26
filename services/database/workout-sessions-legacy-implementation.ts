@@ -274,22 +274,37 @@ export async function startWorkoutDaySession(
 ) {
   requireWorkoutPersistence(userId, "Workout session");
   if (!isUuid(day.id)) throw new Error("Workout day is invalid.");
-  const scheduledResult = await supabase!
-    .from("user_workout_sessions")
-    .select("id")
+  // An existing attempt is bound to its original scheduled occurrence, even
+  // after midnight. Resolve by today's date only when no occurrence is pinned.
+  const activeResult = await supabase!
+    .from("workout_sessions")
+    .select("scheduled_session_id")
     .eq("user_id", userId)
     .eq("plan_day_id", day.id)
-    .eq("scheduled_date", todayIso())
-    .in("status", ["scheduled", "started"])
-    .limit(1)
+    .eq("status", "started")
     .maybeSingle();
-  if (scheduledResult.error) throw scheduledResult.error;
+  if (activeResult.error) throw activeResult.error;
+
+  let scheduledSessionId: string | null = activeResult.data?.scheduled_session_id ?? null;
+  if (!scheduledSessionId) {
+    const scheduledResult = await supabase!
+      .from("user_workout_sessions")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("plan_day_id", day.id)
+      .eq("scheduled_date", todayIso())
+      .in("status", ["scheduled", "started"])
+      .limit(1)
+      .maybeSingle();
+    if (scheduledResult.error) throw scheduledResult.error;
+    scheduledSessionId = scheduledResult.data?.id ?? null;
+  }
   const { data, error } = await supabase!.rpc(
     "start_or_resume_workout_session_atomic",
     {
       p_user_id: userId,
       p_plan_day_id: day.id,
-      p_scheduled_session_id: scheduledResult.data?.id ?? null,
+      p_scheduled_session_id: scheduledSessionId,
     },
   );
   if (error) {

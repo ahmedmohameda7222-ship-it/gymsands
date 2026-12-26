@@ -15,16 +15,21 @@ const { state, supabase, verifiedRecordFetch } = vi.hoisted(() => {
     rpcData: Record<string, unknown>;
     rpcError: Record<string, { message: string } | undefined>;
     singleData: unknown;
+    singleDataByTable: Record<string, unknown>;
+    singleErrorByTable: Record<string, { message: string }>;
     orderData: unknown[];
-  } = { rpcData: {}, rpcError: {}, singleData: null, orderData: [] };
+  } = { rpcData: {}, rpcError: {}, singleData: null, singleDataByTable: {}, singleErrorByTable: {}, orderData: [] };
 
-  function from() {
+  function from(table: string) {
     let insertedPayload: unknown;
     const builder = {
       select() { return builder; },
       eq() { return builder; },
       limit() { return builder; },
-      maybeSingle: vi.fn(async () => ({ data: state.singleData, error: null })),
+      maybeSingle: vi.fn(async () => ({
+        data: Object.prototype.hasOwnProperty.call(state.singleDataByTable, table) ? state.singleDataByTable[table] : state.singleData,
+        error: state.singleErrorByTable[table] ?? null
+      })),
       single: vi.fn(async () => ({ data: state.singleData ?? insertedPayload, error: null })),
       order: vi.fn(async () => ({ data: state.orderData, error: null })),
       insert: vi.fn((payload: unknown) => { insertedPayload = payload; return builder; }),
@@ -112,6 +117,8 @@ beforeEach(() => {
   state.rpcData = {};
   state.rpcError = {};
   state.singleData = null;
+  state.singleDataByTable = {};
+  state.singleErrorByTable = {};
   state.orderData = [];
   vi.clearAllMocks();
   verifiedRecordFetch.mockResolvedValue(new Response(JSON.stringify({ status: "current" }), { status: 200 }));
@@ -249,8 +256,9 @@ describe("atomic plan-day workout sessions", () => {
   };
   const day = { ...plan.days[0], plan: { id: planId, user_id: userId, name: plan.name, is_active: true } } as WorkoutPlanDaySession;
 
-  it("starts or resumes a plan day with one RPC", async () => {
-    state.singleData = { id: scheduledId };
+  it("starts a new plan day using today's occurrence with one RPC", async () => {
+    state.singleDataByTable.workout_sessions = null;
+    state.singleDataByTable.user_workout_sessions = { id: scheduledId };
     state.rpcData.start_or_resume_workout_session_atomic = { session, resumed: false };
     const { getOrStartWorkoutDaySession } = await import("@/services/database/workout-sessions");
     await expect(getOrStartWorkoutDaySession(userId, day)).resolves.toMatchObject({ id: sessionId });
@@ -259,6 +267,41 @@ describe("atomic plan-day workout sessions", () => {
       p_plan_day_id: dayId,
       p_scheduled_session_id: scheduledId
     });
+  });
+
+  it("resumes the original scheduled occurrence after midnight, even with no occurrence today", async () => {
+    state.singleDataByTable.workout_sessions = { scheduled_session_id: scheduledId };
+    state.singleDataByTable.user_workout_sessions = null;
+    state.rpcData.start_or_resume_workout_session_atomic = {
+      session: { ...session, scheduled_session_id: scheduledId }, resumed: true
+    };
+    const { getOrStartWorkoutDaySession } = await import("@/services/database/workout-sessions");
+    await expect(getOrStartWorkoutDaySession(userId, day)).resolves.toMatchObject({ id: sessionId, scheduled_session_id: scheduledId });
+    expect(supabase.rpc).toHaveBeenCalledExactlyOnceWith("start_or_resume_workout_session_atomic", {
+      p_user_id: userId,
+      p_plan_day_id: dayId,
+      p_scheduled_session_id: scheduledId
+    });
+    expect(supabase.from).not.toHaveBeenCalledWith("user_workout_sessions");
+  });
+
+  it("does not replace yesterday's active scheduled occurrence with today's occurrence", async () => {
+    const todaysScheduleId = "99999999-9999-4999-8999-999999999999";
+    state.singleDataByTable.workout_sessions = { scheduled_session_id: scheduledId };
+    state.singleDataByTable.user_workout_sessions = { id: todaysScheduleId };
+    state.rpcData.start_or_resume_workout_session_atomic = { session, resumed: true };
+    const { getOrStartWorkoutDaySession } = await import("@/services/database/workout-sessions");
+    await getOrStartWorkoutDaySession(userId, day);
+    expect(supabase.rpc).toHaveBeenCalledExactlyOnceWith("start_or_resume_workout_session_atomic", {
+      p_user_id: userId, p_plan_day_id: dayId, p_scheduled_session_id: scheduledId
+    });
+  });
+
+  it("does not start a new occurrence if the active session lookup failed", async () => {
+    state.singleErrorByTable.workout_sessions = { message: "read failed" };
+    const { getOrStartWorkoutDaySession } = await import("@/services/database/workout-sessions");
+    await expect(getOrStartWorkoutDaySession(userId, day)).rejects.toMatchObject({ message: "read failed" });
+    expect(supabase.rpc).not.toHaveBeenCalled();
   });
 
   it("serializes final logs and performs one authenticated, non-blocking record refresh", async () => {
