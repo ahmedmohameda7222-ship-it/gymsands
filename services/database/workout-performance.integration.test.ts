@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { validateMcpToolInput } from "@/lib/mcp/safety";
+import { mcpTools } from "@/lib/mcp/tools";
 
 const writeService = readFileSync(
   "services/database/workout-sessions.ts",
@@ -119,6 +121,22 @@ describe("AW-3A set-write integration contract", () => {
     expect(mcpExecutor).toContain('AW3A_MCP_METRIC_SOURCE = "chatgpt"');
     expect(mcpExecutor).toContain('AW3A_MCP_METRIC_SOURCE_PROVIDER = "openai"');
     expect(migration).toContain("coalesce(auth.role(),'')='service_role'");
-    expect(mcpImplementation).not.toContain("performance_metrics:");
+    const tool = mcpTools.find((item) => item.name === "log_exercise_sets")!;
+    const set = { set_number: 1, duration_seconds: 45 };
+    const input = {
+      idempotency_key: "timed-exercise-schema-test",
+      workout_session_id: "11111111-1111-4111-8111-111111111111",
+      exercise_order: 1,
+      exercise_name: "Timed exercise",
+      sets: [set],
+    };
+    expect(validateMcpToolInput(tool, input).success).toBe(true);
+    expect(validateMcpToolInput(tool, {
+      ...input,
+      sets: [{ ...set, performance_metrics: [] }],
+    })).toMatchObject({
+      success: false,
+      errors: ["input.sets[0].performance_metrics is not an allowed field."],
+    });
   });
 });
