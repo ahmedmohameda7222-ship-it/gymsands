@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -84,9 +84,7 @@ export function DiaryPage() {
   const date = rawDate && isIsoDate(rawDate) ? rawDate : today;
   const scope = JSON.stringify([session?.user.id ?? "", date]);
   const scopeRef = useRef<string | null>(scope);
-  scopeRef.current = scope;
   const tokenRef = useRef(token);
-  tokenRef.current = token;
   const readController = useRef<AbortController | null>(null);
   const [loaded, setProjection] = useState<{ scope: string; projection: DiaryProjection } | null>(null);
   const projection = loaded?.scope === scope ? loaded.projection : null;
@@ -96,6 +94,11 @@ export function DiaryPage() {
   const [waterPending, setWaterPending] = useState(false);
   const waterIntentRef = useRef<WaterLogIntent | null>(null);
   const [planPending, setPlanPending] = useState<string | null>(null);
+
+  useLayoutEffect(() => {
+    scopeRef.current = scope;
+    tokenRef.current = token;
+  }, [scope, token]);
 
   const load = useCallback(async () => {
     if (scopeRef.current !== scope) return;
