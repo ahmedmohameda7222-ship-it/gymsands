@@ -495,6 +495,9 @@ const en = {
   checkingStatus: "Checking status…",
   retryStatus: "Retry status",
   startWorkout: "Start workout",
+  startDay: "Start day",
+  editDay: "Edit day",
+  noPlanDays: "No training days have been added to this plan.",
   resumeWorkout: "Resume workout",
   viewCompletedWorkout: "View completed workout",
   skippedToday: "Skipped today",
@@ -564,8 +567,6 @@ const en = {
   deleteDescription:
     "Permanent deletion is allowed only when the plan has no workout history. Future scheduled-only rows are removed safely. Archive keeps history and is usually safer.",
   planWeek: "Plan week",
-  planWeekDescription:
-    "Choose any calendar day to review. Training is offered only for today's scheduled workout.",
   planUnavailable: "Plan unavailable",
   planNotFound: "This workout plan could not be found.",
   backToTrain: "Back to Train",
@@ -1340,6 +1341,9 @@ const de: Dict = {
   checkingStatus: "Status wird geprüft…",
   retryStatus: "Status erneut laden",
   startWorkout: "Training starten",
+  startDay: "Trainingstag starten",
+  editDay: "Trainingstag bearbeiten",
+  noPlanDays: "Dieser Plan enthält noch keine Trainingstage.",
   resumeWorkout: "Training fortsetzen",
   viewCompletedWorkout: "Abgeschlossenes Training ansehen",
   skippedToday: "Heute übersprungen",
@@ -1410,8 +1414,6 @@ const de: Dict = {
   deleteDescription:
     "Dauerhaftes Löschen ist nur ohne Trainingsverlauf erlaubt. Nur zukünftige geplante Einträge werden sicher entfernt. Archivieren bewahrt den Verlauf.",
   planWeek: "Planwoche",
-  planWeekDescription:
-    "Wähle einen Kalendertag zur Ansicht. Training ist nur für das heutige geplante Training verfügbar.",
   planUnavailable: "Plan nicht verfügbar",
   planNotFound: "Dieser Trainingsplan wurde nicht gefunden.",
   backToTrain: "Zurück zu Training",
@@ -2294,6 +2296,9 @@ const ar: Dict = {
   checkingStatus: "جارٍ التحقق من الحالة…",
   retryStatus: "إعادة تحميل الحالة",
   startWorkout: "ابدأ التمرين",
+  startDay: "ابدأ اليوم",
+  editDay: "عدّل اليوم",
+  noPlanDays: "لم تُضف أيام تدريب إلى هذه الخطة بعد.",
   resumeWorkout: "استكمل التمرين",
   viewCompletedWorkout: "عرض التمرين المكتمل",
   skippedToday: "تم التخطي اليوم",
@@ -2360,8 +2365,6 @@ const ar: Dict = {
   deleteDescription:
     "لا يُسمح بالحذف النهائي إلا إذا لم يوجد سجل تمرين. تزال المواعيد المستقبلية فقط بأمان. الأرشفة تحفظ السجل.",
   planWeek: "أسبوع الخطة",
-  planWeekDescription:
-    "اختر أي يوم لعرضه. يتاح التدريب فقط لتمرين اليوم المجدول.",
   planUnavailable: "الخطة غير متاحة",
   planNotFound: "تعذر العثور على خطة التمرين هذه.",
   backToTrain: "العودة إلى التدريب",

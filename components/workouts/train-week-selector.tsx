@@ -52,7 +52,7 @@ export function TrainWeekSelector({
             key={item.iso}
             onClick={() => onSelect(item.iso)}
             aria-selected={selected}
-            tabIndex={selected ? 0 : -1}
+            tabIndex={selected || (!selectedIso && item.isToday) ? 0 : -1}
             aria-current={item.isToday ? "date" : undefined}
             data-week-state={item.status}
             data-week-selected={selected || undefined}

@@ -54,6 +54,11 @@ export default function WorkoutPlanEditorPage() {
   if (state === "failed") {
     return <ErrorState title={tr("editorUnavailable")} description={tr("editorLoadFallback")} fallbackHref="/my-workout/plans" fallbackLabel={tr("backToTrain")} />;
   }
-  if(loadedPlan?.program_start_date){const phase=loadedPlan.program_phases?.find(p=>p.id===search.get("phase"));if(!phase)return <ErrorState title={tr("editorUnavailable")} description={tr("editorLoadFallback")} fallbackHref={`/my-workout/plans/${loadedPlan.id}`} fallbackLabel={tr("backToTrain")}/>;return <PhasedWorkoutProgramEditor plan={loadedPlan} phase={phase} onSaved={()=>router.push(`/my-workout/plans/${loadedPlan.id}`)}/>;}
+  if (loadedPlan?.program_start_date) {
+    const phase = loadedPlan.program_phases?.find((item) => item.id === search.get("phase"));
+    const planHref = `/my-workout/plans/${loadedPlan.id}`;
+    if (!phase) return <ErrorState title={tr("editorUnavailable")} description={tr("editorLoadFallback")} fallbackHref={planHref} fallbackLabel={tr("backToTrain")} />;
+    return <PhasedWorkoutProgramEditor key={phase.id} plan={loadedPlan} phase={phase} dayId={search.get("day")} onSaved={() => router.push(planHref)} />;
+  }
   return <WorkoutPlanEditor />;
 }

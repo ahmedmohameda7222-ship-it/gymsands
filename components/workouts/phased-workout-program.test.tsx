@@ -3,9 +3,13 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect,it,vi } from "vitest";
 import { PhasedWorkoutProgramEditor,PhasedWorkoutProgramDetail } from "./phased-workout-program";
+import { addDays, todayIso } from "@/lib/date-utils";
 import type { UserWorkoutPlan } from "@/types";
 const fixture=vi.hoisted(()=>({mutate:vi.fn(),search:vi.fn(),rows:[] as unknown[]}));
-vi.mock("@/lib/i18n/train",()=>({useTrainTranslation:()=>({language:"en",dir:"ltr",locale:"en-US"})}));
+vi.mock("@/lib/i18n/train",()=>({useTrainTranslation:()=>({
+ language:"en",dir:"ltr",locale:"en-US",
+ tr:(key:string)=>({startDay:"Start day",editDay:"Edit day",resumeWorkout:"Resume workout"}[key]??key)
+})}));
 vi.mock("@/services/workouts/program-phases/client",()=>({mutateWorkoutProgram:fixture.mutate}));
 vi.mock("@/services/activity-catalog/client",()=>({searchLibraryDomainActivities:fixture.search}));
 vi.mock("@/services/database/workout-plan-loader",()=>({getWorkoutPlanById:vi.fn()}));
@@ -43,6 +47,24 @@ it("adds separately editable phases and preserves the conditional recovery check
   await click(buttons(host,"Save program")[0]);
   expect(host.querySelector("[role=alert]")).toBeTruthy();
   expect(fixture.mutate).not.toHaveBeenCalled();
+ }finally{await act(async()=>root.unmount());host.remove();}
+});
+it("opens a phase day with its exact next occurrence and a direct edit link",async()=>{
+ const today=todayIso();
+ fixture.rows=[
+  {id:"next",program_phase_id:"phase-a",plan_day_id:"day-a",scheduled_date:addDays(today,2),status:"scheduled"},
+  {id:"later",program_phase_id:"phase-a",plan_day_id:"day-a",scheduled_date:addDays(today,9),status:"scheduled"},
+  {id:"held",program_phase_id:"phase-b",plan_day_id:"day-b",scheduled_date:today,status:"scheduled"}
+ ];
+ const host=document.createElement("div");document.body.appendChild(host);const root=createRoot(host);
+ try{
+  await act(async()=>root.render(<PhasedWorkoutProgramDetail plan={{...plan,program_phases:[{...phase,start_date:today},{...plan.program_phases![1],start_date:today}]}} onUpdated={vi.fn()}/>));
+  const [day,heldDay]=host.querySelectorAll("details");
+  await click(day.querySelector("summary")!);
+  expect(day.open).toBe(true);
+  expect(day.querySelector('a[href="/workouts/session/day/day-a?scheduledSession=next"]')?.textContent).toBe("Start day");
+  expect([...day.querySelectorAll("a")].map(link => [link.textContent, link.getAttribute("href")])).toContainEqual(["Edit day","/my-workout/plans/plan/edit?phase=phase-a&day=day-a"]);
+  expect(heldDay.querySelector('a[href^="/workouts/session/"]')).toBeNull();
  }finally{await act(async()=>root.unmount());host.remove();}
 });
 it("submits a complete phase edit with the current version and verified activity identity",async()=>{

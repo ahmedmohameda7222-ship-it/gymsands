@@ -285,6 +285,17 @@ describe("atomic plan-day workout sessions", () => {
     expect(supabase.from).not.toHaveBeenCalledWith("user_workout_sessions");
   });
 
+  it("passes the explicitly selected occurrence to the atomic start operation", async () => {
+    state.singleDataByTable.workout_sessions = null;
+    state.rpcData.start_or_resume_workout_session_atomic = { session, resumed: false };
+    const { getOrStartWorkoutDaySession } = await import("@/services/database/workout-sessions");
+    await expect(getOrStartWorkoutDaySession(userId, day, scheduledId)).resolves.toMatchObject({ id: sessionId });
+    expect(supabase.rpc).toHaveBeenCalledExactlyOnceWith("start_or_resume_workout_session_atomic", {
+      p_user_id: userId, p_plan_day_id: dayId, p_scheduled_session_id: scheduledId
+    });
+    expect(supabase.from).not.toHaveBeenCalledWith("user_workout_sessions");
+  });
+
   it("does not replace yesterday's active scheduled occurrence with today's occurrence", async () => {
     const todaysScheduleId = "99999999-9999-4999-8999-999999999999";
     state.singleDataByTable.workout_sessions = { scheduled_session_id: scheduledId };

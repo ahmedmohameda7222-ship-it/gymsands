@@ -38,7 +38,7 @@ import {
 import { explicitPhasedStrengthTarget } from "./active-workout-execution-capability";
 
 export type ActiveWorkoutSource =
-  | { kind: "plan-day"; day: WorkoutPlanDaySession }
+  | { kind: "plan-day"; day: WorkoutPlanDaySession; scheduledSessionId?: string | null }
   | { kind: "direct"; workout: Workout };
 
 export type ActiveWorkoutSetState = {

@@ -7,6 +7,7 @@ import { isMockAuthUserId } from "@/lib/fixtures/mock-auth";
 import { env } from "@/lib/env";
 import { supabase } from "@/lib/supabase/client";
 import { isUuid } from "@/lib/utils";
+import { normalizeWorkoutWeekday } from "@/lib/workouts/weekday";
 import type { UserWorkoutPlan, UserWorkoutPlanDay, UserWorkoutPlanExercise, Weekday, Workout, WorkoutPlanDaySession } from "@/types";
 
 const fullPlanSelect =
@@ -53,11 +54,6 @@ function num(value: unknown, fallback: number | null = null) {
 
 function array(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
-}
-
-function asWeekday(value: unknown): Weekday | null {
-  const weekday = nullableText(value);
-  return weekday as Weekday | null;
 }
 
 function isCompatibilityError(error: { code?: string; message?: string } | null | undefined) {
@@ -130,7 +126,7 @@ function normalizeDay(row: RawPlanDay): UserWorkoutPlanDay {
     plan_id: text(row.plan_id),
     day_number: num(row.day_number, 0) ?? 0,
     day_name: text(row.day_name, "Workout day"),
-    weekday: asWeekday(row.weekday),
+    weekday: normalizeWorkoutWeekday(row.weekday),
     focus:nullableText(row.focus),
     program_phase_id: nullableText(row.program_phase_id),
     phase_day_number: num(row.phase_day_number),

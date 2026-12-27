@@ -10,7 +10,7 @@ import {
   ShoppingCart,
   Utensils,
 } from "lucide-react";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuickChatGpt } from "@/components/ai/quick-chatgpt-provider";
 import { useAuth } from "@/components/auth/auth-provider";
 import { OpenAiBlossom } from "@/components/brand/openai-blossom";
@@ -208,10 +208,9 @@ export function TodayDashboard() {
   const currentRequestKey = JSON.stringify([dashboardRequestKey(userId, today, timezone), sessionLineage(session?.access_token)]);
   const accessTokenRef = useRef<string | null>(session?.access_token ?? null);
   const sessionRef = useRef(session);
-  sessionRef.current = session;
-  const previewRef = useRef(false);
   const previewSessionRef = useRef<typeof session>(null);
-  const [isPreview, setIsPreview] = useState(false);
+  const [previewSession, setPreviewSession] = useState<typeof session>(null);
+  const isPreview = previewSession !== null;
   const authorityRef = useRef<RequestAuthority>({
     key: null,
     generation: INITIAL_GENERATION,
@@ -243,9 +242,10 @@ export function TodayDashboard() {
     return () => media.removeEventListener("change", sync);
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    sessionRef.current = session;
     accessTokenRef.current = session?.access_token ?? null;
-  }, [session?.access_token]);
+  }, [session]);
 
   const operationIsCurrent = useCallback(
     (key: string, generation: number) =>
@@ -262,8 +262,8 @@ export function TodayDashboard() {
     (next: TodayProjectionResponseV1, key: string, generation: number, requestSession: typeof session) => {
       if (!operationIsCurrent(key, generation)) return false;
       projectionRef.current = next;
-      previewRef.current = false;
-      setIsPreview(false);
+      previewSessionRef.current = null;
+      setPreviewSession(null);
       if (requestSession && sessionRef.current === requestSession) recentTodayPreview.set(requestSession, { key, projection: next, expiresAt: Date.now() + TODAY_PREVIEW_TTL_MS });
       authorityRef.current.resolvedKey = key;
       setProjection(next);
@@ -314,11 +314,11 @@ export function TodayDashboard() {
             return null;
           }
           setIsRefreshing(false);
-          if (previewRef.current) {
+          if (previewSessionRef.current) {
             // A failed authorization/revalidation must not leave the preview visible.
             if (sessionRef.current) recentTodayPreview.delete(sessionRef.current);
-            previewRef.current = false;
-            setIsPreview(false);
+            previewSessionRef.current = null;
+            setPreviewSession(null);
             projectionRef.current = null;
             authorityRef.current.resolvedKey = null;
             setResolvedKey(null);
@@ -373,8 +373,8 @@ export function TodayDashboard() {
       projectionRef.current = null;
       setProjection(null);
       setResolvedKey(null);
-      previewRef.current = false;
-      setIsPreview(false);
+      previewSessionRef.current = null;
+      setPreviewSession(null);
       setLoadState(userId ? "loading" : "idle");
       setIsRefreshing(false);
       setShoppingExpanded(false);
@@ -385,11 +385,11 @@ export function TodayDashboard() {
     }
     let expiryTimer: ReturnType<typeof setTimeout> | null = null;
     if (userId) {
-      const cached = sessionRef.current ? recentTodayPreview.get(sessionRef.current) : undefined;
-      if (cached?.key === currentRequestKey && cached.expiresAt > Date.now()) {
-        previewRef.current = true;
-        previewSessionRef.current = sessionRef.current;
-        setIsPreview(true);
+      const currentSession = sessionRef.current;
+      const cached = currentSession ? recentTodayPreview.get(currentSession) : undefined;
+      if (currentSession && cached?.key === currentRequestKey && cached.expiresAt > Date.now()) {
+        previewSessionRef.current = currentSession;
+        setPreviewSession(currentSession);
         projectionRef.current = cached.projection;
         authority.resolvedKey = currentRequestKey;
         setProjection(cached.projection);
@@ -397,9 +397,9 @@ export function TodayDashboard() {
         setLoadState("loaded");
         void loadProjectionRef.current({ force: true, preserveContent: true });
         expiryTimer = setTimeout(() => {
-          if (!previewRef.current || authorityRef.current.key !== currentRequestKey) return;
-          previewRef.current = false;
-          setIsPreview(false);
+          if (!previewSessionRef.current || authorityRef.current.key !== currentRequestKey) return;
+          previewSessionRef.current = null;
+          setPreviewSession(null);
           projectionRef.current = null;
           authorityRef.current.resolvedKey = null;
           setProjection(null);
@@ -439,9 +439,9 @@ export function TodayDashboard() {
   );
 
   useEffect(() => {
-    if (!previewRef.current || session === previewSessionRef.current) return;
-    previewRef.current = false;
-    setIsPreview(false);
+    if (!previewSessionRef.current || session === previewSessionRef.current) return;
+    previewSessionRef.current = null;
+    setPreviewSession(null);
     const authority = authorityRef.current;
     authority.controller?.abort();
     authority.promise = null;
@@ -453,7 +453,7 @@ export function TodayDashboard() {
     void loadProjectionRef.current({ force: true });
   }, [session]);
   const visibleProjection =
-    resolvedKey === currentRequestKey && (!isPreview || session === previewSessionRef.current) ? projection : null;
+    resolvedKey === currentRequestKey && (!isPreview || session === previewSession) ? projection : null;
   const workoutState = projectionSourceState(
     visibleProjection,
     visibleProjection?.workout.state,

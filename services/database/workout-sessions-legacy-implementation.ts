@@ -271,9 +271,11 @@ function sortExerciseLogsByWorkoutOrder(logs: ExerciseLog[]) {
 export async function startWorkoutDaySession(
   userId: string,
   day: WorkoutPlanDaySession,
+  requestedScheduleId?: string | null,
 ) {
   requireWorkoutPersistence(userId, "Workout session");
   if (!isUuid(day.id)) throw new Error("Workout day is invalid.");
+  if (requestedScheduleId && !isUuid(requestedScheduleId)) throw new Error("Scheduled workout is invalid.");
   // An existing attempt is bound to its original scheduled occurrence, even
   // after midnight. Resolve by today's date only when no occurrence is pinned.
   const activeResult = await supabase!
@@ -285,7 +287,7 @@ export async function startWorkoutDaySession(
     .maybeSingle();
   if (activeResult.error) throw activeResult.error;
 
-  let scheduledSessionId: string | null = activeResult.data?.scheduled_session_id ?? null;
+  let scheduledSessionId: string | null = activeResult.data?.scheduled_session_id ?? requestedScheduleId ?? null;
   if (!scheduledSessionId) {
     const scheduledResult = await supabase!
       .from("user_workout_sessions")
@@ -349,8 +351,9 @@ export async function getOpenWorkoutDaySession(
 export async function getOrStartWorkoutDaySession(
   userId: string,
   day: WorkoutPlanDaySession,
+  requestedScheduleId?: string | null,
 ) {
-  return startWorkoutDaySession(userId, day);
+  return startWorkoutDaySession(userId, day, requestedScheduleId);
 }
 
 export async function getWorkoutSessionLogs(sessionId: string) {

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useTrainTranslation } from "@/lib/i18n/train";
-import { todayIso } from "@/lib/date-utils";
+import { addDays, todayIso } from "@/lib/date-utils";
 import { PROGRAM_BLOCKS, normalizeProgramPhases, type ProgramBlock } from "@/lib/workouts/program-phases";
 import { WORKOUT_WEEKDAYS } from "@/lib/workouts/weekday";
 import { mutateWorkoutProgram } from "@/services/workouts/program-phases/client";
@@ -23,17 +23,20 @@ const copy={
 };
 const blocks={en:["Warm-up","Mobility","Strength","Cardio","Cooldown","Stretching"],de:["Aufwärmen","Mobilität","Kraft","Cardio","Abkühlen","Dehnen"],ar:["الإحماء","الحركة والمرونة","القوة","الكارديو","التهدئة","الإطالة"]};
 type Activity={exercise_id:string;exercise_name:string;sets:number;reps:string;rest_seconds:number;target_rir?:number;duration_seconds?:number;weight?:string;tempo?:string;notes?:string;block:ProgramBlock};
-type Day={day_name:string;weekday:string;session_duration_minutes?:number;focus?:string;notes?:string;activities:Activity[]};
+type Day={id?:string;day_name:string;weekday:string;session_duration_minutes?:number;focus?:string;notes?:string;activities:Activity[]};
 type Phase={name:string;duration_weeks:number;min_session_duration_minutes?:number;max_session_duration_minutes?:number;target_rir?:number;requires_recovery_approval:boolean;days:Day[]};
 const initialPhase=(later=false):Phase=>({name:"",duration_weeks:2,min_session_duration_minutes:60,max_session_duration_minutes:75,target_rir:4,requires_recovery_approval:later,days:[{day_name:"",weekday:"Monday",activities:[]}]});
 function phaseFromPlan(plan:UserWorkoutPlan,p:WorkoutProgramPhase):Phase{
- return {name:p.name,duration_weeks:p.duration_weeks,min_session_duration_minutes:p.min_session_duration_minutes??undefined,max_session_duration_minutes:p.max_session_duration_minutes??undefined,target_rir:p.target_rir??undefined,requires_recovery_approval:p.requires_recovery_approval,days:plan.days.filter(d=>d.program_phase_id===p.id).sort((a,b)=>(a.phase_day_number??a.day_number)-(b.phase_day_number??b.day_number)).map(d=>({day_name:d.day_name,weekday:d.weekday??"Monday",session_duration_minutes:d.session_duration_minutes??undefined,focus:d.focus??undefined,notes:d.notes??undefined,activities:d.exercises.map(e=>({exercise_id:e.source_workout_id??e.workout_id??"",exercise_name:e.exercise_name,sets:e.sets??1,reps:e.reps??"1",rest_seconds:e.rest_seconds??0,target_rir:e.target_rir??undefined,duration_seconds:e.duration_seconds??undefined,notes:e.notes??undefined,weight:(e as typeof e&{weight?:string}).weight??undefined,tempo:(e as typeof e&{tempo?:string}).tempo??undefined,block:((e.activity_kind==="strength"?"exercises":e.activity_kind)??"exercises") as ProgramBlock}))}))};
+ return {name:p.name,duration_weeks:p.duration_weeks,min_session_duration_minutes:p.min_session_duration_minutes??undefined,max_session_duration_minutes:p.max_session_duration_minutes??undefined,target_rir:p.target_rir??undefined,requires_recovery_approval:p.requires_recovery_approval,days:plan.days.filter(d=>d.program_phase_id===p.id).sort((a,b)=>(a.phase_day_number??a.day_number)-(b.phase_day_number??b.day_number)).map(d=>({id:d.id,day_name:d.day_name,weekday:d.weekday??"Monday",session_duration_minutes:d.session_duration_minutes??undefined,focus:d.focus??undefined,notes:d.notes??undefined,activities:d.exercises.map(e=>({exercise_id:e.source_workout_id??e.workout_id??"",exercise_name:e.exercise_name,sets:e.sets??1,reps:e.reps??"1",rest_seconds:e.rest_seconds??0,target_rir:e.target_rir??undefined,duration_seconds:e.duration_seconds??undefined,notes:e.notes??undefined,weight:(e as typeof e&{weight?:string}).weight??undefined,tempo:(e as typeof e&{tempo?:string}).tempo??undefined,block:((e.activity_kind==="strength"?"exercises":e.activity_kind)??"exercises") as ProgramBlock}))}))};
 }
 function payloadPhase(p:Phase,i:number){return {name:p.name,duration_weeks:p.duration_weeks,min_session_duration_minutes:p.min_session_duration_minutes,max_session_duration_minutes:p.max_session_duration_minutes,target_rir:p.target_rir,requires_recovery_approval:p.requires_recovery_approval,phase_number:i+1,days:p.days.map((d,j)=>({day_name:d.day_name,weekday:d.weekday,session_duration_minutes:d.session_duration_minutes,focus:d.focus,notes:d.notes,day_number:j+1,...Object.fromEntries(PROGRAM_BLOCKS.map(b=>[b,d.activities.filter(a=>a.block===b).map(({block:_,...a})=>a)]))}))};}
 
-export function PhasedWorkoutProgramEditor({plan,phase,onSaved}:{plan?:UserWorkoutPlan;phase?:WorkoutProgramPhase;onSaved:()=>void}){
+export function PhasedWorkoutProgramEditor({plan,phase,dayId,onSaved}:{plan?:UserWorkoutPlan;phase?:WorkoutProgramPhase;dayId?:string | null;onSaved:()=>void}){
  const {language,dir,locale}=useTrainTranslation(), t=copy[language];
  const [phases,setPhases]=useState<Phase[]>(()=>plan&&phase?[phaseFromPlan(plan,phase)]:[initialPhase()]);
+ useEffect(() => {
+  if (dayId) document.getElementById(`phase-editor-day-${dayId}`)?.focus();
+ }, [dayId]);
  const [name,setName]=useState(plan?.name??"");const [goal,setGoal]=useState(plan?.goal??"");const [description,setDescription]=useState(plan?.description??"");
  const [start,setStart]=useState(phase?.start_date??todayIso());const [activate,setActivate]=useState(false);
  const [picker,setPicker]=useState<{p:number;d:number;block:ProgramBlock}|null>(null);const [query,setQuery]=useState("");const [results,setResults]=useState<LibraryActivity[]>([]);const [searching,setSearching]=useState(false);const [searched,setSearched]=useState(false);
@@ -54,7 +57,7 @@ export function PhasedWorkoutProgramEditor({plan,phase,onSaved}:{plan?:UserWorko
    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><label className="col-span-2 space-y-1 text-sm">{t.phaseName}<Input value={p.name} onChange={e=>change(pi,p=>p.name=e.target.value)}/></label>{number(t.weeks,p.duration_weeks,n=>change(pi,p=>p.duration_weeks=n??0),1,104)}{number(t.rir,p.target_rir,n=>change(pi,p=>p.target_rir=n),0,20)}{number(t.min,p.min_session_duration_minutes,n=>change(pi,p=>p.min_session_duration_minutes=n),1)}{number(t.max,p.max_session_duration_minutes,n=>change(pi,p=>p.max_session_duration_minutes=n),1)}</div>
 
    {!phase&&pi>0&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.requires_recovery_approval} onChange={e=>change(pi,p=>p.requires_recovery_approval=e.target.checked)}/>{t.recovery}</label>}
-   {p.days.map((d,di)=><section key={di} className="space-y-3 rounded-xl border p-3"><div className="flex items-center justify-between"><h3 className="font-semibold">{t.day} {di+1}</h3>{p.days.length>1&&<Button variant="ghost" onClick={()=>change(pi,p=>{p.days.splice(di,1);})}>{t.remove}</Button>}</div>
+   {p.days.map((d,di)=><section key={di} id={d.id ? `phase-editor-day-${d.id}` : undefined} tabIndex={d.id ? -1 : undefined} aria-label={d.day_name || `${t.day} ${di+1}`} className="space-y-3 rounded-xl border p-3 focus:ring-2 focus:ring-ring"><div className="flex items-center justify-between"><h3 className="font-semibold">{t.day} {di+1}</h3>{p.days.length>1&&<Button variant="ghost" onClick={()=>change(pi,p=>{p.days.splice(di,1);})}>{t.remove}</Button>}</div>
     <div className="grid grid-cols-2 gap-2"><label className="space-y-1 text-sm">{t.dayName}<Input value={d.day_name} onChange={e=>change(pi,p=>p.days[di].day_name=e.target.value)}/></label><label className="space-y-1 text-sm">{t.weekday}<select className="block min-h-11 w-full rounded-md border bg-background px-2" value={d.weekday} onChange={e=>change(pi,p=>p.days[di].weekday=e.target.value)}>{WORKOUT_WEEKDAYS.map((day,i)=><option key={day} value={day}>{new Intl.DateTimeFormat(locale,{weekday:"long"}).format(new Date(2024,0,7+i))}</option>)}</select></label>{number(t.max,d.session_duration_minutes,n=>change(pi,p=>p.days[di].session_duration_minutes=n),1)}<label className="space-y-1 text-sm">{t.focus}<Input value={d.focus??""} onChange={e=>change(pi,p=>p.days[di].focus=e.target.value)}/></label><label className="col-span-2 space-y-1 text-sm">{t.notes}<Input value={d.notes??""} onChange={e=>change(pi,p=>p.days[di].notes=e.target.value)}/></label></div>
     {d.activities.map((a,ai)=><div key={ai} className="space-y-2 border-t pt-3"><div className="flex justify-between gap-2"><span className="font-medium">{a.exercise_name} <span className="text-xs text-muted-foreground">{blocks[language][PROGRAM_BLOCKS.indexOf(a.block)]}</span></span><Button variant="ghost" onClick={()=>change(pi,p=>{p.days[di].activities.splice(ai,1);})}>{t.remove}</Button></div><div className="grid grid-cols-2 gap-2 sm:grid-cols-5">{number(t.sets,a.sets,n=>change(pi,p=>p.days[di].activities[ai].sets=n??0),1,50)}{a.duration_seconds==null&&<label className="space-y-1 text-sm">{t.reps}<Input value={a.reps} onChange={e=>change(pi,p=>p.days[di].activities[ai].reps=e.target.value)}/></label>}{number(t.rest,a.rest_seconds,n=>change(pi,p=>p.days[di].activities[ai].rest_seconds=n??0),0,86400)}{number(t.rir,a.target_rir,n=>change(pi,p=>p.days[di].activities[ai].target_rir=n),0,20)}{number(t.duration,a.duration_seconds,n=>change(pi,p=>p.days[di].activities[ai].duration_seconds=n),1,86400)}{(["weight","tempo","notes"] as const).map(field=><label key={field} className="space-y-1 text-sm">{t[field]}<Input value={a[field]??""} onChange={e=>change(pi,p=>p.days[di].activities[ai][field]=e.target.value)}/></label>)}</div></div>)}
     <Button variant="outline" type="button" onClick={()=>openPicker(pi,di)}>{t.addActivity}</Button>
@@ -71,14 +74,60 @@ export function PhasedWorkoutProgramEditor({plan,phase,onSaved}:{plan?:UserWorko
 
 type ScheduledRow={id:string;program_phase_id:string;plan_day_id:string;scheduled_date:string;status:string};
 export function PhasedWorkoutProgramDetail({plan,onUpdated}:{plan:UserWorkoutPlan;onUpdated:(plan:UserWorkoutPlan)=>void}){
- const {language,dir,locale}=useTrainTranslation(),t=copy[language];
+ const {language,dir,locale,tr}=useTrainTranslation(),t=copy[language];
+ const today = todayIso();
+ const weekdayFormat = new Intl.DateTimeFormat(locale, { weekday: "long" });
+ const dateFormat = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" });
  const [rows,setRows]=useState<ScheduledRow[]|null>(null);const [error,setError]=useState("");const [selected,setSelected]=useState<string|null>(null);const [date,setDate]=useState("");const [confirmed,setConfirmed]=useState(false);const [busy,setBusy]=useState(false);
  useEffect(()=>{let alive=true;if(!supabase)return;void supabase.from("user_workout_sessions").select("id,program_phase_id,plan_day_id,scheduled_date,status").eq("user_workout_plan_id",plan.id).eq("user_id",plan.user_id).then(({data,error})=>{if(alive)setRows(error?null:data as ScheduledRow[]);});return()=>{alive=false;};},[plan.id,plan.user_id,plan.updated_at]);
  async function transition(p:WorkoutProgramPhase,action:"approve"|"postpone"){if(busy||!confirmed)return;setBusy(true);setError("");try{await mutateWorkoutProgram({operation:"transition",plan_id:plan.id,phase_id:p.id,action,start_date:date,expected_updated_at:plan.updated_at,confirm:true});const fresh=await getWorkoutPlanById(plan.user_id,plan.id);if(!fresh)throw Error(t.loadError);onUpdated(fresh);setSelected(null);setConfirmed(false);}catch(e){setError(e instanceof Error?e.message:t.error);}finally{setBusy(false);}}
  return <section className="space-y-4" dir={dir}><h2 className="text-xl font-semibold">{t.phases}</h2>{plan.program_phases?.map(p=>{
- const days=plan.days.filter(d=>d.program_phase_id===p.id);const schedule=rows?.filter(r=>r.program_phase_id===p.id);const historical=schedule?.some(r=>r.status!=="scheduled");
+ const days = plan.days.filter(day => day.program_phase_id === p.id)
+  .sort((left, right) => (left.phase_day_number ?? left.day_number) - (right.phase_day_number ?? right.day_number));
+ const schedule = rows?.filter(row => row.program_phase_id === p.id);
+ const historical = schedule?.some(row => row.status !== "scheduled");
+ const canEdit = !plan.archived_at && Boolean(schedule) && !historical;
+ const isCurrentPhase = p.state === "approved" && (
+  (p.start_date <= today && today < addDays(p.start_date, p.duration_weeks * 7))
+  || (p.phase_number === 1 && today < p.start_date)
+ );
  return <Card key={p.id}><CardContent className="space-y-3 p-4"><div className="flex flex-wrap justify-between gap-2"><h3 className="text-lg font-semibold">{p.phase_number}. {p.name}</h3><span className="text-sm text-muted-foreground">{p.state==="approved"?t.approved:t.pending}</span></div><p className="text-sm">{t.weeks}: {p.start_week}–{p.start_week+p.duration_weeks-1} · {p.start_date} · {p.min_session_duration_minutes??"—"}–{p.max_session_duration_minutes??"—"} {language==="ar"?"د":"min"} · RIR {p.target_rir??"—"}</p><p className="text-sm">{t.sessions}: {p.duration_weeks*days.length} · {schedule? t.scheduled+": "+schedule.length+" · "+t.completed+": "+schedule.filter(r=>r.status==="completed").length+" · "+t.skipped+": "+schedule.filter(r=>r.status==="skipped").length:t.loadError}</p>
- {days.map(d=><div key={d.id} className="rounded-xl border p-3"><h4 className="font-semibold">{d.weekday?new Intl.DateTimeFormat(locale,{weekday:"long"}).format(new Date(2024,0,7+WORKOUT_WEEKDAYS.indexOf(d.weekday))):""} · {d.day_name}</h4>{d.exercises.map(e=><div key={e.id} className="flex flex-wrap justify-between gap-1 border-b py-2 text-sm"><span>{e.exercise_name}</span><span className="text-muted-foreground">{blocks[language][PROGRAM_BLOCKS.indexOf((e.activity_kind==="strength"?"exercises":e.activity_kind??"exercises") as ProgramBlock)]??""} · {e.sets} × {e.duration_seconds!=null?e.duration_seconds+"s":e.reps} · {e.rest_seconds}s{e.target_rir!=null?" · RIR "+e.target_rir:""}</span></div>)}{plan.is_active&&schedule?.some(r=>r.plan_day_id===d.id&&r.scheduled_date===todayIso()&&r.status==="scheduled")&&<Button asChild className="mt-2"><Link href={`/workouts/session/day/${d.id}`}>{t.startWorkout}</Link></Button>}</div>)}
+ {days.map(day => {
+  const started = schedule?.find(row => row.plan_day_id === day.id && row.status === "started");
+  const next = plan.is_active && isCurrentPhase
+   ? schedule?.filter(row => row.plan_day_id === day.id && row.status === "scheduled" && row.scheduled_date >= today)
+    .sort((left, right) => left.scheduled_date.localeCompare(right.scheduled_date))[0]
+   : undefined;
+  const occurrence = started ?? next;
+  return (
+   <details key={day.id} className="rounded-xl border">
+    <summary className="min-h-12 cursor-pointer content-center break-words px-3 py-2 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+     {day.day_name}
+     <span className="ms-2 text-sm font-normal text-muted-foreground">{day.weekday ? weekdayFormat.format(new Date(2024, 0, 7 + WORKOUT_WEEKDAYS.indexOf(day.weekday))) : tr("unscheduled")} · {tr("exercises", { count: day.exercises.length })}</span>
+    </summary>
+    <div className="space-y-3 border-t p-3">
+     {day.notes ? <p className="text-sm text-muted-foreground">{day.notes}</p> : null}
+     <ul className="divide-y">
+      {day.exercises.map(exercise => (
+       <li key={exercise.id} className="flex flex-wrap justify-between gap-1 py-2 text-sm">
+        <span>{exercise.exercise_name}</span>
+        <span className="text-muted-foreground">{blocks[language][PROGRAM_BLOCKS.indexOf((exercise.activity_kind === "strength" ? "exercises" : exercise.activity_kind ?? "exercises") as ProgramBlock)]} · {exercise.sets} × {exercise.duration_seconds != null ? `${exercise.duration_seconds}s` : exercise.reps} · {exercise.rest_seconds}s{exercise.target_rir != null ? ` · RIR ${exercise.target_rir}` : ""}</span>
+       </li>
+      ))}
+     </ul>
+     {occurrence && !plan.archived_at && day.exercises.length ? (
+      <div className="flex flex-wrap items-center gap-2">
+       <Button asChild><Link href={`/workouts/session/day/${day.id}?scheduledSession=${occurrence.id}`}>{started ? tr("resumeWorkout") : tr("startDay")}</Link></Button>
+       <span className="text-sm text-muted-foreground">{t.scheduled} · {dateFormat.format(new Date(`${occurrence.scheduled_date}T12:00:00`))}</span>
+      </div>
+     ) : null}
+     {canEdit ? <Button variant="outline" asChild><Link href={`/my-workout/plans/${plan.id}/edit?phase=${p.id}&day=${day.id}`}>{tr("editDay")}</Link></Button> : null}
+    </div>
+   </details>
+  );
+ })}
+ {!days.length ? <p className="text-sm text-muted-foreground">{tr("noPlanDays")}</p> : null}
+ {historical && !plan.archived_at ? <p className="text-sm text-muted-foreground">{t.history}</p> : null}
  {!plan.archived_at&&schedule&&!historical&&<div className="flex flex-wrap gap-2"><Button variant="outline" asChild><Link href={`/my-workout/plans/${plan.id}/edit?phase=${p.id}`}>{t.edit}</Link></Button>{p.phase_number>1&&<Button variant="outline" onClick={()=>{setSelected(p.id);setDate(p.start_date);setConfirmed(false);}}>{t.approve} / {t.postpone}</Button>}</div>}
  {selected===p.id&&<div className="space-y-2 border-t pt-3"><label className="text-sm">{t.nextDate}<Input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label><label className="flex gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>{t.confirm}</label><div className="flex gap-2"><Button disabled={!confirmed||busy} onClick={()=>void transition(p,"approve")}>{t.approve}</Button><Button disabled={!confirmed||busy} variant="outline" onClick={()=>void transition(p,"postpone")}>{t.postpone}</Button></div></div>}
  </CardContent></Card>;

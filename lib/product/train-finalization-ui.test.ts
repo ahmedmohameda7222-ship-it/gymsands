@@ -57,19 +57,21 @@ describe("Train finalization UI contracts", () => {
     expect(overview).toContain("resolveTrainWeekSelection");
   });
 
-  it("shows a full seven-day read-only plan and restricts archived plans through the action policy", () => {
+  it("shows all saved days alongside the seven-day calendar and restricts archived plan actions", () => {
     const detail = source("components/workouts/workout-plan-detail.tsx");
     const weekModel = source("lib/workouts/train-week.ts");
     const editorRoute = source("app/(private)/my-workout/plans/[planId]/edit/page.tsx");
     expect(detail).toContain("<TrainWeekSelector");
     expect(weekModel).toContain("Array.from({ length: 7 }");
     expect(weekModel).toContain("trainWeekdays[date.getDay()]");
-    expect(detail).toContain("weekdays[new Date().getDay()]");
+    expect(detail).toContain("plan.days.map((day)");
+    expect(detail).toContain('tr("unscheduled")');
     expect(detail).toContain('day?.day_name ?? tr("restDay")');
     expect(detail).toContain("workoutPlanDetailActions(plan)");
     expect(detail).toContain('allowedActions.includes("edit")');
     expect(detail).toContain('allowedActions.includes("adjust")');
-    expect(detail).toContain('archived ? tr("archived") : tr("reviewOnly")');
+    expect(detail).toContain("!archived && actionHref");
+    expect(detail).toContain('/edit?day=${selectedDay.id}');
     expect(detail).toContain('tr("archivedMessage")');
     expect(editorRoute).toContain("archivedPlanEditorRedirect(plan)");
     expect(editorRoute).toContain("router.replace(redirect)");
