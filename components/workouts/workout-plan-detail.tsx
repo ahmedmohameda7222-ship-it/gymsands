@@ -142,7 +142,7 @@ export function WorkoutPlanDetail() {
 
   function selectPlanDay(dayId: string) {
     setSelection({ dayId });
-    window.requestAnimationFrame(() => document.getElementById("plan-day-heading")?.scrollIntoView({ block: "nearest" }));
+    window.requestAnimationFrame(() => document.getElementById("plan-day-heading")?.scrollIntoView({ block: "center" }));
   }
 
   async function runAction(action: () => Promise<unknown>, success: string, redirect = false) {
@@ -241,7 +241,7 @@ export function WorkoutPlanDetail() {
       </section>
 
       <section aria-labelledby="plan-week-heading" className="space-y-3">
-        <div><h2 id="plan-week-heading" className="text-xl font-semibold">{tr("planWeek")}</h2><p className="text-sm text-muted-foreground">{tr("planWeekDescription")}</p></div>
+        <h2 id="plan-week-heading" className="text-xl font-semibold">{tr("planWeek")}</h2>
         <TrainWeekSelector items={weekItems} selectedIso={selectedIso ?? ""} onSelect={(iso) => { const selected = week.find((item) => item.iso === iso); if (selected) setSelection({ weekday: selected.weekday }); }} label={tr("planWeek")} locale={locale} todayLabel={tr("todayLabel")} selectedLabel={tr("selectedDay")} idBase="train-plan-week" panelId="train-plan-week-panel" />
       </section>
 

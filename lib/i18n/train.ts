@@ -567,8 +567,6 @@ const en = {
   deleteDescription:
     "Permanent deletion is allowed only when the plan has no workout history. Future scheduled-only rows are removed safely. Archive keeps history and is usually safer.",
   planWeek: "Plan week",
-  planWeekDescription:
-    "Choose any calendar day to review. Training is offered only for today's scheduled workout.",
   planUnavailable: "Plan unavailable",
   planNotFound: "This workout plan could not be found.",
   backToTrain: "Back to Train",
@@ -1416,8 +1414,6 @@ const de: Dict = {
   deleteDescription:
     "Dauerhaftes Löschen ist nur ohne Trainingsverlauf erlaubt. Nur zukünftige geplante Einträge werden sicher entfernt. Archivieren bewahrt den Verlauf.",
   planWeek: "Planwoche",
-  planWeekDescription:
-    "Wähle einen Kalendertag zur Ansicht. Training ist nur für das heutige geplante Training verfügbar.",
   planUnavailable: "Plan nicht verfügbar",
   planNotFound: "Dieser Trainingsplan wurde nicht gefunden.",
   backToTrain: "Zurück zu Training",
@@ -2369,8 +2365,6 @@ const ar: Dict = {
   deleteDescription:
     "لا يُسمح بالحذف النهائي إلا إذا لم يوجد سجل تمرين. تزال المواعيد المستقبلية فقط بأمان. الأرشفة تحفظ السجل.",
   planWeek: "أسبوع الخطة",
-  planWeekDescription:
-    "اختر أي يوم لعرضه. يتاح التدريب فقط لتمرين اليوم المجدول.",
   planUnavailable: "الخطة غير متاحة",
   planNotFound: "تعذر العثور على خطة التمرين هذه.",
   backToTrain: "العودة إلى التدريب",
