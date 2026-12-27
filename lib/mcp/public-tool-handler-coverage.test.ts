@@ -1,8 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { McpContext } from "@/lib/mcp/auth";
 import { executeMcpTool } from "@/lib/mcp/tool-executor-safe";
 import { sanitizeMcpToolResult, validateMcpToolInput, validateMcpToolOutput } from "@/lib/mcp/safety";
 import { mcpTools } from "@/lib/mcp/tools";
+
+vi.mock("@/lib/integrations/env", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/integrations/env")>();
+  return { ...actual, serverEnv: { ...actual.serverEnv, plaivraActivityCatalogMode: "legacy" } };
+});
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const CONNECTION_ID = "22222222-2222-4222-8222-222222222222";

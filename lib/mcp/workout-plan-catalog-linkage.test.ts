@@ -7,6 +7,12 @@ import { calculatePlanAdvancedMuscleExposure } from "../train/muscle-intelligenc
 import { REVIEWED_ADVANCED_EXERCISE_MAPPINGS, REVIEWED_ADVANCED_VERIFIED_PROVIDER_IDENTITIES } from "../train/muscle-intelligence/advanced-mapping-registry";
 import type { TrainingActivity } from "@/lib/activity-catalog/types";
 import { CatalogError } from "@/lib/activity-catalog/errors";
+
+vi.mock("@/lib/integrations/env", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/integrations/env")>();
+  return { ...actual, serverEnv: { ...actual.serverEnv, plaivraActivityCatalogMode: "legacy" } };
+});
+
 const provider = vi.hoisted(() => ({ searchActivities: vi.fn(), getActivity: vi.fn() }));
 vi.mock("@/services/activity-catalog/server/selector", () => ({createActivityCatalogProvider: () => provider}));
 const bench = REVIEWED_ADVANCED_EXERCISE_MAPPINGS.find(x=>x.slug==="barbell-bench-press")!;
