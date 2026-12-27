@@ -25,6 +25,7 @@ import { useTrainTranslation } from "@/lib/i18n/train";
 import { formatExerciseDisplayList } from "@/lib/train/exercise-display";
 import { workoutPlanDetailActions } from "@/lib/workouts/train-overview-runtime";
 import { buildTrainWeek } from "@/lib/workouts/train-week";
+import { WORKOUT_WEEKDAYS } from "@/lib/workouts/weekday";
 import { useUserSettings } from "@/lib/settings/user-settings-context";
 import {
   archiveWorkoutPlan,
@@ -35,9 +36,7 @@ import {
 } from "@/services/database/workout-plan-loader";
 import { setDefaultUserWorkoutPlan } from "@/services/database/workout-plans";
 import { getOpenWorkoutSessionWithStatus, getWorkoutActivity } from "@/services/database/workout-sessions";
-import type { UserWorkoutPlan, WorkoutSession } from "@/types";
-
-const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+import type { UserWorkoutPlan, Weekday, WorkoutSession } from "@/types";
 
 export function WorkoutPlanDetail() {
   const params = useParams<{ planId: string }>();
@@ -51,7 +50,7 @@ export function WorkoutPlanDetail() {
   const [plan, setPlan] = useState<UserWorkoutPlan | null>(null);
   const [activity, setActivity] = useState<WorkoutSession[]>([]);
   const [openSession, setOpenSession] = useState<WorkoutSession | null>(null);
-  const [selectedWeekday, setSelectedWeekday] = useState<(typeof weekdays)[number]>(weekdays[new Date().getDay()]);
+  const [selection, setSelection] = useState<{ dayId: string } | { weekday: Weekday } | null>(null);
   const [loading, setLoading] = useState(true);
   const [statusLoading, setStatusLoading] = useState(false);
   const [statusUnavailable, setStatusUnavailable] = useState(false);
@@ -68,9 +67,8 @@ export function WorkoutPlanDetail() {
         const nextPlan = await getWorkoutPlanById(user.id, params.planId);
         if (!current) return;
         setPlan(nextPlan);
-        const requestedDayId = searchParams.get("day");
-        const requestedDay = requestedDayId ? nextPlan?.days.find((day) => day.id === requestedDayId) : null;
-        setSelectedWeekday((requestedDay?.weekday as (typeof weekdays)[number] | null) ?? weekdays[new Date().getDay()]);
+        const requestedDay = nextPlan?.days.find((day) => day.id === searchParams.get("day"));
+        setSelection(requestedDay ? { dayId: requestedDay.id } : null);
       } catch (loadError) {
         if (current) setError(userSafeError(loadError, tr("planLoadFailedDescription")));
       } finally {
@@ -101,38 +99,51 @@ export function WorkoutPlanDetail() {
     return () => { current = false; };
   }, [user]);
 
-  const selectedDay = useMemo(() => plan?.days.find((day) => day.weekday === selectedWeekday) ?? null, [plan, selectedWeekday]);
+  const today = todayIso();
+  const todayWeekday = WORKOUT_WEEKDAYS[new Date(`${today}T12:00:00`).getDay()];
+  const selectedDay = selection && "weekday" in selection
+    ? plan?.days.find((day) => day.weekday === selection.weekday) ?? null
+    : plan?.days.find((day) => day.id === selection?.dayId)
+      ?? plan?.days.find((day) => day.id === openSession?.plan_day_id)
+      ?? plan?.days.find((day) => day.weekday === todayWeekday)
+      ?? plan?.days[0]
+      ?? null;
+  const selectedWeekday = selection && "weekday" in selection ? selection.weekday : selectedDay?.weekday;
   const exercises = useMemo(() => selectedDay ? workoutsFromLoadedPlanDay(selectedDay) : [], [selectedDay]);
-  const selectedIsToday = selectedWeekday === weekdays[new Date().getDay()];
-  const resolvedPlanDayId = selectedIsToday ? openSession?.plan_day_id ?? selectedDay?.id ?? null : null;
+  const selectedSession = selectedDay && openSession?.plan_day_id === selectedDay.id ? openSession : null;
+  const selectedDayId = selectedDay?.id ?? null;
   const resolution = useMemo(() => resolveTodayWorkout({
-    today: todayIso(),
-    planDayId: resolvedPlanDayId,
-    openSessionId: selectedIsToday ? openSession?.id ?? null : null,
+    today,
+    planDayId: selectedDayId,
+    openSessionId: selectedSession?.id ?? null,
     sessions: activity
-  }), [activity, openSession?.id, resolvedPlanDayId, selectedIsToday]);
-  const actionHref = selectedIsToday ? todayWorkoutActionHref(resolution, resolvedPlanDayId, openSession) : null;
-  const actionLabel = resolution.state === "completed" ? tr("viewCompletedWorkout") : resolution.state === "active" ? tr("resumeWorkout") : tr("startWorkout");
+  }), [activity, selectedDayId, selectedSession?.id, today]);
+  const actionHref = todayWorkoutActionHref(resolution, selectedDayId, selectedSession);
+  const actionLabel = resolution.state === "completed" ? tr("viewCompletedWorkout") : resolution.state === "active" ? tr("resumeWorkout") : tr("startDay");
   const archived = Boolean(plan?.archived_at);
   const allowedActions = plan ? workoutPlanDetailActions(plan) : [];
-  const today = todayIso();
   const week = useMemo(() => buildTrainWeek(settings.weekStartsOn, new Date(`${today}T12:00:00`)), [settings.weekStartsOn, today]);
-  const selectedIso = week.find((item) => item.weekday === selectedWeekday)?.iso ?? today;
+  const selectedIso = week.find((item) => item.weekday === selectedWeekday)?.iso;
   const weekItems = useMemo<TrainWeekItem[]>(() => week.map((item) => {
     const day = plan?.days.find((candidate) => candidate.weekday === item.weekday) ?? null;
     const session = day ? activity.find((candidate) => candidate.plan_day_id === day.id && workoutSessionLocalDate(candidate) === item.iso) : null;
-    const itemStatus: TrainWeekItem["status"] = item.iso === today && day?.id === resolvedPlanDayId
-      ? resolution.state === "active" ? "active" : resolution.state === "completed" ? "completed" : resolution.state === "skipped" ? "skipped" : day ? "scheduled" : "rest"
+    const itemStatus: TrainWeekItem["status"] = item.iso === today && day && day.id === openSession?.plan_day_id
+      ? "active"
       : session?.status === "completed" ? "completed" : session?.status === "skipped" ? "skipped" : day ? "scheduled" : "rest";
     return { ...item, title: day?.day_name ?? tr("restDay"), status: itemStatus, isToday: item.iso === today, stateLabel: itemStatus === "active" ? tr("inProgress") : itemStatus === "completed" ? tr("completed") : itemStatus === "skipped" ? tr("skippedToday") : itemStatus === "scheduled" ? tr("scheduled") : tr("rest") };
-  }), [activity, plan?.days, resolution.state, resolvedPlanDayId, today, tr, week]);
+  }), [activity, openSession?.plan_day_id, plan?.days, today, tr, week]);
   const nextTrainingDay = useMemo(() => {
-    if (!plan) return null;
-    const selectedIndex = weekdays.indexOf(selectedWeekday);
+    if (!plan || !selectedWeekday) return null;
+    const selectedIndex = WORKOUT_WEEKDAYS.indexOf(selectedWeekday);
     return [...plan.days]
       .filter((day) => day.weekday && day.exercises.length)
-      .sort((left, right) => ((weekdays.indexOf(left.weekday!) - selectedIndex + 7) % 7 || 7) - ((weekdays.indexOf(right.weekday!) - selectedIndex + 7) % 7 || 7))[0] ?? null;
+      .sort((left, right) => ((WORKOUT_WEEKDAYS.indexOf(left.weekday!) - selectedIndex + 7) % 7 || 7) - ((WORKOUT_WEEKDAYS.indexOf(right.weekday!) - selectedIndex + 7) % 7 || 7))[0] ?? null;
   }, [plan, selectedWeekday]);
+
+  function selectPlanDay(dayId: string) {
+    setSelection({ dayId });
+    window.requestAnimationFrame(() => document.getElementById("plan-day-heading")?.scrollIntoView({ block: "nearest" }));
+  }
 
   async function runAction(action: () => Promise<unknown>, success: string, redirect = false) {
     if (busy) return;
@@ -168,6 +179,12 @@ export function WorkoutPlanDetail() {
   }
 
   const exerciseCount = plan.days.reduce((sum, day) => sum + day.exercises.length, 0);
+  const weekdayFormat = new Intl.DateTimeFormat(locale, { weekday: "long" });
+  const weekdayLabel = (weekday: Weekday | null | undefined) =>
+    weekday ? weekdayFormat.format(new Date(2024, 0, 7 + WORKOUT_WEEKDAYS.indexOf(weekday))) : tr("unscheduled");
+  const activationDate = plan.program_start_date && plan.program_start_date > today ? plan.program_start_date : today;
+  const activatePlan = () => void runAction(() => setDefaultUserWorkoutPlan(user!.id, plan.id, activationDate), tr("activePlanUpdated"));
+  const showActivateButton = Boolean(plan.program_start_date && !plan.is_active && !archived);
 
   return (
     <TrainPageContainer className="space-y-8" dir={dir} data-ios-train-detail>
@@ -177,10 +194,11 @@ export function WorkoutPlanDetail() {
         description={plan.description || tr("planDetailsDescription")}
         action={
           <div className="flex flex-wrap gap-2">
+            {showActivateButton ? <Button disabled={busy} onClick={activatePlan}><Star className="h-4 w-4" />{tr("setActive")}</Button> : null}
             {!plan.program_start_date && allowedActions.includes("edit") ? <Button asChild><Link href={`/my-workout/plans/${plan.id}/edit`}><Pencil className="h-4 w-4" /> {tr("editManually")}</Link></Button> : null}
             {!plan.program_start_date && allowedActions.includes("adjust") ? <WorkoutAiActionPanel compact sourceType="workout_plan" sourceId={plan.id} context={{ workout_plan: plan, selected_day: selectedDay }} actions={[{ type: "rebalance_week", label: tr("adjustWithChatGpt"), description: tr("adjustPlanDescription") }]} /> : null}
             <ActionMenu label={`${tr("moreActions")}: ${plan.name}`} visibleLabel={tr("moreActions")} disabled={busy}>
-              {allowedActions.includes("activate") && !plan.is_active ? <ActionMenuItem onSelect={() => void runAction(() => setDefaultUserWorkoutPlan(user!.id, plan.id, plan.program_start_date&&plan.program_start_date>todayIso()?plan.program_start_date:todayIso()), tr("activePlanUpdated"))}><Star className="me-2 inline h-4 w-4" /> {archived ? tr("restoreActivate") : tr("setActive")}</ActionMenuItem> : null}
+              {allowedActions.includes("activate") && !plan.is_active && !showActivateButton ? <ActionMenuItem onSelect={activatePlan}><Star className="me-2 inline h-4 w-4" /> {archived ? tr("restoreActivate") : tr("setActive")}</ActionMenuItem> : null}
               {allowedActions.includes("duplicate") ? <ActionMenuItem onSelect={() => void runAction(() => duplicateWorkoutPlan(user!.id, plan.id), tr("planDuplicated"))}><Copy className="me-2 inline h-4 w-4" /> {tr("duplicate")}</ActionMenuItem> : null}
               {allowedActions.includes("archive") ? <ActionMenuItem onSelect={() => ask({ title: tr("archive"), description: tr("planArchivedDescription"), confirmLabel: tr("archive"), onConfirm: () => void runAction(() => archiveWorkoutPlan(user!.id, plan.id), tr("planArchived"), true) })}><Archive className="me-2 inline h-4 w-4" /> {tr("archive")}</ActionMenuItem> : null}
               {allowedActions.includes("delete") ? <ActionMenuItem destructive onSelect={() => ask({ title: tr("deleteTitle"), description: tr("deleteDescription"), confirmLabel: tr("deletePermanently"), variant: "destructive", onConfirm: () => void runAction(() => deleteWorkoutPlan(user!.id, plan.id), tr("planDeleted"), true) })}><Trash2 className="me-2 inline h-4 w-4" /> {tr("deletePermanently")}</ActionMenuItem> : null}
@@ -201,16 +219,45 @@ export function WorkoutPlanDetail() {
       {archived ? <div className="rounded-2xl border border-warning/40 bg-warning/10 p-4"><p className="font-semibold">{tr("archived")}</p><p className="mt-1 text-sm text-muted-foreground">{tr("archivedMessage")}</p></div> : null}
 
       {plan.program_start_date ? <PhasedWorkoutProgramDetail plan={plan} onUpdated={setPlan}/> : <>
-      <section aria-labelledby="plan-week-heading" className="space-y-3">
-        <div><h2 id="plan-week-heading" className="text-xl font-semibold">{tr("planWeek")}</h2><p className="text-sm text-muted-foreground">{tr("planWeekDescription")}</p></div>
-        <TrainWeekSelector items={weekItems} selectedIso={selectedIso} onSelect={(iso) => { const selected = week.find((item) => item.iso === iso); if (selected) setSelectedWeekday(selected.weekday); }} label={tr("planWeek")} locale={locale} todayLabel={tr("todayLabel")} selectedLabel={tr("selectedDay")} idBase="train-plan-week" panelId="train-plan-week-panel" />
+      <section aria-labelledby="plan-days-heading" className="space-y-3">
+        <h2 id="plan-days-heading" className="text-xl font-semibold">{tr("trainingDaysHeading")}</h2>
+        <ul className="grid grid-cols-2 gap-2 lg:grid-cols-3">
+          {plan.days.map((day) => (
+            <li key={day.id}>
+              <button
+                type="button"
+                aria-pressed={day.id === selectedDayId}
+                aria-controls="train-plan-week-panel"
+                className="flex min-h-14 w-full flex-col justify-center rounded-xl border bg-card px-3 py-2 text-start hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-primary aria-pressed:bg-primary/10"
+                onClick={() => selectPlanDay(day.id)}
+              >
+                <span className="break-words font-semibold">{day.day_name}</span>
+                <span className="text-sm text-muted-foreground">{weekdayLabel(day.weekday)} · {tr("exercises", { count: day.exercises.length })}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {!plan.days.length ? <p className="text-sm text-muted-foreground">{tr("noPlanDays")}</p> : null}
       </section>
 
-      <Card id="train-plan-week-panel" role="tabpanel" aria-labelledby={`train-plan-week-tab-${selectedIso}`} className="overflow-hidden" data-plan-selected-day>
+      <section aria-labelledby="plan-week-heading" className="space-y-3">
+        <div><h2 id="plan-week-heading" className="text-xl font-semibold">{tr("planWeek")}</h2><p className="text-sm text-muted-foreground">{tr("planWeekDescription")}</p></div>
+        <TrainWeekSelector items={weekItems} selectedIso={selectedIso ?? ""} onSelect={(iso) => { const selected = week.find((item) => item.iso === iso); if (selected) setSelection({ weekday: selected.weekday }); }} label={tr("planWeek")} locale={locale} todayLabel={tr("todayLabel")} selectedLabel={tr("selectedDay")} idBase="train-plan-week" panelId="train-plan-week-panel" />
+      </section>
+
+      <Card id="train-plan-week-panel" role={selectedIso ? "tabpanel" : "region"} aria-labelledby={selectedIso ? `train-plan-week-tab-${selectedIso}` : "plan-day-heading"} className="overflow-hidden" data-plan-selected-day>
         <CardContent className="p-0">
           <div className="flex flex-col gap-4 border-b bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-            <div><p className="text-sm text-muted-foreground">{new Intl.DateTimeFormat(locale, { weekday: "long" }).format(new Date(2024, 0, 7 + weekdays.indexOf(selectedWeekday)))}</p><h2 className="text-2xl font-semibold">{selectedDay?.day_name || tr("restDay")}</h2>{selectedDay && plan.session_duration_minutes ? <p className="mt-1 text-sm text-muted-foreground">{tr("aboutMinutes", { count: plan.session_duration_minutes })}</p> : null}{selectedDay?.notes ? <p className="mt-1 text-sm text-muted-foreground">{selectedDay.notes}</p> : !selectedDay && nextTrainingDay ? <p className="mt-1 text-sm text-muted-foreground">{tr("nextWorkout", { workout: nextTrainingDay.day_name, weekday: new Intl.DateTimeFormat(locale, { weekday: "long" }).format(new Date(2024, 0, 7 + weekdays.indexOf(nextTrainingDay.weekday!))) })}</p> : null}</div>
-            {allowedActions.includes("start") && plan.is_active && selectedIsToday && statusLoading ? <Badge variant="outline">{tr("checkingStatus")}</Badge> : allowedActions.includes("start") && plan.is_active && selectedIsToday && statusUnavailable && resolution.state !== "active" ? <Badge variant="outline">{tr("statusUnavailable")}</Badge> : allowedActions.includes("start") && plan.is_active && selectedIsToday && resolution.state === "skipped" ? <Badge variant="outline">{tr("skippedToday")}</Badge> : allowedActions.includes(resolution.state === "active" ? "resume" : "start") && plan.is_active && selectedIsToday && actionHref && (exercises.length || resolution.state === "active") ? <Button asChild size="lg"><Link href={actionHref}>{resolution.state === "completed" ? <Check className="h-4 w-4" /> : <Play className="h-4 w-4" />}{actionLabel}</Link></Button> : <Badge variant="outline">{archived ? tr("archived") : tr("reviewOnly")}</Badge>}
+            <div><p className="text-sm text-muted-foreground">{weekdayLabel(selectedWeekday)}</p><h2 id="plan-day-heading" className="text-2xl font-semibold">{selectedDay?.day_name || tr("restDay")}</h2>{selectedDay && plan.session_duration_minutes ? <p className="mt-1 text-sm text-muted-foreground">{tr("aboutMinutes", { count: plan.session_duration_minutes })}</p> : null}{selectedDay?.notes ? <p className="mt-1 text-sm text-muted-foreground">{selectedDay.notes}</p> : null}</div>
+            {selectedDay ? <div className="flex flex-wrap items-center gap-2">
+              {!archived && actionHref && (exercises.length > 0 || selectedSession) ? (
+                <Button asChild size="lg"><Link href={actionHref}>{resolution.state === "completed" ? <Check className="h-4 w-4" /> : <Play className="h-4 w-4" />}{actionLabel}</Link></Button>
+              ) : null}
+              {!archived && resolution.state === "skipped" && !actionHref ? <Badge variant="outline">{tr("skippedToday")}</Badge> : null}
+              {allowedActions.includes("edit") ? <Button asChild variant="outline" size="lg"><Link href={`/my-workout/plans/${plan.id}/edit?day=${selectedDay.id}`}><Pencil className="h-4 w-4" />{tr("editDay")}</Link></Button> : null}
+              {statusLoading && !archived ? <span className="sr-only" role="status">{tr("checkingStatus")}</span> : null}
+              {statusUnavailable && !archived ? <Badge variant="outline">{tr("statusUnavailable")}</Badge> : null}
+            </div> : null}
           </div>
           <ol className="divide-y">
             {exercises.map((exercise, index) => (
@@ -223,7 +270,7 @@ export function WorkoutPlanDetail() {
             ))}
             {!exercises.length ? (
               <li className="grid min-h-32 place-items-center p-5 text-center">
-                <div className="max-w-md"><Dumbbell className="mx-auto mb-2 h-6 w-6 text-muted-foreground" /><p className="font-medium">{tr("restDay")}</p>{selectedDay ? <p className="text-sm text-muted-foreground">{tr("noExercisesDayDescription")}</p> : nextTrainingDay ? <><p className="text-sm text-muted-foreground">{tr("nextWorkout", { workout: nextTrainingDay.day_name, weekday: new Intl.DateTimeFormat(locale, { weekday: "long" }).format(new Date(2024, 0, 7 + weekdays.indexOf(nextTrainingDay.weekday!))) })}</p><Button asChild variant="ghost" className="mt-2 min-h-11"><Link href={`/my-workout/plans/${plan.id}?day=${nextTrainingDay.id}`}>{tr("viewNextWorkout")}</Link></Button></> : null}</div>
+                <div className="max-w-md"><Dumbbell className="mx-auto mb-2 h-6 w-6 text-muted-foreground" /><p className="font-medium">{selectedDay ? tr("noExercisesAdded") : tr("restDay")}</p>{selectedDay ? <p className="text-sm text-muted-foreground">{tr("noExercisesDayDescription")}</p> : nextTrainingDay ? <><p className="text-sm text-muted-foreground">{tr("nextWorkout", { workout: nextTrainingDay.day_name, weekday: weekdayLabel(nextTrainingDay.weekday) })}</p><Button variant="ghost" className="mt-2 min-h-11" onClick={() => setSelection({ dayId: nextTrainingDay.id })}>{tr("viewNextWorkout")}</Button></> : null}</div>
               </li>
             ) : null}
           </ol>

@@ -204,6 +204,7 @@ function unsupportedExecutionCopy(locale: string) {
 
 export function ActiveWorkoutCoreSession({ source }: { source: ActiveWorkoutSource }) {
   const sourceKind = source.kind;
+  const scheduledSessionId = source.kind === "plan-day" ? source.scheduledSessionId : null;
   const sourceId = source.kind === "plan-day" ? source.day.id : source.workout.id;
   const day = source.kind === "plan-day" ? source.day : directWorkoutDay(source.workout);
   const directWorkout = source.kind === "direct" ? source.workout : null;
@@ -458,9 +459,12 @@ export function ActiveWorkoutCoreSession({ source }: { source: ActiveWorkoutSour
         if (active) setConflictingSession(open);
         return null;
       }
-      return sourceKind === "plan-day"
-        ? getOrStartWorkoutDaySession(userId, currentDay)
-        : getOrStartWorkoutSession(userId, currentDirectWorkout!, candidateSessionId);
+      if (sourceKind === "plan-day") {
+        return scheduledSessionId
+          ? getOrStartWorkoutDaySession(userId, currentDay, scheduledSessionId)
+          : getOrStartWorkoutDaySession(userId, currentDay);
+      }
+      return getOrStartWorkoutSession(userId, currentDirectWorkout!, candidateSessionId);
     })();
 
     sessionStart
@@ -625,6 +629,7 @@ export function ActiveWorkoutCoreSession({ source }: { source: ActiveWorkoutSour
     directWorkoutRef,
     launchRevision,
     restTimerKey,
+    scheduledSessionId,
     sessionRoute,
     sourceId,
     sourceKind,

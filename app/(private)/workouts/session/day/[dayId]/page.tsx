@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { useToast } from "@/components/ui/toaster";
@@ -17,6 +17,7 @@ import type { WorkoutPlanDaySession } from "@/types";
 
 export default function WorkoutDaySessionPage() {
   const params = useParams<{ dayId: string }>();
+  const scheduledSessionId = useSearchParams().get("scheduledSession");
   const { toast } = useToast();
   const { tr } = useTrainTranslation();
   const [day, setDay] = useState<WorkoutPlanDaySession | null>(null);
@@ -50,7 +51,7 @@ export default function WorkoutDaySessionPage() {
       {!isLoading && (loadError || !day) ? (
         <ActiveWorkoutEntryError onRetry={() => { void loadDay(); }} backHref="/my-workout/plans" />
       ) : null}
-      {!isLoading && !loadError && day ? <WorkoutDayFocusSession day={day} /> : null}
+      {!isLoading && !loadError && day ? <WorkoutDayFocusSession day={day} scheduledSessionId={scheduledSessionId} /> : null}
     </WorkoutSessionScreen>
   );
 }
